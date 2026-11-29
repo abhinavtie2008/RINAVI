@@ -1,147 +1,17 @@
 import { readFileSync } from "node:fs";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-// One citizen journey against the compose demo stack (dev sign-in enabled).
-// Every run uses a fresh account so state never leaks between runs.
-const INCOME_LINES = [
-  "Applicant Name: Asha Devi",
-  "Father's Name: Rajesh Devi",
-  "Date of Birth: 12/03/1994",
-  "Gender: Female",
-  "Address: 14, Nehru Colony, Example Nagar",
-  "Annual Income: Rs. 1,20,000",
-];
-
-const IDENTITY_LINES = ["Applicant Name: Asha Devi", "Aadhaar: 1234 5678 9012"];
-
-type DemoDocument = { name: string; buffer: Buffer };
-
-// A single-page text PDF, mirroring tests/factories.py on the backend: the
-// pipeline needs a real text layer, and a generated file keeps binaries out
-// of the repository.
-function makeTextPdf(lines: string[]): Buffer {
-  const contentLines = ["BT", "/F1 12 Tf", "72 760 Td", "14 TL"];
-  for (const line of lines) {
-    const escaped = line
-      .replace(/\\/g, "\\\\")
-      .replace(/\(/g, "\\(")
-      .replace(/\)/g, "\\)");
-    contentLines.push(`(${escaped}) Tj T*`);
-  }
-  contentLines.push("ET");
-  const content = contentLines.join("\n");
-
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R " +
-      "/Resources << /Font << /F1 5 0 R >> >> >>",
-    `<< /Length ${Buffer.byteLength(content, "latin1")} >>\nstream\n${content}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-  ];
-
-  let pdf = "%PDF-1.4\n";
-  const offsets: number[] = [];
-  objects.forEach((object, index) => {
-    offsets.push(Buffer.byteLength(pdf, "latin1"));
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
-  });
-  const xrefStart = Buffer.byteLength(pdf, "latin1");
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (const offset of offsets) {
-    pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
-  }
-  pdf +=
-    "trailer\n" +
-    `<< /Size ${objects.length + 1} /Root 1 0 R >>\n` +
-    `startxref\n${xrefStart}\n%%EOF\n`;
-  return Buffer.from(pdf, "latin1");
-}
-
-async function signIn(page: Page, email: string): Promise<void> {
-  await page.goto("/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByTestId("signed-in")).toContainText(email);
-}
-
-async function uploadDocuments(
-  page: Page,
-  documents: DemoDocument[],
-): Promise<void> {
-  await page.goto("/vault");
-  await page
-    .getByRole("button", { name: "Allow document processing" })
-    .click();
-  await expect(page.getByLabel("Document file")).toBeVisible();
-
-  for (const document of documents) {
-    await page.getByLabel("Document file").setInputFiles({
-      name: document.name,
-      mimeType: "application/pdf",
-      buffer: document.buffer,
-    });
-    await page.getByRole("button", { name: "Upload document" }).click();
-    await expect(
-      page.getByTestId("document-row").filter({ hasText: document.name }),
-    ).toContainText("Ready");
-  }
-}
-
-async function promoteAndConfirmProfile(page: Page): Promise<void> {
-  await page.goto("/profile");
-  await page.getByRole("button", { name: "Allow profile storage" }).click();
-  await expect(page.getByTestId("promote-section")).toBeVisible();
-
-  await page
-    .locator("li", { hasText: "income.pdf" })
-    .getByRole("button", { name: "Use this document" })
-    .click();
-
-  // The promoted values arrive unconfirmed; a draft only seeds confirmed ones.
-  await expect(
-    page.getByTestId("profile-value").filter({ hasText: "Annual income" }),
-  ).toContainText("120000");
-
-  const confirm = page.getByRole("button", { name: "Confirm" });
-  for (let guard = 0; guard < 10; guard += 1) {
-    const remaining = await confirm.count();
-    if (remaining === 0) {
-      break;
-    }
-    await confirm.first().click();
-    await expect(confirm).toHaveCount(remaining - 1);
-  }
-  await expect(confirm).toHaveCount(0);
-}
-
-async function openNewDraft(page: Page): Promise<void> {
-  await page.goto("/applications");
-  await page
-    .getByRole("button", { name: "Allow application preparation" })
-    .click();
-  await expect(page.locator("#service-picker")).toBeVisible();
-  await page
-    .locator("#service-picker")
-    .selectOption({ label: "Income Certificate (Delhi)" });
-  await page.getByRole("button", { name: "Start new application" }).click();
-  await page.getByTestId("draft-row").getByRole("link").click();
-}
-
-async function attachEvidence(
-  page: Page,
-  groupId: string,
-  filename: string,
-  expectedLinks: number,
-): Promise<void> {
-  const select = page.locator(`#attach-${groupId}`);
-  await select.selectOption({ label: filename });
-  await select.locator("..").getByRole("button", { name: "Attach" }).click();
-  await expect(page.getByRole("button", { name: "Remove" })).toHaveCount(
-    expectedLinks,
-  );
-}
+import {
+  IDENTITY_LINES,
+  INCOME_LINES,
+  attachEvidence,
+  makeTextPdf,
+  openNewDraft,
+  promoteAndConfirmProfile,
+  signIn,
+  uploadDocuments,
+} from "./helpers";
 
 test("a citizen prepares a complete packet through the web app", async ({
   page,
@@ -184,9 +54,7 @@ test("a citizen prepares a complete packet through the web app", async ({
   await expect(page.getByTestId("export-text")).toContainText(
     "NOT a submission",
   );
-  await expect(page.getByTestId("export-text")).toContainText(
-    "Asha Devi",
-  );
+  await expect(page.getByTestId("export-text")).toContainText("Asha Devi");
 });
 
 // Item 102: the controls the privacy notice promises. The export is checked by
@@ -224,7 +92,7 @@ test("a citizen downloads their account record and deletes the account", async (
     exported.consent_records.map((record: { purpose: string }) => record.purpose),
   ).toContain("documents.processing");
 
-  page.on("dialog", (dialog) => void dialog.accept());
+  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Delete my account" }).click();
   await expect(page).toHaveURL(/\/$/);
 
@@ -238,4 +106,187 @@ test("a citizen downloads their account record and deletes the account", async (
     page.getByRole("button", { name: "Allow document processing" }),
   ).toBeVisible();
   await expect(page.getByTestId("document-row")).toHaveCount(0);
+});
+
+// Q1.1: Purpose-scoped consent gates block each surface until explicitly granted,
+// and granting one purpose does not unlock the others.
+test("consent gates isolate document processing from profile and application preparation", async ({
+  page,
+}) => {
+  const email = `e2e-consent-${Date.now()}@example.com`;
+  await signIn(page, email);
+
+  await page.goto("/vault");
+  await expect(page.getByTestId("consent-gate")).toContainText(
+    "RINAVI processes your documents only after you allow it",
+  );
+  await expect(
+    page.getByRole("button", { name: "Allow document processing" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Document file")).toHaveCount(0);
+
+  await page.goto("/profile");
+  await expect(page.getByTestId("profile-consent-gate")).toContainText(
+    "Your profile is stored only after you allow it",
+  );
+  await expect(
+    page.getByRole("button", { name: "Allow profile storage" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("promote-section")).toHaveCount(0);
+
+  await page.goto("/applications");
+  await expect(page.getByTestId("consent-gate")).toContainText(
+    "RINAVI prepares application drafts only after you allow it",
+  );
+  await expect(
+    page.getByRole("button", { name: "Allow application preparation" }),
+  ).toBeVisible();
+  await expect(page.locator("#service-picker")).toHaveCount(0);
+
+  // Granting document processing unlocks /vault only.
+  await page.goto("/vault");
+  await page
+    .getByRole("button", { name: "Allow document processing" })
+    .click();
+  await expect(page.getByLabel("Document file")).toBeVisible();
+
+  await page.goto("/profile");
+  await expect(page.getByTestId("profile-consent-gate")).toBeVisible();
+  await expect(page.getByTestId("promote-section")).toHaveCount(0);
+
+  await page.goto("/applications");
+  await expect(page.getByTestId("consent-gate")).toBeVisible();
+  await expect(page.locator("#service-picker")).toHaveCount(0);
+});
+
+// Q1.2 (Item 85): A citizen-corrected value survives deletion of its source
+// document, while untouched values sourced only from that document are marked
+// for re-check rather than silently kept.
+test("a corrected profile value survives source deletion while unedited source values are marked for re-check", async ({
+  page,
+}) => {
+  const email = `e2e-correction-${Date.now()}@example.com`;
+  await signIn(page, email);
+  await uploadDocuments(page, [
+    { name: "income.pdf", buffer: makeTextPdf(INCOME_LINES) },
+  ]);
+
+  await page.goto("/profile");
+  await page.getByRole("button", { name: "Allow profile storage" }).click();
+  await expect(page.getByTestId("promote-section")).toBeVisible();
+
+  await page
+    .locator("li", { hasText: "income.pdf" })
+    .getByRole("button", { name: "Use this document" })
+    .click();
+
+  const incomeRow = page
+    .getByTestId("profile-value")
+    .filter({ hasText: "Annual income" });
+  const nameRow = page
+    .getByTestId("profile-value")
+    .filter({ hasText: "Full name" });
+
+  await expect(incomeRow).toContainText("120000");
+  await expect(nameRow).toContainText("Asha Devi");
+
+  await incomeRow.getByRole("button", { name: "Correct" }).click();
+  await page.getByLabel("Correct Annual income").fill("150000");
+  await incomeRow.getByRole("button", { name: "Save" }).click();
+
+  await expect(incomeRow).toContainText("150000");
+  await expect(incomeRow).toContainText("Confirmed");
+
+  await page.goto("/vault");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page
+    .getByTestId("document-row")
+    .filter({ hasText: "income.pdf" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(page.getByTestId("document-row")).toHaveCount(0);
+
+  await page.goto("/profile");
+  await expect(incomeRow).toContainText("150000");
+  await expect(incomeRow).toContainText("Confirmed");
+  await expect(incomeRow).not.toContainText("Needs re-check");
+
+  await expect(nameRow).toContainText("Asha Devi");
+  await expect(nameRow).toContainText("Needs re-check");
+});
+
+// Q1.3: Withdrawing consent then deleting the account erases documents and
+// starts clean on re-sign-in.
+// Note: Forcing the 503 storage-purge-failure path (read-only RINAVI_STORAGE_DIR)
+// is not reachable from the browser against the compose stack without modifying
+// the container filesystem/app, so that gap is recorded in evaluation notes.
+test("withdrawing consent and deleting the account erases documents and starts clean on next sign-in", async ({
+  page,
+}) => {
+  const email = `e2e-erasure-${Date.now()}@example.com`;
+  await signIn(page, email);
+  await uploadDocuments(page, [
+    { name: "income.pdf", buffer: makeTextPdf(INCOME_LINES) },
+  ]);
+
+  await page.goto("/consent");
+  const docConsent = page.getByTestId("consent-documents.processing");
+  await expect(docConsent).toContainText("Allowed on");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await docConsent.getByRole("button", { name: "Withdraw" }).click();
+  await expect(docConsent).toContainText("Withdrawn on");
+
+  await page.goto("/account");
+  await expect(page.getByTestId("account-user")).toContainText(email);
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByLabel("Email")).toBeVisible();
+
+  await signIn(page, email);
+  await page.goto("/vault");
+  await expect(
+    page.getByRole("button", { name: "Allow document processing" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Allow document processing" })
+    .click();
+  await expect(page.getByTestId("vault-empty")).toBeVisible();
+  await expect(page.getByTestId("document-row")).toHaveCount(0);
+});
+
+// Q1.4: Hitting the per-session export limit surfaces the 429 explanation
+// in-page instead of downloading an error body.
+test("rate-limited account export explains the failure in-page without downloading an error body", async ({
+  page,
+}) => {
+  const email = `e2e-export-limit-${Date.now()}@example.com`;
+  await signIn(page, email);
+  await page.goto("/account");
+  await expect(page.getByTestId("account-user")).toContainText(email);
+
+  const exportButton = page.getByRole("button", {
+    name: "Download account record and permissions",
+  });
+
+  // Backend EXPORT_LIMIT defaults to 20/hour per session.
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      exportButton.click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("rinavi-account-export.json");
+    await expect(exportButton).toBeEnabled();
+  }
+
+  let unexpectedDownload = false;
+  page.once("download", () => {
+    unexpectedDownload = true;
+  });
+
+  await exportButton.click();
+  await expect(page.getByTestId("account-error")).toContainText(
+    "Too many requests; please wait before retrying",
+  );
+  expect(unexpectedDownload).toBe(false);
 });
