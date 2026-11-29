@@ -137,7 +137,7 @@ default is that no participant's account outlives their session; the
 alternative (participants keep accounts) is an open decision in `pilot-plan.md`
 §12, and choosing it means changing `retention-policy.md` first, not this list.
 
-Step 2 is the deletion contract, not just a button press: `retention-policy.md`
+Step 1 is the deletion contract, not just a button press: `retention-policy.md`
 §3 records what the wipe takes (documents, profile values, drafts, cases,
 consents), what it leaves (redacted audit rows, nothing else), and why a
 withdrawn consent does not outlive its account. If a script replaces this list,
@@ -145,12 +145,25 @@ it implements that paragraph.
 
 | # | Step | Expect | If it fails |
 |---|---|---|---|
-| 1 | Sign out in the app, then close every tab on the pilot origin | Session cookie gone | Clear the cookie for the origin in the browser's storage settings; note it |
-| 2 | Account screen → delete account | Redirect to sign-in, and `DELETE /auth/account` returns 204 | 503 means the storage purge failed and the account was kept. Retry once. A second failure stops the pilot: do not start the next participant |
-| 3 | Verify the participant's storage directory is gone | `$env:RINAVI_STORAGE_DIR` contains only the directories of accounts that should still exist — none for this participant | If it is still there, the purge did not run; stop and escalate. Do not "delete it in Explorer" and move on: the row and the blob would then disagree |
-| 4 | Delete the exported JSON from the downloads folder | The file is gone. It contains the account export the participant saw | — |
-| 5 | Delete the browser profile or clear storage for the origin | Next sign-in starts clean | Use a dedicated profile per session and delete it; do not reuse the facilitator's main profile |
+| 1 | Account screen → delete account | Redirect to sign-in, and `DELETE /auth/account` returns 204 | 503 means the storage purge failed and the account was kept. Retry once. A second failure stops the pilot: do not start the next participant |
+| 2 | Verify the participant's storage directory is gone | `$env:RINAVI_STORAGE_DIR` contains only the directories of accounts that should still exist — none for this participant | If it is still there, the purge did not run; stop and escalate. Do not "delete it in Explorer" and move on: the row and the blob would then disagree |
+| 3 | Delete the exported JSON from the downloads folder | The file is gone. It contains the account export the participant saw | — |
+| 4 | Close the browser: every tab on the pilot origin, then the window | No live session left on the machine, and the profile directory is no longer open. The 204 already cleared the cookie | If a tab still shows the app after closing it, note it in the wipe line — a stuck tab is a fact to record, not a reason to skip the rest |
+| 5 | Delete the browser profile, or clear storage for the origin | Next sign-in starts clean, from a profile with no session left in it | Use a dedicated profile per session, never the facilitator's main one. Chrome and Edge hold the directory open while the browser runs, so quit it rather than forcing the delete |
 | 6 | Write the wipe line | Participant code, time, 204/503, directories remaining, export file deleted | — |
+
+Do the deletion **before** signing out. Signing out first ends the session, and
+the account screen then asks you to sign in again — which the invite-only pilot
+(`#103`) may not allow, and which leaves the account undeleted while the
+participant is still in the room. If someone has signed out already and cannot
+sign back in, stop and escalate: do not delete the directory by hand, because the
+row and the blob would then disagree.
+
+*Changed 29 November 2026:* steps 1 and 5 used to be one line, "sign out, then
+delete the account" — an order that made the deletion step unreachable. The steps
+are now in the order that works: the account goes first, and the browser closes
+before its profile is deleted, because a browser that is still open holds the
+directory. `retention-policy.md` §3's deletion contract is unchanged.
 
 **The key.** The blobs are ciphertext, but one key unlocks every account's files
 and it survives the per-session wipe. So a directory left behind is still
