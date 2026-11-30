@@ -38,7 +38,10 @@ jobs:
         with:
           script: |
             const run = context.payload.workflow_run;
-            const { owner, repo } = context.repo();
+            // context.repo is the owner/name object, not a function: calling it threw
+            // "context.repo is not a function" before this step reached its first
+            // branch, on every run.
+            const { owner, repo } = context.repo;
             const label = "ci-failure";
             const branch = run.head_branch || context.payload.repository?.default_branch || "the default branch";
             const title = `${run.name} failed on ${branch}`;
