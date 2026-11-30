@@ -91,8 +91,9 @@ async function assertNoUnbaselinedSeriousViolations(
 }
 
 // Q4: Automated @axe-core/playwright check over the four primary pages in D6's
-// bar (vault, profile, draft, packet). Requires YooExE's @axe-core/playwright
-// dependency PR in apps/web/package.json before running.
+// bar (vault, profile, draft, packet). The dependency is added in this PR; the
+// baseline file is intentionally empty, so any new serious/critical violation
+// fails the suite rather than being grandfathered in.
 test("D6 primary pages pass axe WCAG 2.2 AA for serious and critical violations", async ({
   page,
 }) => {
