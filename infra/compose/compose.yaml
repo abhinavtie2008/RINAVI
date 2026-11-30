@@ -43,6 +43,12 @@ services:
       # Dev sign-in is a sign-in bypass and exists for this demo only;
       # the hosted pilot must never set this.
       RINAVI_DEV_SIGNIN_ENABLED: "true"
+      # 5/minute is the right demo and pilot value: the bypass grants a session
+      # to any email it is given. The end-to-end suite signs in once per
+      # journey (more than five times a minute), so CI raises it on the host
+      # side (`RINAVI_RATE_LIMIT_DEV_SIGNIN=30/minute`) instead of the tests
+      # sleeping past the cap.
+      RINAVI_RATE_LIMIT_DEV_SIGNIN: ${RINAVI_RATE_LIMIT_DEV_SIGNIN:-5/minute}
       RINAVI_DATABASE_URL: postgresql+asyncpg://rinavi:rinavi@postgres:5432/rinavi
       RINAVI_STORAGE_DIR: /data/vault
       # No storage key here, on purpose: the demo runs in development and its

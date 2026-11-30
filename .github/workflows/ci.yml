@@ -223,6 +223,11 @@ jobs:
         with:
           node-version: 24
       - name: Start the demo stack
+        # The suite signs in once per journey (ten times a run) from one IP, so
+        # the 5/minute dev-sign-in cap is raised here only. The compose default
+        # stays 5/minute for the demo and the pilot.
+        env:
+          RINAVI_RATE_LIMIT_DEV_SIGNIN: 30/minute
         run: docker compose -f infra/compose/compose.yaml up --build -d --wait
       - name: Install web dependencies
         working-directory: apps/web
