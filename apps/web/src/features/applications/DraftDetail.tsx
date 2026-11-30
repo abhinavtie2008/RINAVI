@@ -476,12 +476,15 @@ export function DraftDetail({ draftId }: { draftId: string }) {
       </section>
 
       <div className="flex items-start gap-2">
+        {/* The default checkbox is about 13px; the Q3 mobile journey needs a
+            24x24px tap target (WCAG 2.2 SC 2.5.8). */}
         <input
           id="declaration"
           type="checkbox"
           checked={draft.declaration_confirmed}
           disabled={busy}
           onChange={(event) => void handleDeclaration(event.target.checked)}
+          className="h-6 w-6 shrink-0"
         />
         <label htmlFor="declaration" className="text-sm">
           {draft.template_snapshot.declaration.text}

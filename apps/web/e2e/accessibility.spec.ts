@@ -1,0 +1,157 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+import {
+  IDENTITY_LINES,
+  INCOME_LINES,
+  attachEvidence,
+  makeTextPdf,
+  openNewDraft,
+  promoteAndConfirmProfile,
+  signIn,
+  uploadDocuments,
+} from "./helpers";
+
+type BaselineEntry = {
+  route: string;
+  rule: string;
+  target: string;
+  reason: string;
+  expires: string; // YYYY-MM-DD
+};
+
+type BaselineFile = {
+  exceptions: BaselineEntry[];
+};
+
+const WCAG_TAGS = [
+  "wcag2a",
+  "wcag2aa",
+  "wcag21a",
+  "wcag21aa",
+  "wcag22a",
+  "wcag22aa",
+];
+
+function loadUnexpiredBaseline(): BaselineEntry[] {
+  const baselinePath = path.resolve(__dirname, "axe-baseline.json");
+  const parsed = JSON.parse(
+    readFileSync(baselinePath, "utf8"),
+  ) as BaselineFile;
+  const today = new Date().toISOString().slice(0, 10);
+
+  const expired = parsed.exceptions.filter((entry) => entry.expires < today);
+  expect(
+    expired,
+    `Expired axe baseline exception(s) require a decision: ${JSON.stringify(expired)}`,
+  ).toEqual([]);
+
+  return parsed.exceptions;
+}
+
+async function assertNoUnbaselinedSeriousViolations(
+  page: Page,
+  routeLabel: string,
+  baseline: BaselineEntry[],
+): Promise<void> {
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+
+  const seriousOrCritical = results.violations.filter(
+    (violation) =>
+      violation.impact === "serious" || violation.impact === "critical",
+  );
+
+  const unbaselined = seriousOrCritical.flatMap((violation) =>
+    violation.nodes
+      .filter((node) => {
+        const target = node.target.join(" ");
+        return !baseline.some(
+          (entry) =>
+            entry.route === routeLabel &&
+            entry.rule === violation.id &&
+            entry.target === target,
+        );
+      })
+      .map((node) => ({
+        route: routeLabel,
+        rule: violation.id,
+        impact: violation.impact,
+        target: node.target.join(" "),
+        summary: node.failureSummary ?? violation.help,
+      })),
+  );
+
+  expect(
+    unbaselined,
+    `${routeLabel}: serious/critical WCAG 2.2 AA violations found`,
+  ).toEqual([]);
+}
+
+// Q4: the automated half of D6 — an @axe-core/playwright scan of the four
+// primary pages (vault, profile, draft, packet). D6 also asks for full keyboard
+// traversal of the citizen journey, including dialog focus and focus return;
+// that remains a manual checklist item, not something this file claims. The
+// baseline is intentionally empty, so any new serious/critical violation fails
+// the suite rather than being grandfathered in.
+test("D6 primary pages pass axe WCAG 2.2 AA for serious and critical violations", async ({
+  page,
+}) => {
+  const baseline = loadUnexpiredBaseline();
+  const email = `e2e-axe-${Date.now()}@example.com`;
+
+  await signIn(page, email);
+
+  await uploadDocuments(page, [
+    { name: "income.pdf", buffer: makeTextPdf(INCOME_LINES) },
+    { name: "identity.pdf", buffer: makeTextPdf(IDENTITY_LINES) },
+  ]);
+  await assertNoUnbaselinedSeriousViolations(page, "/vault", baseline);
+
+  await promoteAndConfirmProfile(page);
+  await assertNoUnbaselinedSeriousViolations(page, "/profile", baseline);
+
+  await openNewDraft(page);
+  await expect(page.getByTestId("submission-notice")).toContainText(
+    "RINAVI prepares this draft for your review only",
+  );
+
+  const purpose = page.locator("#field-purpose");
+  await purpose.fill("Scholarship application");
+  await purpose
+    .locator("..")
+    .getByRole("button", { name: "Save" })
+    .click();
+
+  await attachEvidence(page, "identity_proof", "identity.pdf", 1);
+  await attachEvidence(page, "income_evidence", "income.pdf", 2);
+  await attachEvidence(page, "residence_proof", "identity.pdf", 3);
+
+  await page.locator("#declaration").click();
+  await expect(page.locator("#declaration")).toBeChecked();
+  await expect(page.getByTestId("draft-ready")).toBeVisible();
+  await assertNoUnbaselinedSeriousViolations(
+    page,
+    "/applications/[draft]",
+    baseline,
+  );
+
+  await page.getByTestId("complete-draft").click();
+  await expect(page).toHaveURL(/\/locker\/[^/]+$/);
+  // The case page carries the same lock/tracking consent gate as /locker, so
+  // the first visit after finishing a draft has to grant it here.
+  await page
+    .getByRole("button", { name: "Allow application tracking" })
+    .click();
+  await expect(page.getByTestId("packet-link")).toBeVisible();
+  await page.getByTestId("packet-link").click();
+  await expect(page).toHaveURL(/\/locker\/[^/]+\/packet$/);
+  await expect(page.getByTestId("packet-print")).toBeVisible();
+  await assertNoUnbaselinedSeriousViolations(
+    page,
+    "/locker/[case]/packet",
+    baseline,
+  );
+});

@@ -1,0 +1,4 @@
+{
+  "$schema_note": "Checked-in axe-core baseline for Q4. Each entry must name route, rule, target, reason, and expires (YYYY-MM-DD). Never add broad exclusions to get green; expired entries fail the spec until fixed or renewed.",
+  "exceptions": []
+}
