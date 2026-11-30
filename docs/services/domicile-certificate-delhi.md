@@ -1,8 +1,8 @@
 # Delhi domicile certificate — service dossier
 
-**Task:** S2 (evidence lane for item 86). **Status:** ready for review; G1 and G2 are closed from the official form (S12). **Date:** 30 November 2026. **Baseline:** `main @ 0122ffd`. **Geography:** Delhi (NCT of Delhi). **Service:** Revenue Department, e-District service `निवास प्रमाण पत्र जारी करना` (issue of residence/domicile certificate). **Prepared by:** Yash.
+**Task:** S2 (evidence lane for item 86). **Status:** ready for review; G1 and G2 are closed from the official form (S12). **Date:** 1 December 2026. **Baseline:** `main @ be19232`. **Geography:** Delhi (NCT of Delhi). **Service:** Revenue Department, e-District service `निवास प्रमाण पत्र जारी करना` (issue of residence/domicile certificate). **Prepared by:** Yash.
 
-**Scope and rules.** This dossier uses public, official Delhi government pages only. The web pages were first read on 28 November 2026 and rechecked on 30 November 2026. The official application form was read on 30 November 2026 (S12). No portal account was created, no application was submitted, and no real document was used. Every fact carries a source tag in §12. Where two official pages disagree, both versions are recorded in §9. Where a fact is missing, it is listed in §10. This file does not publish a service and does not decide item 86.
+**Scope and rules.** This dossier uses public, official Delhi government pages only. The web pages were first read on 28 November 2026 and rechecked on 30 November 2026; the district page (S4) and the form (S12) were re-read on 1 December 2026 for C7. No portal account was created, no application was submitted, and no real document was used. Every fact carries a source tag in §12. Where two official pages disagree, both versions are recorded in §9. Where a fact is missing, it is listed in §10. This file does not publish a service and does not decide item 86.
 
 ## 0. Verdict
 
@@ -28,7 +28,7 @@ The district page states two eligibility conditions (S4):
 1. The applicant is an individual who is a citizen of India.
 2. The applicant has been residing continuously for the last three years within the territorial jurisdiction of NCT of Delhi.
 
-**Minors.** Parents can apply only in the case of a minor (S4). The parent's address proof is appended to the minor's application, and the minor's own identity proof is also required. A self-declaration from the major (the parent or guardian) is required if the applicant is below 18 (S1). The district page defines a minor by the Indian Majority Act, 1875 (S4).
+**Minors.** Parents can apply only in the case of a minor (S4). The parent's address proof is appended to the minor's application, and the minor's own identity proof is also required. The district page's document list also names a parent identity proof, while its Important Note says the identity proof has to be of the minor; the paper form has a separate parent identity-proof block (item 15). See C7. A self-declaration from the major (the parent or guardian) is required if the applicant is below 18 (S1). The district page defines a minor by the Indian Majority Act, 1875 (S4).
 
 The pages read do not state an income, caste, employment or property condition, and the application form does not add one (S12). Do not add one to the pack. Absence of a condition on these sources is not proof that no other rule exists; the SDM's checklist is the next place to check.
 
@@ -60,7 +60,7 @@ The two official lists overlap but are not identical. The table keeps both; a do
 | What is needed | What the official pages say | Notes |
 | --- | --- | --- |
 | Application form | Complete form, duly self-attested (S1); also described as duly attested by a Class-I officer who knows the applicant for more than three years (S2) | The official form is transcribed in §7.2 (S12). The form prints no self-attestation or Class-I instruction; its signature block is the beneficiary's, or the parent's for a minor. The attestation conflict remains C3. |
-| Identity | Aadhaar is **not compulsory**. If there is no Aadhaar, provide PAN, passport, driving licence or voter card. If Aadhaar is used, the name on it must match the applicant's name (S1). | For a minor: parent's identity proof plus the minor's identity proof. A school principal's letter on letterhead, or a birth certificate for a child under five, is also accepted (S4). The form's item 14 largely repeats that identity list, but it adds a `School ID Card (for minor only)` option (S12). |
+| Identity | Aadhaar is **not compulsory**. If there is no Aadhaar, provide PAN, passport, driving licence or voter card. If Aadhaar is used, the name on it must match the applicant's name (S1). | For a minor: the S4 document list names a parent identity proof and the minor identity proof, but S4's Important Note says parent address proof and the minor's ID proof; the form's item 15 also asks for a parent identity proof. Keep both and flag C7. A school principal's letter on letterhead, or a birth certificate for a child under five, is also accepted (S4). The form's item 14 largely repeats that identity list, but it adds a `School ID Card (for minor only)` option (S12). |
 | Present address | Voter card, electricity bill, water bill or telephone bill, among others (S1). | The district page's longer list appears under continuous residence, below. |
 | Continuous stay in Delhi for three years | Education certificate, electricity bill, house tax or water bill, among others (S1). The district page accepts any one of: Aadhaar, passport, bank passbook, telephone bill (landline or postpaid), voter ID, ration card, electricity bill, gas bill, driving licence, registered rent agreement, water bill, or any government-recognised document (S4). | This is the eligibility proof, not just an address proof. The form's item 13(a) overlaps with that list: it adds `Attestation from Gazetted Officers` and `Educational certificate *`, and it does not print the `any government-recognised document` option. The star note says only educational certificates for all three years are not accepted (S12). |
 | Date of birth | Birth certificate, school certificate or passport (S1). | The school-letter/birth-certificate option for a minor under five is listed under identity on S4, not under date of birth. |
@@ -175,7 +175,7 @@ The form is longer than the pack needs to be. The pack is a preparation aid, not
 - **Use the printed labels.** For the fields the pack carries, the label should match §7.2. Do not invent a `Purpose` field: the paper form does not ask for one.
 - **Collapse the address carefully.** The form has nine address subfields. The current pack schema has one text field per binding, so the pack can carry one `present_address` field bound to `address`, with the nine subfields described in the field's help text or the dossier. Do not silently drop the permanent-address question.
 - **Add the form's missing profile facts.** The pack needs `period_of_stay_years` and `period_of_stay_months` (numeric), and `other_state_domicile` (Yes/No text). It may add `mother_name`, `spouse_name`, `mobile`, `email`, `same_as_permanent` and `permanent_address`, but only with `binding: null` except where a binding exists.
-- **Keep identity and residence as checklist groups.** Items 13(a), 14 and 15 are evidence selections, not profile values. The groups must use only `identity` and `residence`; Aadhaar is one accepted document, never a required field. Do not add an `aadhaar_number` field or store an Aadhaar number.
+- **Keep identity and residence as checklist groups.** Items 13(a), 14 and 15 are evidence selections, not profile values. The groups must use only `identity` and `residence`; Aadhaar is one accepted document, never a required field. Do not add an `aadhaar_number` field or store an Aadhaar number. For a minor, keep both the parent identity group and the minor identity group; the sources disagree on the parent proof (C7).
 - **Record the form's declaration verbatim** in `form_template.declaration.text`; do not paraphrase it.
 - **Required flags are a product decision.** The form prints none. Set `required: true` only for fields without which the preparation cannot produce a usable draft: beneficiary name, date of birth, present address, and period of stay years and months. Make the identity and residence checklist groups `at_least_one`; do not turn those evidence selections into required scalar fields. Keep father/mother/spouse/mobile/email/permanent-address/officer fields optional until the online form shows otherwise.
 - **Do not add the officer block as a required field.** The form's 13(b) applies when the citizen uses the Gazetted Officer attestation route. If the pack carries the officer's name, designation, department, address, ID-card and contact fields, mark them optional and explain the route.
@@ -234,6 +234,13 @@ These are the recovery paths S5 will map later. This dossier only records that t
 - **S12:** item 1 is `e-DistrictRegistration Number`, with the note `For already Registered User- Not to be filled in by first time Applicants or those having Aadhaar number`; item 2 is `UID (AADHAAR) No`, joined by `OR`.
 - A first-time applicant without Aadhaar therefore has no printed instruction for this block. The identity-proof list still accepts non-Aadhaar documents, so the form is not internally consistent on this point.
 - **For the pack:** no Aadhaar number field. Carry an optional e-District registration number and let the identity checklist accept the alternatives; tell the citizen to use the portal's registration route or ask the CSC. **What would settle it:** the online form's first step or an SDM/CSC answer.
+
+### C7. A minor's parent identity proof is listed, then contradicted
+
+- **S4 document list:** lists `Identity Proof of Parents (in case of minor)` and `Identity Proof of Beneficiary`, each under `Any One is mandatory`.
+- **S4 Important Note:** says that for a minor the parent's address proof is appended, `Whereas ID proof has to be of minor`.
+- **S12:** item 15 is a separate `Identity Proof of Parents (in case parents applied on behalf of minor)` block, so the paper form also asks for a parent identity proof.
+- **For the pack:** keep a parent identity group and a minor identity group; the parent group is optional/conditional because the pack schema has no `is_minor`. Tell the family to carry both identity proofs and confirm at the CSC. Do not state that only one is needed. **What would settle it:** the online form's conditional logic or an SDM/CSC checklist.
 
 ## 10. Unknowns register
 
@@ -305,3 +312,4 @@ All web pages were first read on **28 November 2026** and rechecked on **30 Nove
 | 0.1 | 28 Nov 2026 | First public-source draft. S2. G1/G2 open. |
 | 0.2 | 30 Nov 2026 | Transcribed the official application form (S12), closed G1/G2, added C6, and updated conflicts, unknowns and sources. |
 | 0.3 | 30 Nov 2026 | Rechecked every web source's date stamp and corrected the form-layout, asterisk, Aadhaar-name, photo and residence-list wording. |
+| 0.4 | 1 Dec 2026 | Re-read S4 and S12, recorded C7 for the minor's parent identity proof, and updated the minor guidance and baseline. |
