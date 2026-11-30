@@ -12,7 +12,7 @@
 $$\text{Cost per session} = \frac{\text{Fixed monthly infra} + \text{Fixed monthly tooling}}{\text{Sessions per month}} + \text{Variable compute/egress} + \text{Variable AI/OCR} + \text{Operator time cost}$$
 
 In V1 (`v1-checklist.md` item 55 and `wp8-pilot-readiness.md` ledger item 8):
-- **Variable AI / OCR / third-party API spend = `₹0` (`measured` by code inspection):** extraction is deterministic regex/rules (`backend/app/modules/documents/extraction.py`), images park as `needs_attention`, and there is no outbound HTTP client, LLM SDK, email provider, or SMS/OTP gateway in `backend/pyproject.toml`.
+- **Variable AI / OCR / third-party API spend = `₹0` (`measured` by code inspection):** extraction is deterministic regex/rules (`backend/app/modules/documents/extraction.py`), images park as `needs_attention`, and there is no runtime outbound HTTP client, LLM SDK, email provider, or SMS/OTP gateway in `backend/pyproject.toml` (`httpx` is declared only under `[project.optional-dependencies].dev`, for tests).
 
 ---
 
@@ -70,4 +70,4 @@ before the pilot, because a change there changes this table, not the pilot.
 - ADR-0004, [pilot hosting ladder](../architecture/decisions/0004-pilot-hosting-ladder.md) — which rung is chosen, and the close-out requirement behind Rung 4.
 - Cloudflare, [Zero Trust plans](https://www.cloudflare.com/plans/zero-trust-services/) — the tunnel is not a paid add-on.
 - Oracle, [Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) — the Always Free ARM VM and "10 TB per month of outbound data".
-- `backend/app/modules/documents/extraction.py` and `backend/pyproject.toml` — the `₹0` AI/OCR line: extraction is local regex/rules, and no outbound HTTP client, LLM SDK, email or SMS provider is installed.
+- `backend/app/modules/documents/extraction.py` and `backend/pyproject.toml` — the `₹0` AI/OCR line: extraction is local regex/rules, and no runtime outbound HTTP client, LLM SDK, email or SMS provider is installed (`httpx` is a dev-only test dependency).
