@@ -2,7 +2,7 @@
 
 **Task:** S2 (evidence lane for item 86). **Status:** ready for review; G1 and G2 are closed from the official form (S12). **Date:** 30 November 2026. **Baseline:** `main @ 0122ffd`. **Geography:** Delhi (NCT of Delhi). **Service:** Revenue Department, e-District service `निवास प्रमाण पत्र जारी करना` (issue of residence/domicile certificate). **Prepared by:** Yash.
 
-**Scope and rules.** This dossier uses public, official Delhi government pages only. The web pages were first read on 28 November 2026; S1 and S2 were rechecked on 30 November 2026. The official application form was read on 30 November 2026 (S12). No portal account was created, no application was submitted, and no real document was used. Every fact carries a source tag in §12. Where two official pages disagree, both versions are recorded in §9. Where a fact is missing, it is listed in §10. This file does not publish a service and does not decide item 86.
+**Scope and rules.** This dossier uses public, official Delhi government pages only. The web pages were first read on 28 November 2026 and rechecked on 30 November 2026. The official application form was read on 30 November 2026 (S12). No portal account was created, no application was submitted, and no real document was used. Every fact carries a source tag in §12. Where two official pages disagree, both versions are recorded in §9. Where a fact is missing, it is listed in §10. This file does not publish a service and does not decide item 86.
 
 ## 0. Verdict
 
@@ -304,4 +304,4 @@ All web pages were first read on **28 November 2026** and rechecked on **30 Nove
 | --- | --- | --- |
 | 0.1 | 28 Nov 2026 | First public-source draft. S2. G1/G2 open. |
 | 0.2 | 30 Nov 2026 | Transcribed the official application form (S12), closed G1/G2, added C6, and updated conflicts, unknowns and sources. |
-| 0.3 | 30 Nov 2026 | Rechecked S1/S2 date stamps and corrected the form-layout, asterisk, Aadhaar-name and residence-list wording. |
+| 0.3 | 30 Nov 2026 | Rechecked every web source's date stamp and corrected the form-layout, asterisk, Aadhaar-name, photo and residence-list wording. |
