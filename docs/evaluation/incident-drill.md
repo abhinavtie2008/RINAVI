@@ -1,6 +1,6 @@
 # Incident drill — S1 / S2 / S3 tabletop (Q6)
 
-**Status:** tabletop procedure drafted 2026-11-29 against `main` @ `b82ff70`. **Timed execution: PENDING** — Docker is not installed in this environment, so live compose-stack stopwatch timings are marked `UNKNOWN` until run against `infra/compose/compose.yaml`.
+**Status:** tabletop procedure drafted 2026-11-29 against `main` @ `b82ff70`, re-checked 2026-11-30 against `main` @ `0122ffd` after #157 reordered runbook §5. **Timed execution: PENDING** — Docker is not installed in this environment, so live compose-stack stopwatch timings are marked `UNKNOWN` until run against `infra/compose/compose.yaml`.
 
 Authorities: [pilot-runbook.md](../compliance/pilot-runbook.md) §5 (wipe), §7 (support), §8 (incidents) and [retention-policy.md](../compliance/retention-policy.md) §3 (deletion mechanics). This document records drill steps and gaps for the owner; it does not modify the runbook.
 
@@ -17,7 +17,7 @@ Authorities: [pilot-runbook.md](../compliance/pilot-runbook.md) §5 (wipe), §7 
 | 1 | Facilitator | Stop walkthrough immediately; do **not** read, screenshot, or export the document/value | Session call | `UNKNOWN` |
 | 2 | Facilitator / Participant | If the participant is signed in on their device, instruct them to delete the document (`Vault → Delete`) or delete the account immediately; if support received a file, refuse in one sentence and delete locally | `DELETE /api/v1/vault/documents/{id}` or `DELETE /api/v1/auth/account` | `UNKNOWN` |
 | 3 | Facilitator | Confirm account deletion (`Account → Delete my account` → confirm dialog) returns HTTP `204` (`DELETE /api/v1/auth/account`), clearing the session cookie and cascading `documents`, `extracted_fields`, `profile_values`, `application_drafts`, `application_cases`, `consent_records` | `backend/app/modules/identity/routes.py::delete_account` | `UNKNOWN` |
-| 4 | Operator (host) | Verify `<RINAVI_STORAGE_DIR>/<user_id>/` no longer exists on disk (and do **not** delete manually in Explorer if the 204 did not fire) | `$RINAVI_STORAGE_DIR` (runbook §5 step 3) | `UNKNOWN` |
+| 4 | Operator (host) | Verify `<RINAVI_STORAGE_DIR>/<user_id>/` no longer exists on disk (and do **not** delete manually in Explorer if the 204 did not fire) | `$RINAVI_STORAGE_DIR` (runbook §5 step 2) | `UNKNOWN` |
 | 5 | Operator | Delete any downloaded `rinavi-account-export.json` and wipe the dedicated browser profile | Local downloads & browser profile | `UNKNOWN` |
 | 6 | Facilitator | Tell participant what was deleted and when, without exposing system internals | Call / support channel | `UNKNOWN` |
 | 7 | Facilitator | Log the S1 incident in the private incident log **with zero personal data**, and notify the owner **the same day** | Private incident log | `UNKNOWN` |
@@ -36,8 +36,8 @@ Authorities: [pilot-runbook.md](../compliance/pilot-runbook.md) §5 (wipe), §7 
 | Step | Actor | Action | Target / Endpoint | Measured time |
 |---|---|---|---|---|
 | 1 | Facilitator | Observe error message in-page (`data-testid="account-error"` or `"vault-error"`); note account stays intact so retry is possible | `AccountPage.tsx` / `VaultPage.tsx` | `UNKNOWN` |
-| 2 | Facilitator | **Retry once only** (`Delete my account` or `Delete`) per runbook §5 step 2 & §8 S2 | `DELETE /api/v1/auth/account` | `UNKNOWN` |
-| 3 | Facilitator | If retry succeeds (`204`), proceed with §5 steps 3–6 and log S2 incident; if retry **fails again**, **stop the pilot** — do not start the next participant | Runbook §5 step 2, §8 S2 | `UNKNOWN` |
+| 2 | Facilitator | **Retry once only** (`Delete my account` or `Delete`) per runbook §5 step 1 & §8 S2 | `DELETE /api/v1/auth/account` | `UNKNOWN` |
+| 3 | Facilitator | If retry succeeds (`204`), proceed with §5 steps 2–6 and log S2 incident; if retry **fails again**, **stop the pilot** — do not start the next participant | Runbook §5 step 1, §8 S2 | `UNKNOWN` |
 | 4 | Operator → YooExE | Inspect container/host logs (`docker compose logs backend`) for `OSError` on `purge_user` / `storage.delete`; do **not** manually delete the folder in Explorer while the DB row remains | `vault/storage.py::LocalDiskStorage` | `UNKNOWN` |
 | 5 | Facilitator | Inform participant (if session was active) without internal stack details, and record S2 incident | Private incident log | `UNKNOWN` |
 
@@ -68,7 +68,7 @@ Authorities: [pilot-runbook.md](../compliance/pilot-runbook.md) §5 (wipe), §7 
 
 These are gaps observed directly in the repository; send to the owner as proposed edits to [pilot-runbook.md](../compliance/pilot-runbook.md) §8 (do not edit the runbook directly):
 
-1. **S1 vs `dev-signin` on a single-user pilot vs invite-only (#103):** In the current compose stack (`dev-signin`), signing out without deleting the account leaves the email re-attachable via `get_or_create_user`; in S1, **account deletion (`204`) must happen before closing the browser**, because signing out first leaves the user unable to click `Delete my account` without re-authenticating. *Proposed §8 S1 edit:* explicitly state **"Do not sign out before clicking Delete my account"** (runbook §5 step 1 says "Sign out in the app" before step 2 "Account screen → delete account", which signs the user out of the session needed to delete their own account!).
+1. **S1 needs §5, but §8 does not say so (mostly resolved by #157).** The old §5 opened with "sign out, then delete the account", which made the deletion unreachable; #157 reordered it to delete (step 1), verify storage (2), delete the export (3), close the browser (4), delete the profile (5), write the line (6), and added "do the deletion before signing out" in prose. The drill above follows that order. What is left is a pointer: §8 S1 says "delete the document and the account immediately (the 204 path)" and stops, so a facilitator reading only the incident table can miss the storage check, the export file and the browser profile. *Proposed §8 S1 edit:* add "then finish §5 steps 2–6" rather than restating the steps.
 2. **No pilot close-out / emergency bulk-wipe script exists yet (`retention-policy.md` §5):** If S1/S2 requires wiping the host outside the app (`stop app → delete vault dir + key file → drop DB`), there is no automated script (`G6` / YooExE) yet.
 3. **503 path cannot be exercised in browser E2E against compose:** `AccountPage.tsx` and `VaultPage.tsx` handle 503 cleanly in unit logic, but the compose container owns `/data/vault` as UID `10001`, so S2 (`503`) lacks an automated compose-level E2E test and relies on backend unit/integration coverage + tabletop execution.
 4. **S3 `dev-signin` 5/minute IP ceiling:** `DEV_SIGNIN_LIMIT` defaults to `5/minute` per IP (`backend/app/core/config.py`), so consecutive back-to-back test/rehearsal sign-ins from one NAT IP can trigger a self-inflicted S3 lockout (mitigated once #103 invite-only mode replaces `dev-signin`).
