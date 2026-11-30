@@ -48,22 +48,8 @@ jobs:
             const bad = ["failure", "timed_out", "startup_failure"];
             const sha = (run.head_sha || "").slice(0, 7);
 
-            // Paged by hand rather than with `github.paginate(method, params)`:
-            // that form leans on the action's own Octokit pagination plugin,
-            // and this step has to run precisely when everything else is red,
-            // so it must not fail before the first branch of the script.
-            async function listAll(method, params, pick) {
-              const items = [];
-              for (let page = 1; ; page += 1) {
-                const { data } = await method({ ...params, per_page: 100, page });
-                const batch = pick ? pick(data) : data;
-                items.push(...batch);
-                if (batch.length < 100) return items;
-              }
-            }
-
-            const open = await listAll(github.rest.issues.listForRepo, {
-              owner, repo, state: "open", labels: label,
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: "open", labels: label, per_page: 100,
             });
             const existing = open.find((issue) => issue.title === title);
 
@@ -87,11 +73,9 @@ jobs:
             // Not a failure either: leave the issue exactly as it is.
             if (!bad.includes(run.conclusion)) return;
 
-            const jobs = await listAll(
-              github.rest.actions.listJobsForWorkflowRun,
-              { owner, repo, run_id: run.id },
-              (data) => data.jobs,
-            );
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              owner, repo, run_id: run.id, per_page: 100,
+            });
             const failed = jobs.filter((job) => job.conclusion === "failure").map((job) => `\`${job.name}\``);
             const where = failed.length
               ? `Failed: ${failed.join(", ")}.`
