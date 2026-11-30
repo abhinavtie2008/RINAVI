@@ -7,7 +7,10 @@ creation. Prompts the owner interactively for judgement-call gates (G1, G2, G8,
 G11) when attached to a TTY, or marks them UNKNOWN in non-interactive runs.
 
 Exit code:
-    1 if any gate is FAIL, 0 otherwise.
+    0 when every gate is PASS or N/A, 1 when any gate is FAIL, and 2 when
+    nothing failed but at least one gate is still UNKNOWN (owner attestation or
+    an unset input). 2 is not success: a run that ends in 2 has not cleared the
+    gates it could not check, and the owner decides whether the session runs.
 """
 
 from __future__ import annotations
@@ -523,7 +526,13 @@ def format_report(results: list[GateResult]) -> tuple[str, int]:
         f"{counts['UNKNOWN']} UNKNOWN, {counts['N/A']} N/A — "
         f"{counts['UNKNOWN']} gate(s) UNKNOWN (owner decides whether a session runs)."
     )
-    exit_code = 1 if counts["FAIL"] > 0 else 0
+    if counts["FAIL"] > 0:
+        exit_code = 1
+    elif counts["UNKNOWN"] > 0:
+        exit_code = 2
+    else:
+        exit_code = 0
+    lines.append(f"EXIT={exit_code}")
     return "\n".join(lines), exit_code
 
 
