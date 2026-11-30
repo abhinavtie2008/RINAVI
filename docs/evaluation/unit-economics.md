@@ -3,7 +3,7 @@
 **Status:** prepared 2026-11-29 against `main` @ `b82ff70`.
 **Scope:** cost per 25–30 minute remote supervised pilot session across rungs 2, 3, and 4 of [ADR-0004](../architecture/decisions/0004-pilot-hosting-ladder.md). **No pricing recommendation** is made here.
 
-> Every input below is labelled **`measured`** (directly observed in repo/tooling) or **`assumed`** / **`UNKNOWN`** (not yet run or quoted). Per rule 6, no unmeasured cost is presented as a measured number.
+> Every input below carries one of four labels. **`measured`** — observed in this repository or on this machine. **`quoted`** — the vendor's published words, checked on the date in [Sources](#sources); it is not a measurement of our account. **`assumed`** — a stated judgement with no evidence yet. **`UNKNOWN`** — nothing to go on. Per rule 6, a vendor's price is never labelled `measured`.
 
 ---
 
@@ -22,22 +22,22 @@ In V1 (`v1-checklist.md` item 55 and `wp8-pilot-readiness.md` ledger item 8):
 
 | Cost component | Amount | Basis | Notes |
 |---|---|---|---|
-| Cloudflare Tunnel (`cloudflared` quick/named tunnel) | `₹0 / month` | `measured` (`ADR-0004`) | Free tier; operator machine hosts Docker Compose during sessions |
-| Compute / DB / storage | `₹0` incremental | `measured` (`ADR-0004`) | Runs on existing operator laptop (`postgres:16`, `redis:7`, local disk) |
+| Cloudflare Tunnel (`cloudflared` quick/named tunnel) | `₹0 / month` | `quoted` ([Zero Trust plans](https://www.cloudflare.com/plans/zero-trust-services/), read 2026-11-30) | The tunnel is not a paid add-on; confirm the tier on the rendered pricing page before the pilot — the vendor decides this line, not us |
+| Compute / DB / storage | `₹0` incremental | `assumed` | Runs on the operator's existing laptop (`postgres:16`, `redis:7`, local disk); no purchase is planned, but no invoice was checked |
 | AI / OCR / SMS / email | `₹0 / session` | `measured` (codebase) | No external APIs |
 | Bandwidth / egress | `UNKNOWN` | — | Depends on Q5 measured page weight × session count on operator broadband |
 | Operator + support labour | `UNKNOWN` | — | ~25–30 min session + T−30m setup + T+0 wipe + T+2h note coding (`pilot-runbook.md` §4); hourly rate not set (`assumed` pilot overhead) |
-| **Infra cost per session** | **`₹0`** | `measured` (`ADR-0004`) | Excludes operator device depreciation, electricity, and human time |
+| **Infra cost per session** | **`₹0`** | `quoted` + `assumed` | No invoice at this rung; excludes the operator's device depreciation, electricity, and human time |
 
 ### Rung 3 — Oracle Cloud Always Free VM (India: Mumbai/Hyderabad)
 
 | Cost component | Amount | Basis | Notes |
 |---|---|---|---|
-| Always Free ARM VM + block storage + reverse proxy | `₹0 / month` | `measured` (`ADR-0004`) | Subject to card verification, ARM capacity availability, and idle reclamation caveats |
+| Always Free ARM VM + block storage + reverse proxy | `₹0 / month` | `quoted` ([Oracle Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm), read 2026-11-30) | Subject to card verification, ARM capacity availability, and idle reclamation — the vendor can change the allowance |
 | Domain / DNS (if named hostname used instead of tunnel) | `UNKNOWN` | `assumed` (~₹800–1,200/yr if purchased) | Optional if Cloudflare Tunnel continues over free/existing domain |
 | AI / OCR / SMS / email | `₹0 / session` | `measured` (codebase) | Unchanged in V1 |
-| Egress | `₹0` within free tier | `assumed` | Needs Q5 measured KB/session × monthly sessions vs Oracle free egress allowance (10 TB/month) |
-| **Infra cost per session (at 20 sessions/mo)** | **`₹0`** (excl. optional domain) | `assumed` / `ADR-0004` | Domain amortized over 20 sessions/mo = `UNKNOWN` until domain choice is made |
+| Egress | `₹0` within the allowance | `quoted` ([10 TB/month outbound](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm), read 2026-11-30) + `assumed` volumes | Q5 must still confirm MB/session; 30 sessions at even 5 MB each is far below 10 TB, so this line is not the risk |
+| **Infra cost per session (at 20 sessions/mo, `assumed`)** | **`₹0`** (excl. optional domain) | `quoted` + `assumed` | The 20 sessions/month is assumed, not measured; domain amortization stays `UNKNOWN` until the domain choice is made |
 
 ### Rung 4 — Paid VM or managed PaaS (Real-data platform scale)
 
@@ -61,3 +61,13 @@ Once Q5 measures `MB_per_session` and Phase A measures `sessions_per_month` and 
 $$\text{Rung 4 infra cost per session} = \frac{\text{Monthly\_Compute} + \text{Monthly\_DB} + \text{Monthly\_Storage\_KMS}}{\text{Sessions\_per\_Month}} + (\text{Pages\_per\_Session} \times \text{OCR\_Cost\_per\_Page})$$
 
 All monetary inputs for Rung 4 remain **`UNKNOWN`** until hosting, processor selection, and OCR scope decisions are made by the owner after the pilot.
+
+## Sources
+
+Read on 2026-11-30. The vendor pages are `quoted`, not `measured`: re-read them
+before the pilot, because a change there changes this table, not the pilot.
+
+- ADR-0004, [pilot hosting ladder](../architecture/decisions/0004-pilot-hosting-ladder.md) — which rung is chosen, and the close-out requirement behind Rung 4.
+- Cloudflare, [Zero Trust plans](https://www.cloudflare.com/plans/zero-trust-services/) — the tunnel is not a paid add-on.
+- Oracle, [Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) — the Always Free ARM VM and "10 TB per month of outbound data".
+- `backend/app/modules/documents/extraction.py` and `backend/pyproject.toml` — the `₹0` AI/OCR line: extraction is local regex/rules, and no outbound HTTP client, LLM SDK, email or SMS provider is installed.
