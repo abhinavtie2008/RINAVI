@@ -29,7 +29,7 @@ Authorities: [pilot-runbook.md](../compliance/pilot-runbook.md) §5 (wipe), §7 
 
 ## 2. Scenario S2 — Data unavailable or failed erase (`503` purge / missing blob)
 
-**Trigger:** `DELETE /api/v1/auth/account` or `DELETE /api/v1/vault/documents/{id}` returns HTTP `503` (`"Account data could not be erased; try again"` / `"Document could not be erased; try again"`), or `GET /documents/{id}/content` returns `404` (`content_unavailable`).
+**Trigger:** `DELETE /api/v1/auth/account` or `DELETE /api/v1/vault/documents/{id}` returns HTTP `503` (`"Account data could not be erased; try again"` / `"Document could not be erased; try again"`), or `GET /documents/{id}/content` returns `404` for a document row that still exists (the route raises a bare 404 when the blob is missing; `content_unavailable` is the note the pipeline sets on that document, not the response body).
 
 ### Exact execution sequence
 
@@ -71,7 +71,8 @@ These are gaps observed directly in the repository; send to the owner as propose
 1. **S1 needs §5, but §8 does not say so (mostly resolved by #157).** The old §5 opened with "sign out, then delete the account", which made the deletion unreachable; #157 reordered it to delete (step 1), verify storage (2), delete the export (3), close the browser (4), delete the profile (5), write the line (6), and added "do the deletion before signing out" in prose. The drill above follows that order. What is left is a pointer: §8 S1 says "delete the document and the account immediately (the 204 path)" and stops, so a facilitator reading only the incident table can miss the storage check, the export file and the browser profile. *Proposed §8 S1 edit:* add "then finish §5 steps 2–6" rather than restating the steps.
 2. **No pilot close-out / emergency bulk-wipe script exists yet (`retention-policy.md` §5):** If S1/S2 requires wiping the host outside the app (`stop app → delete vault dir + key file → drop DB`), there is no automated script (`G6` / YooExE) yet.
 3. **503 path cannot be exercised in browser E2E against compose:** `AccountPage.tsx` and `VaultPage.tsx` handle 503 cleanly in unit logic, but the compose container owns `/data/vault` as UID `10001`, so S2 (`503`) lacks an automated compose-level E2E test and relies on backend unit/integration coverage + tabletop execution.
-4. **S3 `dev-signin` 5/minute IP ceiling:** `DEV_SIGNIN_LIMIT` defaults to `5/minute` per IP (`backend/app/core/config.py`), so consecutive back-to-back test/rehearsal sign-ins from one NAT IP can trigger a self-inflicted S3 lockout (mitigated once #103 invite-only mode replaces `dev-signin`).
+4. **S3 `dev-signin` 5/minute IP ceiling:** `RINAVI_RATE_LIMIT_DEV_SIGNIN` defaults to `5/minute` per IP (config field `rate_limit_dev_signin`, `backend/app/core/config.py`); `DEV_SIGNIN_LIMIT` is only the module constant that names the policy in `core/rate_limit.py` and setting it does nothing. Consecutive back-to-back test/rehearsal sign-ins from one NAT IP can trigger a self-inflicted S3 lockout (mitigated once #103 invite-only mode replaces `dev-signin`).
+5. **The deletion cascade is schema-level, not regression-tested.** The FKs declare `ondelete="CASCADE"`, but `backend/tests/integration/test_deletion.py` creates only a user, a session and a consent record before deleting the account — no document, profile value, draft or case. Extend that test to create one of each (and assert zero rows after the `204`) before S1 is rehearsed, so the "cascading …" line in §1 is proven rather than read off the schema.
 
 ---
 
