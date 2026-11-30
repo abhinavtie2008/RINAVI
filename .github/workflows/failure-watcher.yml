@@ -1,16 +1,20 @@
 name: Failure watcher
 
 # A red default branch should not depend on anyone opening the Actions tab.
-# When CI, deps-lock or CodeQL finishes on the default branch, this opens one
-# issue per workflow - or comments on the open one - and closes it again the
-# next time that workflow succeeds. Pull-request runs are ignored: their author
-# already sees the result on the pull request, and so does the reviewer.
+# When one of the workflows below finishes on the default branch, this opens
+# one issue per workflow - or comments on the open one - and closes it again
+# the next time that workflow succeeds. Pull-request runs are ignored: their
+# author already sees the result on the pull request, and so does the reviewer.
+#
+# pages-build-deployment is included because a broken Pages deploy is otherwise
+# silent: the site keeps serving the last good build and nothing turns red in
+# CI. It is a GitHub-generated workflow, so it has no file in .github/workflows.
 #
 # The issue is assigned to the repository owner and labelled `ci-failure`, so it
 # shows up in their dashboard whether or not email notifications are on.
 on:
   workflow_run:
-    workflows: [CI, deps-lock, CodeQL]
+    workflows: [CI, deps-lock, CodeQL, pages-build-deployment]
     types: [completed]
 
 permissions:
@@ -43,7 +47,10 @@ jobs:
             });
             const existing = open.find((issue) => issue.title === title);
 
-            if (!bad.includes(run.conclusion)) {
+            // Only a success closes the issue. A cancelled, skipped or
+            // neutral run says nothing about whether the branch is fixed -
+            // closing on it would hide a red workflow behind a green tick.
+            if (run.conclusion === "success") {
               if (existing) {
                 await github.rest.issues.createComment({
                   owner, repo, issue_number: existing.number,
@@ -56,6 +63,9 @@ jobs:
               }
               return;
             }
+
+            // Not a failure either: leave the issue exactly as it is.
+            if (!bad.includes(run.conclusion)) return;
 
             const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
               owner, repo, run_id: run.id, per_page: 100,
