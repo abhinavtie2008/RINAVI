@@ -90,10 +90,12 @@ async function assertNoUnbaselinedSeriousViolations(
   ).toEqual([]);
 }
 
-// Q4: Automated @axe-core/playwright check over the four primary pages in D6's
-// bar (vault, profile, draft, packet). The dependency is added in this PR; the
-// baseline file is intentionally empty, so any new serious/critical violation
-// fails the suite rather than being grandfathered in.
+// Q4: the automated half of D6 — an @axe-core/playwright scan of the four
+// primary pages (vault, profile, draft, packet). D6 also asks for full keyboard
+// traversal of the citizen journey, including dialog focus and focus return;
+// that remains a manual checklist item, not something this file claims. The
+// baseline is intentionally empty, so any new serious/critical violation fails
+// the suite rather than being grandfathered in.
 test("D6 primary pages pass axe WCAG 2.2 AA for serious and critical violations", async ({
   page,
 }) => {
