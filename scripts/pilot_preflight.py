@@ -4,7 +4,7 @@
 Standard library only. Reads configuration from environment variables (never
 secrets in argv) and is strictly read-only: no writes, no deletes, no session
 creation. Prompts the owner interactively for judgement-call gates (G1, G2, G8,
-G11) when attached to a TTY, or marks them UNKNOWN in non-interactive runs.
+G9, G11) when attached to a TTY, or marks them UNKNOWN in non-interactive runs.
 
 Exit code:
     0 when every gate is PASS or N/A, 1 when any gate is FAIL, and 2 when
@@ -133,15 +133,6 @@ def check_g3_health(env: dict[str, str]) -> GateResult:
             evidence=f"production health check must use https://, got {url}",
         )
 
-    workers = env.get("RINAVI_WORKERS", "").strip()
-    if workers and workers != "1":
-        return GateResult(
-            gate="G3",
-            description=desc,
-            verdict="FAIL",
-            evidence=f"RINAVI_WORKERS={workers!r}; single worker (1) is required",
-        )
-
     req = urllib.request.Request(url, method="GET")
     context = ssl.create_default_context() if parsed.scheme == "https" else None
     try:
@@ -197,19 +188,19 @@ def check_g3_health(env: dict[str, str]) -> GateResult:
             evidence=f"GET {url} -> 200 ok, but HTTP only (no TLS); hosted pilot requires https://",
         )
 
-    if workers == "1":
-        return GateResult(
-            gate="G3",
-            description=desc,
-            verdict="PASS",
-            evidence=f"GET {url} -> 200 {payload!r} over verified TLS; RINAVI_WORKERS=1",
-        )
-
+    # The worker count is not visible from here: there is no settings field or
+    # environment variable for it, and the container entrypoint pins
+    # "uvicorn --workers 1" itself. A health response therefore cannot prove it,
+    # so the evidence says where the single worker comes from instead of
+    # implying that a variable was checked.
     return GateResult(
         gate="G3",
         description=desc,
-        verdict="UNKNOWN",
-        evidence=f"GET {url} -> 200 {payload!r} over TLS, but RINAVI_WORKERS is unset (single worker unconfirmed)",
+        verdict="PASS",
+        evidence=(
+            f"GET {url} -> 200 {payload!r} over verified TLS; "
+            "workers pinned by docker-entrypoint (--workers 1), not counted here"
+        ),
     )
 
 
@@ -252,15 +243,6 @@ def check_g5_storage_and_env(env: dict[str, str]) -> GateResult:
             description=desc,
             verdict="FAIL",
             evidence=f"invalid RINAVI_ENVIRONMENT={environment!r}; expected development, test, or production",
-        )
-
-    workers = env.get("RINAVI_WORKERS", "").strip()
-    if workers and workers != "1":
-        return GateResult(
-            gate="G5",
-            description=desc,
-            verdict="FAIL",
-            evidence=f"RINAVI_WORKERS={workers!r}; single-process memory:// rate limiter requires 1 worker",
         )
 
     storage_dir_raw = env.get("RINAVI_STORAGE_DIR", "").strip()
@@ -308,15 +290,48 @@ def check_g5_storage_and_env(env: dict[str, str]) -> GateResult:
                     verdict="FAIL",
                     evidence=f"RINAVI_STORAGE_ENCRYPTION_KEY_FILE does not exist: {key_file}",
                 )
+            try:
+                key_size = key_file.stat().st_size
+            except OSError as exc:
+                return GateResult(
+                    gate="G5",
+                    description=desc,
+                    verdict="FAIL",
+                    evidence=f"could not read {key_file}: {exc}",
+                )
+            if key_size == 0:
+                return GateResult(
+                    gate="G5",
+                    description=desc,
+                    verdict="FAIL",
+                    evidence=(
+                        f"RINAVI_STORAGE_ENCRYPTION_KEY_FILE is empty (0 bytes): {key_file}; "
+                        "the app will refuse to start with it"
+                    ),
+                )
+            try:
+                key_file.resolve().relative_to(storage_dir.resolve())
+            except ValueError:
+                pass
+            else:
+                return GateResult(
+                    gate="G5",
+                    description=desc,
+                    verdict="FAIL",
+                    evidence=(
+                        f"RINAVI_STORAGE_ENCRYPTION_KEY_FILE is inside RINAVI_STORAGE_DIR "
+                        f"({key_file}); keep the key beside the vault and a copy outside it"
+                    ),
+                )
 
-    worker_note = "workers=1" if workers == "1" else "workers=unset (default single-process)"
     return GateResult(
         gate="G5",
         description=desc,
         verdict="PASS",
         evidence=(
             f"env={environment}, storage_dir={storage_dir} (exists), "
-            f"{worker_note}, rate_limit={rate_limit_uri}"
+            f"rate_limit={rate_limit_uri}; one worker is the deploy default "
+            "(docker-entrypoint pins --workers 1), not counted here"
         ),
     )
 
@@ -327,6 +342,9 @@ def _check_dated_record(
     env: dict[str, str],
     env_var: str,
     label: str,
+    *,
+    required_any: tuple[str, ...] = (),
+    required_all: tuple[str, ...] = (),
 ) -> GateResult:
     path_raw = env.get(env_var, "").strip()
     if not path_raw:
@@ -365,6 +383,25 @@ def _check_dated_record(
             evidence=f"{path} exists but contains no dated {label} entry (expected YYYY-MM-DD)",
         )
 
+    lowered = text.lower()
+    missing = [term for term in required_all if term not in lowered]
+    if required_any and not any(term in lowered for term in required_any):
+        missing.append(" or ".join(required_any))
+    if missing:
+        # A dated file is not the gate: the runbook asks for the verification
+        # command (G6) and the blob key in the restore (G7). The script cannot
+        # read intent, so it refuses to PASS a record that does not even mention
+        # the thing being checked.
+        return GateResult(
+            gate=gate,
+            description=desc,
+            verdict="UNKNOWN",
+            evidence=(
+                f"{path} has a dated entry but never mentions {'; '.join(missing)}; "
+                "read the record and confirm it before the session"
+            ),
+        )
+
     return GateResult(
         gate=gate,
         description=desc,
@@ -381,6 +418,7 @@ def check_g6_wipe_rehearsal(env: dict[str, str]) -> GateResult:
         env,
         "RINAVI_WIPE_RECORD_FILE",
         "wipe rehearsal",
+        required_any=("wipe", "verification", "verified"),
     )
 
 
@@ -392,11 +430,21 @@ def check_g7_backup_drill(env: dict[str, str]) -> GateResult:
         env,
         "RINAVI_BACKUP_DRILL_FILE",
         "backup/restore drill",
+        required_all=("backup", "restore", "key"),
     )
 
 
-def check_g9_session_admin(env: dict[str, str]) -> GateResult:
-    """G9: Consent forms, private folder, session log, recording decision."""
+def check_g9_session_admin(
+    env: dict[str, str],
+    *,
+    interactive: bool,
+    input_fn: Callable[[str], str] = input,
+) -> GateResult:
+    """G9: Consent forms, private folder, session log, recording decision.
+
+    The folder and the log are checked; "printed twice" and "private folder" are
+    things no environment variable can show, so they are asked, not inferred.
+    """
     desc = "Consent forms, folder, session log, recording"
     folder_raw = env.get("RINAVI_PILOT_FOLDER", "").strip()
     log_raw = env.get("RINAVI_SESSION_LOG", "").strip()
@@ -438,13 +486,27 @@ def check_g9_session_admin(env: dict[str, str]) -> GateResult:
             evidence=f"missing env input(s): {', '.join(missing_vars)}",
         )
 
+    attestation = _prompt_owner(
+        "G9",
+        "Consent forms printed twice and the pilot folder kept private",
+        interactive=interactive,
+        input_fn=input_fn,
+    )
+    if attestation.verdict != "PASS":
+        return GateResult(
+            gate="G9",
+            description=desc,
+            verdict=attestation.verdict,
+            evidence=attestation.evidence,
+        )
+
     return GateResult(
         gate="G9",
         description=desc,
         verdict="PASS",
         evidence=(
             f"pilot_folder={folder_raw}, session_log={log_raw}, "
-            f"recording_decision={recording!r}"
+            f"recording_decision={recording!r}; {attestation.evidence}"
         ),
     )
 
@@ -498,7 +560,7 @@ def run_preflight(
             interactive=interactive,
             input_fn=input_fn,
         ),
-        check_g9_session_admin(env),
+        check_g9_session_admin(env, interactive=interactive, input_fn=input_fn),
         check_g10_blob_encryption(env),
         _prompt_owner(
             "G11",
