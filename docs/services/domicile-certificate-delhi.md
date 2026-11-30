@@ -1,8 +1,8 @@
 # Delhi domicile certificate — service dossier
 
-**Task:** S2 (evidence lane for item 86). **Status:** draft for review; G1 and G2 are open. **Date:** 28 November 2026. **Baseline:** `main @ cc336af`. **Geography:** Delhi (NCT of Delhi). **Service:** Revenue Department, e-District service `निवास प्रमाण पत्र जारी करना` (issue of residence/domicile certificate). **Prepared by:** Yash.
+**Task:** S2 (evidence lane for item 86). **Status:** ready for review; G1 and G2 are closed from the official form (S12). **Date:** 30 November 2026. **Baseline:** `main @ 0122ffd`. **Geography:** Delhi (NCT of Delhi). **Service:** Revenue Department, e-District service `निवास प्रमाण पत्र जारी करना` (issue of residence/domicile certificate). **Prepared by:** Yash.
 
-**Scope and rules.** This dossier uses public, official Delhi government pages only, read on 28 November 2026. No portal account was created, no application was submitted, and no real document was used. Every fact carries a source tag in §12. Where two official pages disagree, both versions are recorded in §9. Where a fact is missing, it is listed in §10. This file does not publish a service and does not decide item 86.
+**Scope and rules.** This dossier uses public, official Delhi government pages only. The web pages were read on 28 November 2026; the official application form was read on 30 November 2026 (S12). No portal account was created, no application was submitted, and no real document was used. Every fact carries a source tag in §12. Where two official pages disagree, both versions are recorded in §9. Where a fact is missing, it is listed in §10. This file does not publish a service and does not decide item 86.
 
 ## 0. Verdict
 
@@ -11,7 +11,7 @@
 - Online completeness scores **3/5**. The application can be started on e-District, and the portal provides a certificate download path and a verification page, but some documents may still need physical verification and the original self-declaration has to be submitted by hand or post (S1, S4). The hard gate is therefore passed: the score is above 2.
 - Demand, document burden, rejection pain and agent dependence are marked `?`. They need WP1 sessions; public pages cannot fill them (S11).
 - The known weighted score is 130, with a best case of 430 and a worst case of 190 out of 500. Because 60 of the 100 weight is unmeasured, that range cannot rank this service against anything. The verdict rests on the gate, not on the total.
-- The application form's field labels and its declaration could not be transcribed for this revision (G1, G2). That blocks S3; it does not change the gate score.
+- The official application form's field labels and printed declaration were transcribed on 30 November 2026 (S12), closing G1 and G2. The form prints no mandatory markers; §7.3 records which fields the pack should require and why. That clears the form-level block on S3. A separate self-declaration proforma, if one exists, was not separately read.
 
 ## 1. What the service is
 
@@ -30,7 +30,7 @@ The district page states two eligibility conditions (S4):
 
 **Minors.** Parents can apply only in the case of a minor (S4). The parent's address proof is appended to the minor's application, and the minor's own identity proof is also required. A self-declaration from the major (the parent or guardian) is required if the applicant is below 18 (S1). The district page defines a minor by the Indian Majority Act, 1875 (S4).
 
-The pages read do not state an income, caste, employment or property condition. Do not add one to the pack. Absence of a condition on these pages is not proof that no other rule exists; the application form and the SDM's checklist are the next places to check (G1).
+The pages read do not state an income, caste, employment or property condition, and the application form does not add one (S12). Do not add one to the pack. Absence of a condition on these sources is not proof that no other rule exists; the SDM's checklist is the next place to check.
 
 ## 3. Where and how to apply
 
@@ -59,14 +59,14 @@ The two official lists overlap but are not identical. The table keeps both; a do
 
 | What is needed | What the official pages say | Notes |
 | --- | --- | --- |
-| Application form | Complete form, duly self-attested (S1); also described as duly attested by a Class-I officer who knows the applicant for more than three years (S2) | The two attestation statements are not identical; see C3. The form is a PDF and was not transcribed (G1). |
-| Identity | Aadhaar is **not compulsory**. If there is no Aadhaar, provide PAN, passport, driving licence or voter card. The name on the Aadhaar must match the applicant's name (S1). | For a minor: parent's identity proof plus the minor's identity proof. A school principal's letter on letterhead, or a birth certificate for a child under five, is also accepted (S4). |
+| Application form | Complete form, duly self-attested (S1); also described as duly attested by a Class-I officer who knows the applicant for more than three years (S2) | The official form is transcribed in §7.2 (S12). The form prints no self-attestation or Class-I instruction; its signature block is the beneficiary's, or the parent's for a minor. The attestation conflict remains C3. |
+| Identity | Aadhaar is **not compulsory**. If there is no Aadhaar, provide PAN, passport, driving licence or voter card. The name on the Aadhaar must match the applicant's name (S1). | For a minor: parent's identity proof plus the minor's identity proof. A school principal's letter on letterhead, or a birth certificate for a child under five, is also accepted (S4). The form's item 14 uses the same list (S12). |
 | Present address | Voter card, electricity bill, water bill or telephone bill (S1). | The district page's longer list appears under continuous residence, below. |
-| Continuous stay in Delhi for three years | Education certificate, electricity bill, house tax or water bill (S1). The district page accepts any one of: Aadhaar, passport, bank passbook, telephone bill (landline or postpaid), voter ID, ration card, electricity bill, gas bill, driving licence, registered rent agreement, water bill, or any government-recognised document (S4). | This is the eligibility proof, not just an address proof. |
+| Continuous stay in Delhi for three years | Education certificate, electricity bill, house tax or water bill (S1). The district page accepts any one of: Aadhaar, passport, bank passbook, telephone bill (landline or postpaid), voter ID, ration card, electricity bill, gas bill, driving licence, registered rent agreement, water bill, or any government-recognised document (S4). | This is the eligibility proof, not just an address proof. The form's item 13(a) uses the same list and adds that educational certificates for all three years alone are not accepted (S12). |
 | Date of birth | Birth certificate, school certificate or passport (S1). | The school-letter/birth-certificate option for a minor under five is listed under identity on S4, not under date of birth. |
-| Photograph | Captured by webcam at submission or verification; must match the Aadhaar photograph (S1). | The district page says an online applicant must upload the photograph, and requires one passport-size colour photograph, 5 cm × 4.5 cm or 2 × 1.75 inches (S4). See C4. |
-| Self-declaration | Self-declaration in the prescribed proforma; from the major if the applicant is a child below 18 (S1). Scanned copy uploaded online; original submitted by hand or by speed post/registered post with the acknowledgement number (S4). | The proforma's text was not transcribed (G2). |
-| Gazetted-officer attestation | Contact number and a copy of the identity card of the Class-I gazetted officer who attested the form (S1). `All documents needs to be attested by Gazetted Officer` (S1). The FAQ names Under Secretaries of the Delhi or Union government, gazetted Class-I officers, Magistrates and Superintendents of Police, and warns of criminal and departmental action for a wrong attestation (S2). | This is the heaviest document burden on the page: the officer must have personal knowledge of the applicant for at least three years (S2). |
+| Photograph | Captured by webcam at submission or verification; must match the Aadhaar photograph (S1). | The district page says an online applicant must upload the photograph, and requires one passport-size colour photograph, 5 cm × 4.5 cm or 2 × 1.75 inches (S4). The form prints a photo box at the same sizes but does not say whether the online flow uploads or captures it (S12). See C4. |
+| Self-declaration | Self-declaration in the prescribed proforma; from the major if the applicant is a child below 18 (S1). Scanned copy uploaded online; original submitted by hand or by speed post/registered post with the acknowledgement number (S4). | The declaration printed on the official application form is transcribed verbatim in §7.2 (S12). Whether a separate proforma exists and differs was not established. |
+| Gazetted-officer attestation | Contact number and a copy of the identity card of the Class-I gazetted officer who attested the form (S1). `All documents needs to be attested by Gazetted Officer` (S1). The FAQ names Under Secretaries of the Delhi or Union government, gazetted Class-I officers, Magistrates and Superintendents of Police, and warns of criminal and departmental action for a wrong attestation (S2). | This is the heaviest document burden on the page: the officer must have personal knowledge of the applicant for at least three years (S2). The form's item 13(b) has a Group 'A' Gazetted Officer block for the continuous-residence attestation, with name, designation, department, address, ID card, ID number, telephone, mobile and email (S12); it prints no general 'all documents' attestation. |
 
 **What is not required.** Aadhaar is explicitly not compulsory (S1). The pack must not make an Aadhaar number a required field, and must not store one. If the citizen uses Aadhaar as the identity or residence document, RINAVI can record that a document exists without recording its number.
 
@@ -74,41 +74,105 @@ The two official lists overlap but are not identical. The table keeps both; a do
 
 ### 7.1 What is known
 
-- A `Domicile Certificate Application Form` is published as a PDF on the Revenue Department's forms page (S3) and from the e-District application-form list, serial 17 under the Revenue Department (S5).
-- The form is described both as `duly self attested` (S1) and as `duly attested by a Class-I officer` who has known the applicant for more than three years (S2). The safe reading is the stricter one until the form itself is read (C3).
-- The self-declaration is a separate prescribed proforma (S1). It is signed by the applicant, or by the major where the applicant is below 18 (S1), and the original is submitted even when the application is online (S4).
-- e-District publishes a domicile output certificate template (S10). Its contents were not read, so the output fields are not recorded here.
+- The official `Application Form – Domicile Certificate` is a two-page PDF published by the Revenue Department (S3, S5), at `https://revenue.delhi.gov.in/sites/default/files/revenue/downloads/ada/input_9054.pdf` (S12).
+- It was read on 30 November 2026. The transcription below was checked against both the extracted text and the rendered pages; it is not a third-party reproduction.
+- The form is headed `REVENUE DEPARTMENT, GOVT. OF NCT OF DELHI` and `APPLICATION FORM – DOMICILE CERTIFICATE`. It has two parts: `BENEFICIARY DETAILS` (items 1–12) and `13. Details of continuous residence in Delhi`; items 14–15 are identity proofs, followed by the declaration.
+- The form prints no asterisks or "mandatory" markers. The only asterisk is the note under 13(a) about educational certificates. "Required" in §7.3 is a pack decision, not a claim about the form.
+- The form is described on the web pages both as `duly self attested` (S1) and as `duly attested by a Class-I officer` (S2). The form itself does not print either instruction; see C3.
 
-### 7.2 What is not known (blocking)
+### 7.2 The official form, transcribed
 
-The offline application form is published as a PDF; its text was not transcribed for this revision. Third-party reproductions were not used as sources. The official form is the `Domicile Certificate Application Form` link on S3, at `https://revenue.delhi.gov.in/sites/default/files/revenue/downloads/ada/input_9054.pdf`. As a result, the following are open:
+Spacing and spelling below follow the printed form, including `e-DistrictRegistration`, `AADHAR`, and `continous`; they are not editorial errors.
 
-- the exact field labels, their order, which are mandatory, and their formats;
-- the verbatim declaration text;
-- whether the form asks for purpose, mother's name, spouse's name, or the period of stay;
-- whether the photograph is uploaded or captured by the portal;
-- whether the form itself carries the attestation block or whether that is a separate annexure.
+**A. Beneficiary details (items 1–12)**
 
-Until G1 and G2 are closed, S3 must not be authored. A pack with invented labels or a paraphrased declaration would violate the rule that every fact carries a source.
+| No. | Printed label | Input the form provides | Notes |
+| --- | --- | --- | --- |
+| 1. | `e-DistrictRegistration Number` | boxed field | `For already Registered User- Not to be filled in by first time Applicants or those having Aadhaar number` |
+| 2. | `UID (AADHAAR) No` | 12 boxes | Joined to item 1 by `OR`; Aadhaar is optional on S1, but see C6 |
+| 3. | `Name of Beneficiary` | text line | A passport-photo box sits on the right |
+| 4. | `Name of Father` | text line | |
+| 5. | `Name of Mother` | text line | |
+| 6. | `Name of Spouse` | text line | |
+| 7. | `Gender` | `Male` / `Female` / `Other` checkboxes | |
+| 8. | `Date of Birth` | `DD MM YYYY` boxes | |
+| 9. | `Mobile No.` | 10 boxes | `e-Mail ID` is on the same row; `(in case of minor, provide parents contact details)` |
+| 10. | `Whether the Present and Permanent Address is same` | `Yes` / `No` checkboxes | If `No`, a second address block follows |
+| 11. | `Period of Stay in Delhi` | `Year(s)` and `Month(s)` lines | |
+| 12. | `Are you having any valid Domicile certificate of any other state/UT` | `Yes` / `No` checkboxes | |
 
-### 7.3 Proposed fields for S3 (a proposal, not official labels)
+**Present address** (printed as `Present Address (Address of Parents in case of Minor)`, unnumbered):
 
-The table is a design proposal for the pack. It records what the official pages prove the application must carry, and marks every label as proposed. It is not a transcription of the form.
+| Printed label | Input |
+| --- | --- |
+| `House Name/No` | text line |
+| `Locality` | text line |
+| `Sub- division` | text line |
+| `State` | text line |
+| `PIN Code` | 6 boxes |
+| `Sub-Locality` | text line |
+| `Village/ Town` | text line |
+| `District` | text line |
+| `Country` | text line |
 
-| Proposed id | Proposed label | Profile binding | Evidence | Status |
-| --- | --- | --- | --- | --- |
-| `applicant_name` | Applicant name | `full_name` | S1, S4 | Proposed |
-| `father_or_husband_name` | Father's / husband's name | `father_name` | Not evidenced on S1-S5 | Proposed; confirm against the form, and the label may be wrong for a woman applicant |
-| `date_of_birth` | Date of birth | `date_of_birth` | S1, S4 | Proposed |
-| `residence_address` | Residence address | `address` | S1, S4 | Proposed |
-| `attesting_officer_contact` | Attesting officer's contact number | none | S1 | Proposed |
-| `attesting_officer_id_copy` | Attesting officer's ID-card copy | none | S1 | Proposed |
-| `identity_document_type` | Identity document type | none | S1 lists Aadhaar, PAN, passport, driving licence, voter card | Proposed; never store the number |
-| `photograph` | Photograph | none | S4 says online applicants upload it; S1 says webcam capture | Proposed; do not build until C4 is settled |
-| `self_declaration` | Self-declaration | none | S1, S4 | Blocked by G2 |
-| `purpose` | Purpose | none | Not evidenced on S1-S5 | Do not add until the form is read |
+**Permanent address** is printed under item 10 as `if No, Permanent Address (Address of Parents in case of Minor)` and repeats the same nine fields.
 
-No Aadhaar field is proposed. The schema has an `aadhaar_number` binding, but the D2 policy forbids typing an Aadhaar number, and the service page says Aadhaar is optional (S1).
+**B. Continuous residence in Delhi (item 13)**
+
+`13. Details of continous residence in Delhi`
+
+`a. Continuous 3 years` — `Year of Stay` (`I Year`, `II Year`, `III Year`) and `Residence Proof of Beneficiary or Parents (in case of minor) (Please tick one, provide the document No. and attach the same for each year )`. For each year the citizen ticks one of:
+
+- `AADHAR Card`
+- `Voter ID Card`
+- `Driving License`
+- `Passport`
+- `Ration Card`
+- `Attestation from Gazetted Officers`
+- `Water Bill Utility Name`
+- `Electricity Bill DISCOM Name`
+- `Telephone Bill Comp Name`
+- `Gas Bill Comp Name`
+- `Rent Agreement`
+- `Educational certificate *`
+- `Bank Passbook Document No`
+
+`*Only educational certificate for all the three consecutive years will not be considered for issuance of Domicile Certificate`
+
+`b. If Attested by Group 'A' Gazetted Officer :` the form asks for `Name of Officer`, `Designation`, `Name of Department`, `Address`, `ID Card (Please attach also)`, `ID Card No`, `Telephone No`, `Mobile No` and `e-Mail ID`.
+
+**C. Identity proofs (items 14–15)**
+
+`14. Identity Proof of Beneficiary(Please tick one, provide the document No. and attach the same )` — tick one of:
+
+- `Aadhaar Card`, `Voter ID Card`, `PAN Card`, `Any Govt. recognized document` (with `Document No`)
+- `Passport`, `Ration Card with Photograph`, `Driving License`
+- `Letter (attested) from School Principal (for minor only)`, `School ID Card (for minor only)`, `Birth Certificate (for minor below 5 years only)`
+
+`15. Identity Proof of Parents ( in case parents applied on behalf of minor)(Please tick one, provide the document No. and attach the same )` — tick one of:
+
+- `Aadhaar Card`, `Voter ID Card`, `Any Govt. recognized document` (with `Document No`)
+- `PAN Card`, `Passport`, `Ration Card with Photograph`, `Driving License`
+
+**D. Declaration (verbatim)**
+
+> I hereby solemnly affirm & declare that, all of the above furnished information, is true & correct to the best of my knowledge. I am fully aware that furnishing incorrect or false or forged information will lead to punitive action against me under the relevant statutory provisions.
+
+The signature block is `Date: DD MM 20YY`, `Place`, `Signature of Beneficiary :` and `(Parents Signature in case of Minor)`.
+
+### 7.3 What the form means for S3
+
+The form is longer than the pack needs to be. The pack is a preparation aid, not a facsimile of the paper form; it should carry the fields the citizen can prepare from their profile, and leave the form's checkboxes and per-year document numbers to the checklist.
+
+- **Use the printed labels.** For the fields the pack carries, the label should match §7.2. Do not invent a `Purpose` field: the paper form does not ask for one.
+- **Collapse the address carefully.** The form has nine address subfields. The current pack schema has one text field per binding, so the pack can carry one `present_address` field bound to `address`, with the nine subfields described in the field's help text or the dossier. Do not silently drop the permanent-address question.
+- **Add the form's missing profile facts.** The pack needs `period_of_stay_years` and `period_of_stay_months` (numeric), and `other_state_domicile` (Yes/No text). It may add `mother_name`, `spouse_name`, `mobile`, `email`, `same_as_permanent` and `permanent_address`, but only with `binding: null` except where a binding exists.
+- **Keep identity and residence as checklist groups.** Items 13(a), 14 and 15 are evidence selections, not profile values. The groups must use only `identity` and `residence`; Aadhaar is one accepted document, never a required field. Do not add an `aadhaar_number` field or store an Aadhaar number.
+- **Record the form's declaration verbatim** in `form_template.declaration.text`; do not paraphrase it.
+- **Required flags are a product decision.** The form prints none. Set `required: true` only for fields without which the preparation cannot produce a usable draft: beneficiary name, date of birth, present address, period of stay, and at least one identity and one residence document. Keep father/mother/spouse/mobile/email/permanent-address/officer fields optional until the online form shows otherwise.
+- **Do not add the officer block as a required field.** The form's 13(b) applies when the citizen uses the Gazetted Officer attestation route. If the pack carries the officer's name, designation, department, address, ID-card and contact fields, mark them optional and explain the route.
+- **The photograph is a checklist item, not a profile field.** The form prints the size (5 × 4.5 cm or 2 × 1.75 in); the online flow may upload or capture it (C4). The pack should carry an optional `photograph` checklist group, not an image field.
+- **The declaration's separate proforma is still unconfirmed.** S1 and S4 refer to a self-declaration proforma; the form prints a declaration, transcribed above. If a separate proforma exists or is published later, compare it before claiming the pack reproduces it.
 
 ## 8. Status, certificate and grievance
 
@@ -138,34 +202,47 @@ These are the recovery paths S5 will map later. This dossier only records that t
 - **S1:** the application form is `duly self attested`; later on the same page, `All documents needs to be attested by Gazetted Officer`.
 - **S2:** the application form is attested by a Class-I officer who knows the applicant for more than three years; the officer's eligibility is spelled out.
 - **S4:** the district page refers to self-attested copies at the CSC and says originals may be verified physically.
-- These can be reconciled only by reading the form: self-attestation of copies, plus Class-I attestation of the form and the officer's identity, is one possible reading; another is that every copy needs the officer's stamp. The pages do not settle it.
-- **For the pack:** use the stricter reading (Class-I attestation) and tell the citizen to carry the officer's contact number and ID-card copy. **What would settle it:** G1.
+- **S12:** the form has a Group 'A' Gazetted Officer block only under 13(b), tied to continuous-residence attestation. It asks for the officer's name, designation, department, address, ID card, ID number, telephone, mobile and email. It prints no general "all documents attested" instruction; the declaration's signature is the beneficiary's, or the parent's for a minor.
+- This narrows the dispute: the officer block supports the attestation route for residence proof, not a universal stamp on every copy. S1's `All documents` sentence remains broader than the form. The safe instruction is still to carry the officer's details when using that route, but the pack must not tell every applicant that every copy needs a Gazetted Officer.
+- **For the pack:** describe both routes; carry the officer fields as optional; tell the citizen to ask the SDM/CSC which copies need attestation. **What would settle it:** the SDM/CSC document checklist, not the paper form.
 
 ### C4. Photograph: webcam capture or passport photo
 
 - **S1:** the photograph is captured by webcam at submission or verification and must match the Aadhaar photograph.
 - **S4:** an online applicant must upload the beneficiary's photograph; one passport-size colour photograph, 5 cm × 4.5 cm or 2 × 1.75 inches.
-- **For the pack:** expect a photo upload in the online flow. The webcam rule may apply at the counter or at verification. Do not finalise the field until the online form is read. **What would settle it:** G1 and the SDM counter.
+- **S12:** the form prints a passport-photo box at the same sizes on the beneficiary-details block. It does not say whether the online flow uploads or captures the photo; reading the form did not settle this.
+- **For the pack:** expect a photo upload in the online flow. The webcam rule may apply at the counter or at verification. Do not finalise a photo field until the online form is read. **What would settle it:** the online form and the SDM counter.
 
 ### C5. Online application and physical declaration: what is the sequence?
 
 - **S1** says the citizen can apply online. **S4** says physical verification may be needed at the counter even for online applications, and the original self-declaration must be submitted by hand or by speed post/registered post with the acknowledgement number.
+- **S12:** the form is a paper application with a declaration and signature. It does not describe the online sequence or the acknowledgement number.
 - This is not a contradiction, but the order is unclear: apply online, then submit the original; or submit the original and then apply; or both at the counter.
-- **For the pack:** describe both steps and tell the citizen to keep the acknowledgement number. **What would settle it:** G1 and an online application walk-through.
+- **For the pack:** describe both steps and tell the citizen to keep the acknowledgement number. **What would settle it:** an online application walk-through.
+
+### C6. Aadhaar is optional, but the form's first block is registration number OR Aadhaar
+
+- **S1:** Aadhaar is not compulsory; PAN, passport, driving licence or voter card are accepted.
+- **S12:** item 1 is `e-DistrictRegistration Number`, with the note `For already Registered User- Not to be filled in by first time Applicants or those having Aadhaar number`; item 2 is `UID (AADHAAR) No`, joined by `OR`.
+- A first-time applicant without Aadhaar therefore has no printed instruction for this block. The identity-proof list still accepts non-Aadhaar documents, so the form is not internally consistent on this point.
+- **For the pack:** no Aadhaar number field. Carry an optional e-District registration number and let the identity checklist accept the alternatives; tell the citizen to use the portal's registration route or ask the CSC. **What would settle it:** the online form's first step or an SDM/CSC answer.
 
 ## 10. Unknowns register
 
 | Id | Unknown | Why it matters | What would settle it |
 | --- | --- | --- | --- |
 | U1 | Whether the portal, CSC or photocopy shop charges a convenience/service fee | The pack can say the government fee is nil, but not that the total cost is nil | Portal payment step; CSC rate card |
-| U2 | Exact application-form labels, order, mandatory flags and formats (G1) | S3 cannot be authored correctly | Read the linked PDF by hand and transcribe it |
-| U3 | Verbatim self-declaration text (G2) | The pack must reproduce the declaration, not paraphrase it | Same PDF or the online form's declaration step |
-| U4 | Whether the online flow uploads a photograph or captures it | The form may need a photo field, or none at all | G1; SDM counter |
-| U5 | Whether the original declaration can be submitted at the CSC in every sub-division, or only at the SDM/Tehsildar | It changes the last-mile instruction | Sub-division contact; G1 |
+| U2 | Exact application-form labels, order, mandatory flags and formats (G1) | S3 cannot be authored correctly | **Closed 30 Nov 2026 (S12)** for labels, order and formats; the form prints no mandatory flags, so that part is U10 |
+| U3 | Verbatim self-declaration text (G2) | The pack must reproduce the declaration, not paraphrase it | **Closed 30 Nov 2026 (S12)** for the declaration printed on the form; a separate proforma, if any, is U11 |
+| U4 | Whether the online flow uploads a photograph or captures it | The flow may need a photo field, or none at all | Online form; SDM counter |
+| U5 | Whether the original declaration can be submitted at the CSC in every sub-division, or only at the SDM/Tehsildar | It changes the last-mile instruction | Sub-division contact; online walk-through |
 | U6 | The certificate's exact output fields and validity, if any | The pack may need to describe what the citizen receives | S10 template read by hand |
-| U7 | Whether the application asks for `purpose` | It affects the form schema and the profile bindings | G1 |
+| U7 | Whether the online application asks for `purpose` | It affects the form schema and the profile bindings | Online form; the paper form does not ask |
 | U8 | What photo reference is used when the applicant has no Aadhaar | The service page's photo-match rule assumes Aadhaar, but Aadhaar is optional | SDM office; form instructions |
 | U9 | The real processing time (14 or 21 days) | The pack needs a defensible expectation | C1 |
+| U10 | Which fields the online form marks mandatory | The paper form prints no mandatory markers; S3's `required` flags need a defensible choice | Online form; SDM/CSC checklist |
+| U11 | Whether a separate self-declaration proforma differs from the form's printed declaration | S1 and S4 refer to a prescribed proforma; the form prints a declaration | Portal form/proforma; SDM |
+| U12 | Which identifier a first-time applicant without Aadhaar uses (registration number or Aadhaar) | It decides whether a non-Aadhaar applicant can start the form | C6; online form's first step; CSC |
 
 ## 11. Scorecard
 
@@ -179,16 +256,16 @@ Scores use the anchors and weights in `docs/discovery/06-service-scorecard.md` (
 | 4. Portal friction | 10 | **3** | Login, multiple attested uploads, a separate physical declaration, OTP/captcha grievance path (S5, S8, S4); no observation of retries | Medium-low: inferred from instructions |
 | 5. Rejection/correction pain | 15 | `?` | The FAQ describes a draft order and verification (S2), but not what happens on rejection or how correction works | Unmeasured |
 | 6. Agent dependence | 10 | `?` | No sessions; the attestation requirement suggests dependence, but that is a hypothesis | Unmeasured |
-| 7. Legal fit | 10 | **3** | Aadhaar is optional with named alternatives (S1), but address, date of birth and father's name are sensitive fields handled per A1; the pack is not yet authorable from public sources (G1/G2), so it is not a 5 | Medium |
+| 7. Legal fit | 10 | **3** | Aadhaar is optional with named alternatives (S1), but address, date of birth and parent/spouse names are sensitive fields handled per A1; the form's item 1/2 OR block leaves a non-Aadhaar first-time applicant unclear (C6). The pack is authorable from S12, but the sensitive fields and that ambiguity keep it at 3, not 5 | Medium |
 | 8. Build cost | 5 | **5** | Reuses the `identity` and `residence` classifications and existing bindings; one new pack; no new module or extraction rule | Medium |
 
 **Arithmetic.** Known weighted score: 3×15 + 3×10 + 3×10 + 5×5 = **130**. Unmeasured weight: 20 + 15 + 15 + 10 = **60**. Best case: 130 + 60×5 = **430**. Worst case: 130 + 60×1 = **190**. Maximum possible: 500.
 
-**Explicit verdict.** The service is **eligible for consideration and passes the hard gate**, because online completeness is 3/5. It is **not yet selectable**: four criteria that decide whether the service is worth building are unmeasured, and the form transcription is incomplete. A provisional reading is `eligible, with high document and attestation friction`; that is not a selection decision. Item 86 remains the owner's call.
+**Explicit verdict.** The service is **eligible for consideration and passes the hard gate**, because online completeness is 3/5. It is **not yet selectable**: four criteria that decide whether the service is worth building are unmeasured, and the online form's mandatory flags, photo capture and first-time-without-Aadhaar route are still open. A provisional reading is `eligible, with high document and attestation friction`; that is not a selection decision. Item 86 remains the owner's call.
 
 ## 12. Sources
 
-All pages were read on **28 November 2026**. `Last Updated` is the date printed on the page, not the date it was read.
+All web pages were read on **28 November 2026**; the application-form PDF (S12) was read on **30 November 2026**. `Last Updated` is the date printed on the page, not the date it was read.
 
 | Tag | Page | What it established | Last Updated |
 | --- | --- | --- | --- |
@@ -203,13 +280,14 @@ All pages were read on **28 November 2026**. `Last Updated` is the date printed 
 | S9 | [Verify Your Certificate, e-District Delhi](https://edistrict.delhi.gov.in/Public/VerifyCertificate) | Certificate verification path exists | Not seen |
 | S10 | [Output Certificate Templates, e-District Delhi](https://edistrict.delhi.gov.in/in/en/Public/OutputCertificate.html) | Lists a domicile output template; the template itself was not read | Not seen |
 | S11 | [Service scorecard](../discovery/06-service-scorecard.md) | Weights, anchors, public-source rule, hard gate | Repo file |
+| S12 | [Application Form – Domicile Certificate, Department of Revenue (PDF)](https://revenue.delhi.gov.in/sites/default/files/revenue/downloads/ada/input_9054.pdf) | Exact field labels, order, formats, photo size, three-year proof list, officer block, declaration | Not printed |
 
-**Source limitations.** S4's guidelines are served by a script-rendered page; the text quoted here is the page's public text, not the raw HTML. S10 lists the domicile output template but the template itself was not read. S3, S4, S5, S6, S7, S9 and S10 did not display a `Last Updated` date. The linked application form (S3) is a PDF and was not transcribed.
+**Source limitations.** S4's guidelines are served by a script-rendered page; the text quoted here is the page's public text, not the raw HTML. S10 lists the domicile output template but the template itself was not read. S3, S4, S5, S6, S7, S9 and S10 did not display a `Last Updated` date. S12 is a two-page PDF; its text was extracted with `pdftotext` and checked against rendered pages. It prints no mandatory markers and no `Last Updated` date. The PDF itself is the source; §7.2 is a reading of it, not a second official page.
 
 ## 13. What this does not cover, and the next actions
 
-- **Not covered:** the application form's field labels and declaration (G1, G2); a real online application; fee payment; an SDM counter visit; the certificate's exact output fields and validity, if any; rejection and correction behaviour; demand, document burden, rejection pain or agent dependence (WP1); any legal review.
-- **Before S3:** read the domicile application form PDF by hand and transcribe its fields, mandatory flags, formats and the declaration into §7. Close C3 and C4. Then write the pack with the allowed classifications (`identity`, `residence`), requirements (`at_least_one`, `optional`), formats and bindings; no `last_verified`; no Aadhaar field.
+- **Not covered:** a real online application; the online form's mandatory flags and whether it asks for `purpose`; whether a separate self-declaration proforma differs from the form's declaration; whether the photo is uploaded or captured; the online-to-physical sequence; fee payment; an SDM counter visit; the certificate's exact output fields and validity, if any; rejection and correction behaviour; demand, document burden, rejection pain or agent dependence (WP1); any legal review.
+- **Before S3:** G1 and G2 are closed from S12. Use §7.2 for the printed labels and §7.3 for the mapping; write the pack with the allowed classifications (`identity`, `residence`), requirements (`at_least_one`, `optional`), formats and bindings; no `last_verified`; no Aadhaar field. Confirm that `backend/tests/contract/test_candidate_packs.py` exists and passes first; if it has not landed, S3's "done when the test passes" cannot be met. Ask the owner/YooExE to land it; do not edit `backend/` directly.
 - **Before item 86:** take the dossier to WP1 sessions. The gate result is usable now; the selection decision is not.
 
 ## 14. Revision log
@@ -217,3 +295,4 @@ All pages were read on **28 November 2026**. `Last Updated` is the date printed 
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.1 | 28 Nov 2026 | First public-source draft. S2. G1/G2 open. |
+| 0.2 | 30 Nov 2026 | Transcribed the official application form (S12), closed G1/G2, added C6, and updated conflicts, unknowns and sources. |
