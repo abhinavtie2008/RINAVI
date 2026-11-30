@@ -9,6 +9,14 @@ import { caseEvent, caseRecord } from "./caseFixtures";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
+const ACTIVE_GRANT = {
+  id: "g1",
+  purpose: "locker.tracking",
+  policy_version: "1.0",
+  granted_at: "2026-11-13T00:00:00",
+  withdrawn_at: null,
+};
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -16,6 +24,8 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+// The page reads the consent grants before it loads a case; unless a test lists
+// its own grants handler, the citizen has already allowed tracking.
 function mockApi(
   handlers: Array<[suffix: string, handler: (init?: RequestInit) => Response]>,
 ) {
@@ -23,6 +33,9 @@ function mockApi(
     const url = String(input);
     const match = handlers.find(([suffix]) => url.endsWith(suffix));
     if (!match) {
+      if (url.endsWith("/api/v1/consent/grants")) {
+        return jsonResponse([ACTIVE_GRANT]);
+      }
       return jsonResponse({}, 404);
     }
     return match[1](init);
@@ -38,6 +51,30 @@ describe("CaseDetail", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+  });
+
+  it("asks for tracking consent before loading a case", async () => {
+    mockApi([
+      [
+        "/api/v1/consent/grants",
+        (init) =>
+          init?.method === "POST"
+            ? jsonResponse(ACTIVE_GRANT, 201)
+            : jsonResponse([]),
+      ],
+      ["/api/v1/locker/cases/case-1", () => jsonResponse(caseRecord())],
+    ]);
+
+    render(<CaseDetail caseId="case-1" />);
+
+    expect(await screen.findByTestId("consent-gate")).toBeInTheDocument();
+    expect(screen.queryByTestId("case-status-chip")).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Allow application tracking" }),
+    );
+
+    expect(await screen.findByTestId("case-status-chip")).toBeInTheDocument();
   });
 
   it("renders the status chip, numbers, and journal newest first", async () => {
