@@ -264,7 +264,6 @@ test("withdrawing consent and deleting the account erases documents and starts c
 // in-page instead of downloading an error body.
 test("rate-limited account export explains the failure in-page without downloading an error body", async ({
   page,
-  request,
 }) => {
   const email = `e2e-export-limit-${Date.now()}@example.com`;
   await signIn(page, email);
@@ -285,14 +284,21 @@ test("rate-limited account export explains the failure in-page without downloadi
   await expect(exportButton).toBeEnabled();
 
   // A browser stops granting script-initiated downloads after about a dozen,
-  // so the rest of the budget is spent over HTTP on the same session cookie
-  // rather than by clicking twenty times. What this journey is about — the
-  // refusal surfacing in the page instead of as a downloaded error body — is
-  // still exercised through the button below.
-  for (let attempt = 1; attempt < 20; attempt += 1) {
-    const response = await request.get(`${API_URL}/api/v1/auth/export`);
-    expect(response.status()).toBe(200);
-  }
+  // so the rest of the budget is spent from the page with the same fetch the
+  // export button uses, rather than by clicking twenty times. What this
+  // journey is about — the refusal surfacing in the page instead of as a
+  // downloaded error body — is still exercised through the button below.
+  const statuses = await page.evaluate(async (apiUrl) => {
+    const seen: number[] = [];
+    for (let attempt = 0; attempt < 19; attempt += 1) {
+      const response = await fetch(`${apiUrl}/api/v1/auth/export`, {
+        credentials: "include",
+      });
+      seen.push(response.status);
+    }
+    return seen;
+  }, API_URL);
+  expect(statuses).toEqual(Array(19).fill(200));
 
   let unexpectedDownload = false;
   page.once("download", () => {
