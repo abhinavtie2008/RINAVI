@@ -1,0 +1,38 @@
+{
+  "slug": "delhi-domicile-certificate",
+  "name": "Domicile Certificate (Delhi)",
+  "geography": "Delhi",
+  "department": "Revenue Department, Government of NCT of Delhi",
+  "latest_version": "0.1.0",
+  "summary": "Prepare a Delhi domicile certificate application with source-linked profile values and a three-year residence checklist.",
+  "tags": [
+    "domicile certificate",
+    "delhi",
+    "e-district",
+    "residence"
+  ],
+  "fee": "No application fee listed by the official service page; any CSC or convenience fee is unverified.",
+  "processing_time": "Indicative only: the service page says 14 days and the department FAQ says up to 21 days; not a guarantee.",
+  "sources": [
+    {
+      "title": "Domicile Certificate, Department of Revenue",
+      "url": "https://revenue.delhi.gov.in/revenue/domicile-certificate"
+    },
+    {
+      "title": "Domicile Certificate FAQ, Department of Revenue",
+      "url": "https://revenue.delhi.gov.in/revenue/domicile-certificate-0"
+    },
+    {
+      "title": "Domicile Certificate, District North-West",
+      "url": "https://dmnorthwest.delhi.gov.in/service/residence-certificate/"
+    },
+    {
+      "title": "Application Form – Domicile Certificate (PDF), Department of Revenue",
+      "url": "https://revenue.delhi.gov.in/sites/default/files/revenue/downloads/ada/input_9054.pdf"
+    },
+    {
+      "title": "Application Forms, e-District Delhi",
+      "url": "https://edistrict.delhi.gov.in/in/en/Public/ApplicationForm.html"
+    }
+  ]
+}

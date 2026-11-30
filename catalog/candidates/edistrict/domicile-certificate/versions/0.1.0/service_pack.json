@@ -1,0 +1,196 @@
+{
+  "pack_version": "0.1.0",
+  "service_slug": "delhi-domicile-certificate",
+  "guidance": {
+    "what_it_is": "A domicile certificate is issued by the Revenue Department, Government of NCT of Delhi, to establish a person's residence in Delhi. It is commonly requested for educational seats, local recruitment, loans, and fee status.",
+    "eligibility_notes": [
+      "The applicant must be an individual who is a citizen of India.",
+      "The applicant must have resided continuously in Delhi for the last three years.",
+      "For a minor, a parent or guardian applies; the parent's address proof and the minor's identity proof are required.",
+      "The form asks whether you hold a valid domicile certificate of another state/UT; the public pages read do not state that holding one disqualifies you.",
+      "Aadhaar is optional on the service page; PAN, passport, driving licence or voter card are named alternatives. The paper form's first block is registration number OR Aadhaar, so a first-time applicant without Aadhaar should ask the CSC or use the portal's registration route.",
+      "The SDM or Revenue Department verifies the documents and may require physical verification; the certificate is not issued at submission."
+    ],
+    "official_channel_steps": [
+      "Create or sign in to an e-District Delhi account, or use the registration number you already have.",
+      "Select the Revenue Department and the Domicile Certificate (निवास प्रमाण पत्र जारी करना) service.",
+      "Fill the beneficiary details, present and permanent address, period of stay in Delhi, and the other-state domicile question.",
+      "Attach one residence proof for each of the three consecutive years, an identity proof, and a passport-size photograph; add the parent's identity proof for a minor.",
+      "If you use the Gazetted Officer attestation route, keep the officer's designation, department, ID card and contact details ready.",
+      "Review the form and the declaration, submit it yourself, and save the acknowledgement number.",
+      "Follow the official instruction for the original self-declaration; the public pages describe hand delivery or speed/registered post in some cases.",
+      "Track the application and download or verify the certificate through the official portal."
+    ],
+    "not_a_submission_notice": "RINAVI prepares this draft for your review only. RINAVI does not submit applications, make declarations on your behalf, or guarantee acceptance, approval, or processing time. You must review, sign, and submit through the official channel yourself."
+  },
+  "checklist_groups": [
+    {
+      "id": "residence_year_1",
+      "label": "Residence proof — Year I",
+      "requirement": "at_least_one",
+      "accepted_classifications": [
+        "residence",
+        "identity"
+      ]
+    },
+    {
+      "id": "residence_year_2",
+      "label": "Residence proof — Year II",
+      "requirement": "at_least_one",
+      "accepted_classifications": [
+        "residence",
+        "identity"
+      ]
+    },
+    {
+      "id": "residence_year_3",
+      "label": "Residence proof — Year III",
+      "requirement": "at_least_one",
+      "accepted_classifications": [
+        "residence",
+        "identity"
+      ]
+    },
+    {
+      "id": "identity_proof",
+      "label": "Identity proof of beneficiary",
+      "requirement": "at_least_one",
+      "accepted_classifications": [
+        "identity"
+      ]
+    },
+    {
+      "id": "parent_identity_proof",
+      "label": "Identity proof of parent (minor applicants only)",
+      "requirement": "optional",
+      "accepted_classifications": [
+        "identity"
+      ]
+    },
+    {
+      "id": "photograph",
+      "label": "Passport-size photograph (5 × 4.5 cm or 2 × 1.75 in)",
+      "requirement": "optional",
+      "accepted_classifications": []
+    },
+    {
+      "id": "gazetted_attestation",
+      "label": "Gazetted Officer attestation (only if using that route)",
+      "requirement": "optional",
+      "accepted_classifications": []
+    }
+  ],
+  "form_template": {
+    "fields": [
+      {
+        "id": "beneficiary_name",
+        "label": "Name of Beneficiary",
+        "binding": "full_name",
+        "required": true,
+        "format": "text"
+      },
+      {
+        "id": "father_name",
+        "label": "Name of Father",
+        "binding": "father_name",
+        "required": false,
+        "format": "text"
+      },
+      {
+        "id": "mother_name",
+        "label": "Name of Mother",
+        "binding": null,
+        "required": false,
+        "format": "text"
+      },
+      {
+        "id": "spouse_name",
+        "label": "Name of Spouse",
+        "binding": null,
+        "required": false,
+        "format": "text"
+      },
+      {
+        "id": "gender",
+        "label": "Gender",
+        "binding": "gender",
+        "required": false,
+        "format": "text"
+      },
+      {
+        "id": "date_of_birth",
+        "label": "Date of Birth",
+        "binding": "date_of_birth",
+        "required": true,
+        "format": "date"
+      },
+      {
+        "id": "mobile",
+        "label": "Mobile No.",
+        "binding": null,
+        "required": false,
+        "format": "text"
+      },
+      {
+        "id": "email",
+        "label": "e-Mail ID",
+        "binding": null,
+        "required": false,
+        "format": "text"
+      },
+      {
+        "id": "present_address",
+        "label": "Present Address",
+        "binding": "address",
+        "required": true,
+        "format": "text"
+      },
+      {
+        "id": "same_as_permanent",
+        "label": "Present and permanent address are the same (Yes/No)",
+        "binding": null,
+        "required": false,
+        "format": "text"
+      },
+      {
+        "id": "permanent_address",
+        "label": "Permanent Address",
+        "binding": null,
+        "required": false,
+        "format": "text"
+      },
+      {
+        "id": "period_of_stay_years",
+        "label": "Period of Stay in Delhi (Years)",
+        "binding": null,
+        "required": true,
+        "format": "numeric"
+      },
+      {
+        "id": "period_of_stay_months",
+        "label": "Period of Stay in Delhi (Months)",
+        "binding": null,
+        "required": true,
+        "format": "numeric"
+      },
+      {
+        "id": "other_state_domicile",
+        "label": "Valid domicile certificate of another state/UT (Yes/No)",
+        "binding": null,
+        "required": false,
+        "format": "text"
+      },
+      {
+        "id": "registration_number",
+        "label": "e-District Registration Number",
+        "binding": null,
+        "required": false,
+        "format": "text"
+      }
+    ],
+    "declaration": {
+      "required": true,
+      "text": "I hereby solemnly affirm & declare that, all of the above furnished information, is true & correct to the best of my knowledge. I am fully aware that furnishing incorrect or false or forged information will lead to punitive action against me under the relevant statutory provisions."
+    }
+  }
+}
