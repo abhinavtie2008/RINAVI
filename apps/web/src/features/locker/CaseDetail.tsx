@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { SiteNav } from "@/components/SiteNav";
 import {
+  LOCKER_PURPOSE,
   applyAgain,
   getCase,
   recordCaseEvent,
@@ -14,6 +15,7 @@ import {
   type CaseRecord,
 } from "@/lib/locker";
 import { usePageTitle } from "@/lib/page-title";
+import { grantConsent, hasActiveGrant, listGrants } from "@/lib/vault";
 
 import { STATUS_META } from "./statusMeta";
 
@@ -64,20 +66,47 @@ export function CaseDetail({ caseId }: { caseId: string }) {
   const [outcomeNotes, setOutcomeNotes] = useState("");
   const [deadline, setDeadline] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [trackingGranted, setTrackingGranted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   usePageTitle(record?.reference_number ?? record?.service_name, "Case");
 
+  // Every locker endpoint requires `locker.tracking`, so this page has to ask
+  // for it just like /locker does. Finishing a draft lands the citizen here
+  // directly, and without the gate that first visit showed only "Could not
+  // load the case." while the API returned 403.
   useEffect(() => {
     async function load() {
       try {
-        setRecord(await getCase(caseId));
+        const grants = await listGrants();
+        const granted = hasActiveGrant(grants, LOCKER_PURPOSE);
+        setTrackingGranted(granted);
+        if (granted) {
+          setRecord(await getCase(caseId));
+        }
       } catch {
         setError("Could not load the case.");
+      } finally {
+        setReady(true);
       }
     }
     void load();
   }, [caseId]);
+
+  async function handleGrantTracking() {
+    setBusy(true);
+    setError(null);
+    try {
+      await grantConsent(LOCKER_PURPOSE);
+      setTrackingGranted(true);
+      setRecord(await getCase(caseId));
+    } catch {
+      setError("Could not record consent.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleRecord(event: CaseEventInput) {
     if (record === null) {
@@ -111,6 +140,37 @@ export function CaseDetail({ caseId }: { caseId: string }) {
       setError("Could not start a new application.");
       setBusy(false);
     }
+  }
+
+  if (!ready) {
+    return <p data-testid="case-loading">Loading…</p>;
+  }
+
+  if (!trackingGranted) {
+    return (
+      <div className="flex w-full max-w-2xl flex-col gap-4">
+        <SiteNav />
+        <section
+          data-testid="consent-gate"
+          className="flex w-full max-w-md flex-col gap-3 rounded border border-neutral-200 px-4 py-6"
+        >
+          <p className="text-sm">
+            RINAVI keeps your application packets here only after you allow
+            it. You record every status change yourself; RINAVI never submits
+            anything.
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleGrantTracking()}
+            disabled={busy}
+            className="rounded border border-neutral-300 px-3 py-1"
+          >
+            Allow application tracking
+          </button>
+          {error ? <p data-testid="case-error">{error}</p> : null}
+        </section>
+      </div>
+    );
   }
 
   if (record === null) {
