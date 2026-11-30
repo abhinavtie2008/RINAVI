@@ -2,7 +2,7 @@
 
 **Task:** S2 (evidence lane for item 86). **Status:** ready for review; G1 and G2 are closed from the official form (S12). **Date:** 30 November 2026. **Baseline:** `main @ 0122ffd`. **Geography:** Delhi (NCT of Delhi). **Service:** Revenue Department, e-District service `निवास प्रमाण पत्र जारी करना` (issue of residence/domicile certificate). **Prepared by:** Yash.
 
-**Scope and rules.** This dossier uses public, official Delhi government pages only. The web pages were read on 28 November 2026; the official application form was read on 30 November 2026 (S12). No portal account was created, no application was submitted, and no real document was used. Every fact carries a source tag in §12. Where two official pages disagree, both versions are recorded in §9. Where a fact is missing, it is listed in §10. This file does not publish a service and does not decide item 86.
+**Scope and rules.** This dossier uses public, official Delhi government pages only. The web pages were first read on 28 November 2026; S1 and S2 were rechecked on 30 November 2026. The official application form was read on 30 November 2026 (S12). No portal account was created, no application was submitted, and no real document was used. Every fact carries a source tag in §12. Where two official pages disagree, both versions are recorded in §9. Where a fact is missing, it is listed in §10. This file does not publish a service and does not decide item 86.
 
 ## 0. Verdict
 
@@ -16,7 +16,7 @@
 ## 1. What the service is
 
 - A domicile certificate establishes the place of residence of an individual (S2).
-- The official page lists its uses as: reserved seats in educational institutions, preference in local recruitment, proof of residence for loans, and checks by institutions that charge different fees to NRIs and non-NRIs (S2).
+- The official page lists its uses as: reserved seats in educational institutions, preference in local recruitment, proof of residence for loans, and checks by institutions that treat NRIs differently, for example on fees (S2).
 - It is issued by the Revenue Department, through the Sub-Divisional Magistrate (SDM) of the area or the Deputy Commissioner's (DC) office (S1, S2).
 - e-District publishes a domicile output certificate template (S10). The template itself was not read for this revision, so its exact fields are not recorded here.
 - Naming is inconsistent across official pages: the service page is titled `Domicile Certificate`, the e-District service is `निवास प्रमाण पत्र जारी करना` (residence certificate), and the district page uses both `Domicile Certificate` and the URL `residence-certificate` (S1, S4, S5). This dossier treats them as the same service; the pack should use the citizen-facing name `Domicile Certificate` and mention the e-District Hindi label.
@@ -37,7 +37,7 @@ The pages read do not state an income, caste, employment or property condition, 
 - **Online.** The service page says the applicant can `APPLY ONLINE` (S1). The e-District application-form page lists the service under the Revenue Department and links it to the portal login (S5). A citizen applying online therefore needs an e-District account, or applies through a CSC. No account was created for this dossier.
 - **Offline.** The applicant goes to the SDM office of the area or the DC office (S1). The FAQ says the SDM office, during 9.30 a.m. to 6.00 p.m. on any working day (S2). The service page says 10.00 a.m. to 1.00 p.m. (S1). These hours conflict; see C2.
 - **A second, physical step is likely even for online applicants.** The district page says the scanned self-declaration is uploaded with the online application, and the original has to be submitted to the SDM, Tehsildar or CSC by hand or by speed post/registered post, along with the application acknowledgement number (S4). The district page also warns that physical verification of some documents may be necessary at the counter even for online applications (S4). This is why the online-completeness score is 3, not 5.
-- **Photograph.** The service page says the applicant's photograph is captured through a webcam at submission or verification, and must match the photograph on the Aadhaar card (S1). The district page says an online applicant must upload the beneficiary's photograph, and requires one passport-size colour photograph of 5 cm × 4.5 cm or 2 × 1.75 inches (S4). See C4.
+- **Photograph.** The service page says the applicant's photograph is captured through a webcam at submission or verification, and should match the Aadhaar photograph if Aadhaar is used (S1). The district page says an online applicant must upload the beneficiary's photograph, and requires one passport-size colour photograph of 5 cm × 4.5 cm or 2 × 1.75 inches (S4). See C4.
 
 ## 4. Fee
 
@@ -49,7 +49,7 @@ The pages read do not state an income, caste, employment or property condition, 
 
 - The service page says certificates are issued in **14 days** (S1).
 - The department's FAQ says the applicant should get a response normally within **21 days** (S2).
-- Both pages show `Last Updated: 26/11/2026`. This is a genuine conflict, not an old page versus a new one (C1).
+- Both pages showed `Last Updated: 26/11/2026` when first read on 28 November 2026, and both showed `30/11/2026` when rechecked on 30 November 2026. The update did not remove the 14/21-day conflict, so it is not an old page versus a new one (C1).
 - The FAQ explains the step that takes the time: after a complete application, a draft order is sent to the attesting authority for verification; the certificate is issued after a positive verification report and confirmation that the attesting authority holds a Class-I gazetted post (S2).
 - For the pack, write `about 14 days according to the service page; the department's FAQ says up to 21 days`. Do not turn either figure into a guaranteed date.
 
@@ -60,11 +60,11 @@ The two official lists overlap but are not identical. The table keeps both; a do
 | What is needed | What the official pages say | Notes |
 | --- | --- | --- |
 | Application form | Complete form, duly self-attested (S1); also described as duly attested by a Class-I officer who knows the applicant for more than three years (S2) | The official form is transcribed in §7.2 (S12). The form prints no self-attestation or Class-I instruction; its signature block is the beneficiary's, or the parent's for a minor. The attestation conflict remains C3. |
-| Identity | Aadhaar is **not compulsory**. If there is no Aadhaar, provide PAN, passport, driving licence or voter card. The name on the Aadhaar must match the applicant's name (S1). | For a minor: parent's identity proof plus the minor's identity proof. A school principal's letter on letterhead, or a birth certificate for a child under five, is also accepted (S4). The form's item 14 uses the same list (S12). |
-| Present address | Voter card, electricity bill, water bill or telephone bill (S1). | The district page's longer list appears under continuous residence, below. |
-| Continuous stay in Delhi for three years | Education certificate, electricity bill, house tax or water bill (S1). The district page accepts any one of: Aadhaar, passport, bank passbook, telephone bill (landline or postpaid), voter ID, ration card, electricity bill, gas bill, driving licence, registered rent agreement, water bill, or any government-recognised document (S4). | This is the eligibility proof, not just an address proof. The form's item 13(a) uses the same list and adds that educational certificates for all three years alone are not accepted (S12). |
+| Identity | Aadhaar is **not compulsory**. If there is no Aadhaar, provide PAN, passport, driving licence or voter card. If Aadhaar is used, the name on it must match the applicant's name (S1). | For a minor: parent's identity proof plus the minor's identity proof. A school principal's letter on letterhead, or a birth certificate for a child under five, is also accepted (S4). The form's item 14 largely repeats that identity list, but it adds a `School ID Card (for minor only)` option (S12). |
+| Present address | Voter card, electricity bill, water bill or telephone bill, among others (S1). | The district page's longer list appears under continuous residence, below. |
+| Continuous stay in Delhi for three years | Education certificate, electricity bill, house tax or water bill, among others (S1). The district page accepts any one of: Aadhaar, passport, bank passbook, telephone bill (landline or postpaid), voter ID, ration card, electricity bill, gas bill, driving licence, registered rent agreement, water bill, or any government-recognised document (S4). | This is the eligibility proof, not just an address proof. The form's item 13(a) overlaps with that list: it adds `Attestation from Gazetted Officers` and `Educational certificate *`, and it does not print the `any government-recognised document` option. The star note says only educational certificates for all three years are not accepted (S12). |
 | Date of birth | Birth certificate, school certificate or passport (S1). | The school-letter/birth-certificate option for a minor under five is listed under identity on S4, not under date of birth. |
-| Photograph | Captured by webcam at submission or verification; must match the Aadhaar photograph (S1). | The district page says an online applicant must upload the photograph, and requires one passport-size colour photograph, 5 cm × 4.5 cm or 2 × 1.75 inches (S4). The form prints a photo box at the same sizes but does not say whether the online flow uploads or captures it (S12). See C4. |
+| Photograph | Captured by webcam at submission or verification; should match the Aadhaar photograph if Aadhaar is used (S1). | The district page says an online applicant must upload the photograph, and requires one passport-size colour photograph, 5 cm × 4.5 cm or 2 × 1.75 inches (S4). The form prints a photo box at the same sizes but does not say whether the online flow uploads or captures it (S12). See C4. |
 | Self-declaration | Self-declaration in the prescribed proforma; from the major if the applicant is a child below 18 (S1). Scanned copy uploaded online; original submitted by hand or by speed post/registered post with the acknowledgement number (S4). | The declaration printed on the official application form is transcribed verbatim in §7.2 (S12). Whether a separate proforma exists and differs was not established. |
 | Gazetted-officer attestation | Contact number and a copy of the identity card of the Class-I gazetted officer who attested the form (S1). `All documents needs to be attested by Gazetted Officer` (S1). The FAQ names Under Secretaries of the Delhi or Union government, gazetted Class-I officers, Magistrates and Superintendents of Police, and warns of criminal and departmental action for a wrong attestation (S2). | This is the heaviest document burden on the page: the officer must have personal knowledge of the applicant for at least three years (S2). The form's item 13(b) has a Group 'A' Gazetted Officer block for the continuous-residence attestation, with name, designation, department, address, ID card, ID number, telephone, mobile and email (S12); it prints no general 'all documents' attestation. |
 
@@ -76,8 +76,8 @@ The two official lists overlap but are not identical. The table keeps both; a do
 
 - The official `Application Form – Domicile Certificate` is a two-page PDF published by the Revenue Department (S3, S5), at `https://revenue.delhi.gov.in/sites/default/files/revenue/downloads/ada/input_9054.pdf` (S12).
 - It was read on 30 November 2026. The transcription below was checked against both the extracted text and the rendered pages; it is not a third-party reproduction.
-- The form is headed `REVENUE DEPARTMENT, GOVT. OF NCT OF DELHI` and `APPLICATION FORM – DOMICILE CERTIFICATE`. It has two parts: `BENEFICIARY DETAILS` (items 1–12) and `13. Details of continuous residence in Delhi`; items 14–15 are identity proofs, followed by the declaration.
-- The form prints no asterisks or "mandatory" markers. The only asterisk is the note under 13(a) about educational certificates. "Required" in §7.3 is a pack decision, not a claim about the form.
+- The form is headed `REVENUE DEPARTMENT, GOVT. OF NCT OF DELHI` and `APPLICATION FORM – DOMICILE CERTIFICATE`. It is organised in four blocks: `BENEFICIARY DETAILS` (items 1–12), `13. Details of continuous residence in Delhi`, the identity proofs (items 14–15), and the declaration.
+- The form prints no "mandatory" markers. The only asterisk is the note under 13(a) about educational certificates. "Required" in §7.3 is a pack decision, not a claim about the form.
 - The form is described on the web pages both as `duly self attested` (S1) and as `duly attested by a Class-I officer` (S2). The form itself does not print either instruction; see C3.
 
 ### 7.2 The official form, transcribed
@@ -135,7 +135,9 @@ Spacing and spelling below follow the printed form, including `e-DistrictRegistr
 - `Gas Bill Comp Name`
 - `Rent Agreement`
 - `Educational certificate *`
-- `Bank Passbook Document No`
+- `Bank Passbook`
+
+A single `Document No` box sits at the bottom right of each year's block; it is shared by whichever proof is ticked.
 
 `*Only educational certificate for all the three consecutive years will not be considered for issuance of Domicile Certificate`
 
@@ -145,20 +147,26 @@ Spacing and spelling below follow the printed form, including `e-DistrictRegistr
 
 `14. Identity Proof of Beneficiary(Please tick one, provide the document No. and attach the same )` — tick one of:
 
-- `Aadhaar Card`, `Voter ID Card`, `PAN Card`, `Any Govt. recognized document` (with `Document No`)
-- `Passport`, `Ration Card with Photograph`, `Driving License`
-- `Letter (attested) from School Principal (for minor only)`, `School ID Card (for minor only)`, `Birth Certificate (for minor below 5 years only)`
+- `Aadhaar Card`, `Passport`, `Letter (attested) from School Principal (for minor only)`
+- `Voter ID Card`, `Ration Card with Photograph`, `School ID Card (for minor only)`
+- `PAN Card`, `Driving License`, `Birth Certificate (for minor below 5 years only)`
+- `Any Govt. recognized document`
+
+A single `Document No` box sits at the bottom right of the block; it is shared by whichever proof is ticked.
 
 `15. Identity Proof of Parents ( in case parents applied on behalf of minor)(Please tick one, provide the document No. and attach the same )` — tick one of:
 
-- `Aadhaar Card`, `Voter ID Card`, `Any Govt. recognized document` (with `Document No`)
-- `PAN Card`, `Passport`, `Ration Card with Photograph`, `Driving License`
+- `Aadhaar Card`, `PAN Card`, `Ration Card with Photograph`
+- `Voter ID Card`, `Passport`, `Driving License`
+- `Any Govt. recognized document`
+
+A single `Document No` box sits at the bottom right of the block; it is shared by whichever proof is ticked.
 
 **D. Declaration (verbatim)**
 
 > I hereby solemnly affirm & declare that, all of the above furnished information, is true & correct to the best of my knowledge. I am fully aware that furnishing incorrect or false or forged information will lead to punitive action against me under the relevant statutory provisions.
 
-The signature block is `Date: DD MM 20YY`, `Place`, `Signature of Beneficiary :` and `(Parents Signature in case of Minor)`.
+The signature block has `Date: DD MM 20YY` and `Place` on the left, and `Signature of Beneficiary :` / `(Parents Signature in case of Minor)` on the right.
 
 ### 7.3 What the form means for S3
 
@@ -169,7 +177,7 @@ The form is longer than the pack needs to be. The pack is a preparation aid, not
 - **Add the form's missing profile facts.** The pack needs `period_of_stay_years` and `period_of_stay_months` (numeric), and `other_state_domicile` (Yes/No text). It may add `mother_name`, `spouse_name`, `mobile`, `email`, `same_as_permanent` and `permanent_address`, but only with `binding: null` except where a binding exists.
 - **Keep identity and residence as checklist groups.** Items 13(a), 14 and 15 are evidence selections, not profile values. The groups must use only `identity` and `residence`; Aadhaar is one accepted document, never a required field. Do not add an `aadhaar_number` field or store an Aadhaar number.
 - **Record the form's declaration verbatim** in `form_template.declaration.text`; do not paraphrase it.
-- **Required flags are a product decision.** The form prints none. Set `required: true` only for fields without which the preparation cannot produce a usable draft: beneficiary name, date of birth, present address, period of stay, and at least one identity and one residence document. Keep father/mother/spouse/mobile/email/permanent-address/officer fields optional until the online form shows otherwise.
+- **Required flags are a product decision.** The form prints none. Set `required: true` only for fields without which the preparation cannot produce a usable draft: beneficiary name, date of birth, present address, and period of stay years and months. Make the identity and residence checklist groups `at_least_one`; do not turn those evidence selections into required scalar fields. Keep father/mother/spouse/mobile/email/permanent-address/officer fields optional until the online form shows otherwise.
 - **Do not add the officer block as a required field.** The form's 13(b) applies when the citizen uses the Gazetted Officer attestation route. If the pack carries the officer's name, designation, department, address, ID-card and contact fields, mark them optional and explain the route.
 - **The photograph is a checklist item, not a profile field.** The form prints the size (5 × 4.5 cm or 2 × 1.75 in); the online flow may upload or capture it (C4). The pack should carry an optional `photograph` checklist group, not an image field.
 - **The declaration's separate proforma is still unconfirmed.** S1 and S4 refer to a self-declaration proforma; the form prints a declaration, transcribed above. If a separate proforma exists or is published later, compare it before claiming the pack reproduces it.
@@ -188,7 +196,7 @@ These are the recovery paths S5 will map later. This dossier only records that t
 ### C1. Processing time: 14 days or 21 days
 
 - **S1:** certificates are issued in 14 days. **S2:** normally within 21 days.
-- Both are Revenue Department pages and both show `Last Updated: 26/11/2026`.
+- Both are Revenue Department pages. They showed `26/11/2026` on 28 November 2026 and `30/11/2026` on 30 November 2026; the 14/21-day conflict remains.
 - **For the pack:** state both, with the service page first. Do not promise 14 days. **What would settle it:** the e-District service-level timeline or a written SDM office answer.
 
 ### C2. Office hours: 10 a.m.-1 p.m. or 9.30 a.m.-6 p.m.
@@ -208,7 +216,7 @@ These are the recovery paths S5 will map later. This dossier only records that t
 
 ### C4. Photograph: webcam capture or passport photo
 
-- **S1:** the photograph is captured by webcam at submission or verification and must match the Aadhaar photograph.
+- **S1:** the photograph is captured by webcam at submission or verification and should match the Aadhaar photograph if Aadhaar is used.
 - **S4:** an online applicant must upload the beneficiary's photograph; one passport-size colour photograph, 5 cm × 4.5 cm or 2 × 1.75 inches.
 - **S12:** the form prints a passport-photo box at the same sizes on the beneficiary-details block. It does not say whether the online flow uploads or captures the photo; reading the form did not settle this.
 - **For the pack:** expect a photo upload in the online flow. The webcam rule may apply at the counter or at verification. Do not finalise a photo field until the online form is read. **What would settle it:** the online form and the SDM counter.
@@ -242,7 +250,7 @@ These are the recovery paths S5 will map later. This dossier only records that t
 | U9 | The real processing time (14 or 21 days) | The pack needs a defensible expectation | C1 |
 | U10 | Which fields the online form marks mandatory | The paper form prints no mandatory markers; S3's `required` flags need a defensible choice | Online form; SDM/CSC checklist |
 | U11 | Whether a separate self-declaration proforma differs from the form's printed declaration | S1 and S4 refer to a prescribed proforma; the form prints a declaration | Portal form/proforma; SDM |
-| U12 | Which identifier a first-time applicant without Aadhaar uses (registration number or Aadhaar) | It decides whether a non-Aadhaar applicant can start the form | C6; online form's first step; CSC |
+| U12 | What identifier a first-time applicant without Aadhaar uses, if any (registration number, Aadhaar, or another route) | It decides whether a non-Aadhaar applicant can start the form | C6; online form's first step; CSC |
 
 ## 11. Scorecard
 
@@ -265,24 +273,24 @@ Scores use the anchors and weights in `docs/discovery/06-service-scorecard.md` (
 
 ## 12. Sources
 
-All web pages were read on **28 November 2026**; the application-form PDF (S12) was read on **30 November 2026**. `Last Updated` is the date printed on the page, not the date it was read.
+All web pages were first read on **28 November 2026** and rechecked on **30 November 2026**; the application-form PDF (S12) was read on **30 November 2026**. `Last Updated` is the date printed on the page, not the date it was read.
 
 | Tag | Page | What it established | Last Updated |
 | --- | --- | --- | --- |
-| S1 | [Domicile Certificate, Department of Revenue](https://revenue.delhi.gov.in/revenue/domicile-certificate) | Documents, no fee, SDM/DC counter, online apply, 14 days, photo capture, attestation | 26/11/2026 |
-| S2 | [Domicile Certificate FAQ, Department of Revenue](https://revenue.delhi.gov.in/revenue/domicile-certificate-0) | Definition, uses, 21 days, 9.30-6.00 hours, Class-I attestation, draft-order verification | 26/11/2026 |
-| S3 | [Form's Downloads, Department of Revenue](https://revenue.delhi.gov.in/revenue/forms-downloads) | Domicile application form PDF link | Not seen |
-| S4 | [Domicile Certificate, District North-West](https://dmnorthwest.delhi.gov.in/service/residence-certificate/) | Citizenship and three-year residence, minor rules, document lists, photo size and upload, physical verification, self-declaration hard copy | Not seen |
-| S5 | [Application Forms, e-District Delhi](https://edistrict.delhi.gov.in/in/en/Public/ApplicationForm.html) | Service serial 17 under Revenue; links to login and form download | Not seen |
-| S6 | [Track Your Application, e-District Delhi](https://edistrict.delhi.gov.in/in/en/public/trackapplication.html) | Status tracking exists | Not seen |
-| S7 | [Download Your Certificate, e-District Delhi](https://edistrict.delhi.gov.in/Public/DownloadVerifyCertificate) | Certificate download path exists | Not seen |
+| S1 | [Domicile Certificate, Department of Revenue](https://revenue.delhi.gov.in/revenue/domicile-certificate) | Documents, no fee, SDM/DC counter, online apply, 14 days, photo capture, attestation | 30/11/2026 |
+| S2 | [Domicile Certificate FAQ, Department of Revenue](https://revenue.delhi.gov.in/revenue/domicile-certificate-0) | Definition, uses, 21 days, 9.30-6.00 hours, Class-I attestation, draft-order verification | 30/11/2026 |
+| S3 | [Form's Downloads, Department of Revenue](https://revenue.delhi.gov.in/revenue/forms-downloads) | Domicile application form PDF link | 30/11/2026 |
+| S4 | [Domicile Certificate, District North-West](https://dmnorthwest.delhi.gov.in/service/residence-certificate/) | Citizenship and three-year residence, minor rules, document lists, photo size and upload, physical verification, self-declaration hard copy | 19.08.2020 |
+| S5 | [Application Forms, e-District Delhi](https://edistrict.delhi.gov.in/in/en/Public/ApplicationForm.html) | Service serial 17 under Revenue; links to login and form download | 27/11/2026 |
+| S6 | [Track Your Application, e-District Delhi](https://edistrict.delhi.gov.in/in/en/public/trackapplication.html) | Status tracking exists | 27/11/2026 |
+| S7 | [Download Your Certificate, e-District Delhi](https://edistrict.delhi.gov.in/Public/DownloadVerifyCertificate) | Certificate download path exists | 27/11/2026 |
 | S8 | [Register Grievances, e-District Delhi](https://edistrict.delhi.gov.in/in/en/Public/RegisterGrievances.html) | Grievance channels and form fields; portal office hours | 27/11/2026 |
-| S9 | [Verify Your Certificate, e-District Delhi](https://edistrict.delhi.gov.in/Public/VerifyCertificate) | Certificate verification path exists | Not seen |
-| S10 | [Output Certificate Templates, e-District Delhi](https://edistrict.delhi.gov.in/in/en/Public/OutputCertificate.html) | Lists a domicile output template; the template itself was not read | Not seen |
+| S9 | [Verify Your Certificate, e-District Delhi](https://edistrict.delhi.gov.in/Public/VerifyCertificate) | Certificate verification path exists | 27/11/2026 |
+| S10 | [Output Certificate Templates, e-District Delhi](https://edistrict.delhi.gov.in/in/en/Public/OutputCertificate.html) | Lists a domicile output template; the template itself was not read | 27/11/2026 |
 | S11 | [Service scorecard](../discovery/06-service-scorecard.md) | Weights, anchors, public-source rule, hard gate | Repo file |
 | S12 | [Application Form – Domicile Certificate, Department of Revenue (PDF)](https://revenue.delhi.gov.in/sites/default/files/revenue/downloads/ada/input_9054.pdf) | Exact field labels, order, formats, photo size, three-year proof list, officer block, declaration | Not printed |
 
-**Source limitations.** S4's guidelines are served by a script-rendered page; the text quoted here is the page's public text, not the raw HTML. S10 lists the domicile output template but the template itself was not read. S3, S4, S5, S6, S7, S9 and S10 did not display a `Last Updated` date. S12 is a two-page PDF; its text was extracted with `pdftotext` and checked against rendered pages. It prints no mandatory markers and no `Last Updated` date. The PDF itself is the source; §7.2 is a reading of it, not a second official page.
+**Source limitations.** S4's guidelines are served by a script-rendered page; the text quoted here is the page's public text, not the raw HTML. S10 lists the domicile output template but the template itself was not read. Every web source displayed a `Last Updated` date. S4's is 19.08.2020, so its guidance may predate the current form and portal. S1 and S2 changed from 26/11/2026 to 30/11/2026 between the first read and the 30 November recheck; the 14/21-day text did not change. S12 is a two-page PDF; its text was extracted and checked against rendered pages. It prints no mandatory markers and no `Last Updated` date. The PDF itself is the source; §7.2 is a reading of it, not a second official page.
 
 ## 13. What this does not cover, and the next actions
 
@@ -296,3 +304,4 @@ All web pages were read on **28 November 2026**; the application-form PDF (S12) 
 | --- | --- | --- |
 | 0.1 | 28 Nov 2026 | First public-source draft. S2. G1/G2 open. |
 | 0.2 | 30 Nov 2026 | Transcribed the official application form (S12), closed G1/G2, added C6, and updated conflicts, unknowns and sources. |
+| 0.3 | 30 Nov 2026 | Rechecked S1/S2 date stamps and corrected the form-layout, asterisk, Aadhaar-name and residence-list wording. |
