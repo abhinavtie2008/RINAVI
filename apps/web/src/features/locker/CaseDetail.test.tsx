@@ -70,11 +70,23 @@ describe("CaseDetail", () => {
     expect(await screen.findByTestId("consent-gate")).toBeInTheDocument();
     expect(screen.queryByTestId("case-status-chip")).not.toBeInTheDocument();
 
+    // The gate must stop the request, not only hide the chip: a regression that
+    // preloads the case and renders it after the grant would pass the two
+    // assertions above.
+    const caseCalls = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([input]) =>
+          String(input).endsWith("/api/v1/locker/cases/case-1"),
+        );
+    expect(caseCalls()).toHaveLength(0);
+
     fireEvent.click(
       screen.getByRole("button", { name: "Allow application tracking" }),
     );
 
     expect(await screen.findByTestId("case-status-chip")).toBeInTheDocument();
+    await waitFor(() => expect(caseCalls()).toHaveLength(1));
   });
 
   it("renders the status chip, numbers, and journal newest first", async () => {

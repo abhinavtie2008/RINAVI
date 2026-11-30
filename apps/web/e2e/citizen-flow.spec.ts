@@ -224,9 +224,11 @@ test("a corrected profile value survives source deletion while unedited source v
 
 // Q1.3: Withdrawing consent then deleting the account erases documents and
 // starts clean on re-sign-in.
-// Note: Forcing the 503 storage-purge-failure path (read-only RINAVI_STORAGE_DIR)
-// is not reachable from the browser against the compose stack without modifying
-// the container filesystem/app, so that gap is recorded in evaluation notes.
+// Note: the 503 storage-purge-failure path (read-only RINAVI_STORAGE_DIR) is not
+// reachable from the browser against the compose stack without changing the
+// container, so it is covered by
+// backend/tests/integration/test_deletion.py::test_delete_account_keeps_account_when_storage_purge_fails
+// instead of by this journey.
 test("withdrawing consent and deleting the account erases documents and starts clean on next sign-in", async ({
   page,
 }) => {
@@ -242,6 +244,15 @@ test("withdrawing consent and deleting the account erases documents and starts c
   page.once("dialog", (dialog) => void dialog.accept());
   await docConsent.getByRole("button", { name: "Withdraw" }).click();
   await expect(docConsent).toContainText("Withdrawn on");
+
+  // Withdrawal has to revoke access itself, not merely precede deletion: the
+  // vault re-reads the grants on load, so the gate must be back for this
+  // session while the document still exists.
+  await page.goto("/vault");
+  await expect(
+    page.getByRole("button", { name: "Allow document processing" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("document-row")).toHaveCount(0);
 
   await page.goto("/account");
   await expect(page.getByTestId("account-user")).toContainText(email);
@@ -276,8 +287,9 @@ test("rate-limited account export explains the failure in-page without downloadi
     name: "Download account record and permissions",
   });
 
-  // Backend EXPORT_LIMIT defaults to 20/hour per session, and the export works
-  // from the page: the click becomes a real download.
+  // Backend EXPORT_LIMIT defaults to 20/hour per session (RINAVI_RATE_LIMIT_EXPORT);
+  // the export works from the page, so the click becomes a real download. This
+  // journey spends exactly that budget — change the two together.
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     exportButton.click(),
