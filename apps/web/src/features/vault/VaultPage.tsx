@@ -141,12 +141,14 @@ export function VaultPage() {
         <label htmlFor="document-file" className="text-sm">
           Document file
         </label>
+        {/* A native file input is about 20px tall; the Q3 mobile journey needs
+            a 24x24px tap target (WCAG 2.2 SC 2.5.8). */}
         <input
           id="document-file"
           type="file"
           accept=".pdf,.png,.jpg,.jpeg,.txt"
           onChange={handleFileChange}
-          className="text-sm"
+          className="min-h-6 text-sm"
         />
         <button
           type="submit"
