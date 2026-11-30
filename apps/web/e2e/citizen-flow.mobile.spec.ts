@@ -121,6 +121,13 @@ test("mobile viewport (390x844): full citizen journey fits without horizontal sc
 
   await page.getByTestId("complete-draft").click();
   await expect(page).toHaveURL(/\/locker\/[^/]+$/);
+  // Finishing a draft lands on the case page, which is consent-gated like
+  // /locker itself: the citizen allows tracking here and the case loads in
+  // place, without a detour through another route.
+  await page
+    .getByRole("button", { name: "Allow application tracking" })
+    .click();
+  await expect(page.getByTestId("packet-link")).toBeVisible();
   await page.getByTestId("packet-link").click();
   await expect(page).toHaveURL(/\/locker\/[^/]+\/packet$/);
   await expect(page.getByTestId("packet-print")).toBeVisible();
