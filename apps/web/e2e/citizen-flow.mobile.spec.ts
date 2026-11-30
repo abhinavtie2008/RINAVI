@@ -25,6 +25,10 @@ async function assertMobileLayout(page: Page, routeLabel: string): Promise<void>
       height: number;
     }> = [];
 
+    // Inline links are included on purpose: none of the four pages has one
+    // today, so the 24px floor is enforceable here. WCAG 2.2 SC 2.5.8 exempts a
+    // link inside a sentence; if a page gains one, exempt that link rather than
+    // lowering the floor for buttons.
     const controls = document.querySelectorAll<HTMLElement>(
       "button, a[href], select, input",
     );
