@@ -137,6 +137,12 @@ test("D6 primary pages pass axe WCAG 2.2 AA for serious and critical violations"
 
   await page.getByTestId("complete-draft").click();
   await expect(page).toHaveURL(/\/locker\/[^/]+$/);
+  // The case page carries the same lock/tracking consent gate as /locker, so
+  // the first visit after finishing a draft has to grant it here.
+  await page
+    .getByRole("button", { name: "Allow application tracking" })
+    .click();
+  await expect(page.getByTestId("packet-link")).toBeVisible();
   await page.getByTestId("packet-link").click();
   await expect(page).toHaveURL(/\/locker\/[^/]+\/packet$/);
   await expect(page.getByTestId("packet-print")).toBeVisible();
