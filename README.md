@@ -43,12 +43,20 @@ policy, not a missing feature.
 
 ## Quick start
 
-Requirements: Python 3.14, Node.js 24.
+Requirements: Python 3.14, Node.js 24, and Docker for the PostgreSQL half of
+the check (without a daemon, that section is skipped with a message).
 
 ```bash
 scripts/bootstrap.sh   # create venv, install Python and Node dependencies
-scripts/check.sh       # lint, types, and tests for backend and web
+scripts/check.sh       # the steps of CI's backend, backend-postgres and web jobs
 scripts/dev.sh         # run backend on :8000 and web on :3000
+```
+
+On Windows, `bootstrap.sh` and `dev.sh` run under Git Bash, and the gate has a
+native entry point:
+
+```powershell
+.\scripts\check.ps1
 ```
 
 Local development uses SQLite; see
@@ -91,6 +99,22 @@ This stack is a demo, not the pilot:
 
 ## Quality gate
 
-`scripts/check.sh` runs the full gate — backend `ruff`, `pyright`, `pytest`
-and web `eslint`, `tsc`, `vitest`, production build.
-The same gate runs in CI on every push and pull request.
+`scripts/check.sh` — `scripts/check.ps1` on Windows — runs the steps of CI's
+`backend`, `backend-postgres` and `web` jobs in the same order: the two
+dependency audits (`pip-audit`, `npm audit`), `ruff`, `pyright`, the suite on
+SQLite and again against a throwaway PostgreSQL with `alembic upgrade head` and
+`alembic check`, then `eslint`, `tsc`, `vitest` and the production build. Both
+entry points call `scripts/check.py`, so the shells and CI cannot drift apart
+silently.
+
+It deliberately does not run CI's `docker` and `e2e` jobs: those need image
+builds, a compose stack and minutes rather than seconds. A green local run is
+evidence about those three jobs and nothing else — the PR is green when the PR
+is green.
+
+Without a Docker daemon the PostgreSQL half prints a `SKIP` and the run still
+exits 0, but the last line then says what was skipped instead of "All checks
+passed". Pass `--require-docker` to make a skip fail the command — the right
+choice before a merge you are signing off. Neither check builds the
+environment: audit, lint and test what is installed, so a stale venv or
+`node_modules` will report drift that is really an old install.

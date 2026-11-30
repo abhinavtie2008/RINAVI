@@ -213,7 +213,7 @@ Standard flow (used by every PR so far):
 1. `git switch main && git pull --ff-only origin main` — always start from synced `main`.
 2. Create a branch: `chore/…`, `fix/…`, `feat/…`, `docs/…` depending on the item.
 3. **Code items:** write the failing test first and watch it fail (RED), implement the smallest fix (GREEN), then run the whole gate (REFACTOR). **Doc/config items:** no tests needed, but the gate still runs.
-4. Run `scripts/check.sh` — backend: ruff, pyright, pytest; web: eslint, typegen, tsc, vitest, build. Exit 0 required.
+4. Run `scripts/check.sh` (`scripts/check.ps1` on Windows) — the steps of CI's `backend`, `backend-postgres` and `web` jobs: both dependency audits, ruff, pyright, the suite on SQLite and on a throwaway PostgreSQL (with `alembic upgrade head` and `alembic check`), then eslint, typegen, tsc, vitest and the build. Exit 0 required. Without Docker the PostgreSQL half prints a `SKIP` and the last line names it — that is not a pass, so start Docker before a merge you are signing off; `--require-docker` makes the command fail instead of returning 0.
 5. For migration changes: run `alembic upgrade head` against a copy of the database and verify the result manually. Most tests build the schema from metadata, but `tests/test_migrations.py` runs Alembic `upgrade head` and `alembic check`; data migrations still need the DB-copy check.
 6. Commit per item, push, open a PR using the repo's PR template (Summary / Type / How tested / Security & privacy checklist / Screenshots), state `Closes #<issue>` where relevant, and confirm CI is green.
 7. Squash-merge in the GitHub UI (the human merges; the agent stops at a green PR), then `git pull --ff-only` locally and delete the merged branch.
@@ -226,14 +226,16 @@ Standard flow (used by every PR so far):
 ```bash
 # backend (activate the venv in the same command)
 cd backend && source ../scripts/venv.sh && activate_backend_venv .venv \
+  && python -m pip_audit --skip-editable \
   && ruff check app tests && python -m pyright && python -m pytest -q
 
 # web
-cd apps/web && npm run lint && npx next typegen && npx tsc --noEmit \
-  && npm run test -- --run && npm run build
+cd apps/web && npm audit --omit=dev && npm run lint && npx next typegen \
+  && npx tsc --noEmit && npm run test -- --run && npm run build
 
-# both at once
-scripts/check.sh
+# everything at once, including the PostgreSQL/alembic half (needs Docker)
+scripts/check.sh          # bash, macOS, Linux
+.\scripts\check.ps1       # Windows
 ```
 
 ---
