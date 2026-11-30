@@ -13,6 +13,11 @@ import {
   uploadDocuments,
 } from "./helpers";
 
+// The page talks to the API on its own origin (apps/web/src/lib/api.ts); the
+// HTTP requests in the export-limit journey reuse the session cookie the page
+// already signed in with.
+const API_URL = process.env.RINAVI_API_URL ?? "http://localhost:8000";
+
 test("a citizen prepares a complete packet through the web app", async ({
   page,
 }) => {
@@ -259,6 +264,7 @@ test("withdrawing consent and deleting the account erases documents and starts c
 // in-page instead of downloading an error body.
 test("rate-limited account export explains the failure in-page without downloading an error body", async ({
   page,
+  request,
 }) => {
   const email = `e2e-export-limit-${Date.now()}@example.com`;
   await signIn(page, email);
@@ -269,14 +275,23 @@ test("rate-limited account export explains the failure in-page without downloadi
     name: "Download account record and permissions",
   });
 
-  // Backend EXPORT_LIMIT defaults to 20/hour per session.
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const [download] = await Promise.all([
-      page.waitForEvent("download"),
-      exportButton.click(),
-    ]);
-    expect(download.suggestedFilename()).toBe("rinavi-account-export.json");
-    await expect(exportButton).toBeEnabled();
+  // Backend EXPORT_LIMIT defaults to 20/hour per session, and the export works
+  // from the page: the click becomes a real download.
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    exportButton.click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("rinavi-account-export.json");
+  await expect(exportButton).toBeEnabled();
+
+  // A browser stops granting script-initiated downloads after about a dozen,
+  // so the rest of the budget is spent over HTTP on the same session cookie
+  // rather than by clicking twenty times. What this journey is about — the
+  // refusal surfacing in the page instead of as a downloaded error body — is
+  // still exercised through the button below.
+  for (let attempt = 1; attempt < 20; attempt += 1) {
+    const response = await request.get(`${API_URL}/api/v1/auth/export`);
+    expect(response.status()).toBe(200);
   }
 
   let unexpectedDownload = false;

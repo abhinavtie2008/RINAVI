@@ -40,13 +40,6 @@ export function downloadJson(data: unknown, filename: string): void {
   link.download = filename;
   document.body.append(link);
   link.click();
-  // The browser starts the download after click() returns, so tearing the link
-  // down or revoking its object URL in the same task races it and can cancel
-  // the download before it begins: the click then produces no file at all,
-  // which is what a repeated export run kept hitting after a dozen downloads.
-  // Give the browser the task it needs, then clean up.
-  setTimeout(() => {
-    link.remove();
-    URL.revokeObjectURL(url);
-  }, 1000);
+  link.remove();
+  URL.revokeObjectURL(url);
 }
