@@ -91,7 +91,9 @@ test("a citizen downloads their account record and deletes the account", async (
   }
   const exported = JSON.parse(readFileSync(path, "utf8"));
   expect(exported.user.email).toBe(email);
-  // Exactly the server contract: no documents, no profile values.
+  // Exactly today's server contract: { user, consent_records }. Documents and
+  // profile values are absent until item 20 lands; this assertion is what will
+  // fail when the export grows, so update it in that PR.
   expect(Object.keys(exported).sort()).toEqual(["consent_records", "user"]);
   expect(
     exported.consent_records.map((record: { purpose: string }) => record.purpose),
