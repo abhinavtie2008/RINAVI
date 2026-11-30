@@ -484,7 +484,7 @@ export function DraftDetail({ draftId }: { draftId: string }) {
           checked={draft.declaration_confirmed}
           disabled={busy}
           onChange={(event) => void handleDeclaration(event.target.checked)}
-          className="h-6 w-6"
+          className="h-6 w-6 shrink-0"
         />
         <label htmlFor="declaration" className="text-sm">
           {draft.template_snapshot.declaration.text}
