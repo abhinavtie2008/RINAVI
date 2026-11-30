@@ -6,17 +6,19 @@
     "eligibility_notes": [
       "The applicant must be an individual who is a citizen of India.",
       "The applicant must have resided continuously in Delhi for the last three years.",
-      "For a minor, a parent or guardian applies; the parent's address proof and the minor's identity proof are required.",
+      "For a minor, a parent applies on the minor's behalf; the parent's address proof and identity proof, and the minor's identity proof, are required.",
       "The form asks whether you hold a valid domicile certificate of another state/UT; the public pages read do not state that holding one disqualifies you.",
-      "Aadhaar is optional on the service page; PAN, passport, driving licence or voter card are named alternatives. The paper form's first block is registration number OR Aadhaar, so a first-time applicant without Aadhaar should ask the CSC or use the portal's registration route.",
+      "Aadhaar is optional on the service page; PAN, passport, driving licence or voter card are named alternatives. The paper form's first block is registration number OR Aadhaar, so a first-time applicant without Aadhaar should ask the CSC or check the portal's registration route; the public pages do not settle this.",
       "The SDM or Revenue Department verifies the documents and may require physical verification; the certificate is not issued at submission."
     ],
     "official_channel_steps": [
       "Create or sign in to an e-District Delhi account, or use the registration number you already have.",
       "Select the Revenue Department and the Domicile Certificate (निवास प्रमाण पत्र जारी करना) service.",
-      "Fill the beneficiary details, present and permanent address, period of stay in Delhi, and the other-state domicile question.",
-      "Attach one residence proof for each of the three consecutive years, an identity proof, and a passport-size photograph; add the parent's identity proof for a minor.",
-      "If you use the Gazetted Officer attestation route, keep the officer's designation, department, ID card and contact details ready.",
+      "Fill the beneficiary details, the present address (house number, locality, subdivision, state, PIN code, sub-locality, village/town, district and country), the permanent address if it is different, the period of stay in Delhi, and the other-state domicile question.",
+      "Attach one residence proof for each of the three consecutive years, an identity proof, and a passport-size photograph; for a minor, also attach the parent's address proof and identity proof.",
+      "The paper form accepts these residence proofs: Aadhaar card, voter ID card, driving licence, passport, ration card, attestation from a Gazetted Officer, water/electricity/telephone/gas bill (with the utility or company name), rent agreement, educational certificate, or bank passbook. An educational certificate for all three years alone is not accepted.",
+      "The paper form accepts these identity proofs: Aadhaar card, passport, attested letter from a school principal or birth certificate (minor under five), voter ID card, ration card with photograph, school ID card (minor), PAN card, driving licence, or any government-recognised document.",
+      "If you use the Gazetted Officer attestation route, keep the officer's name, designation, department, address, ID card number, telephone, mobile and email ready.",
       "Review the form and the declaration, submit it yourself, and save the acknowledgement number.",
       "Follow the official instruction for the original self-declaration; the public pages describe hand delivery or speed/registered post in some cases.",
       "Track the application and download or verify the certificate through the official portal."
@@ -52,6 +54,15 @@
       ]
     },
     {
+      "id": "parent_address_proof",
+      "label": "Address proof of parent (minor applicants only)",
+      "requirement": "optional",
+      "accepted_classifications": [
+        "residence",
+        "identity"
+      ]
+    },
+    {
       "id": "identity_proof",
       "label": "Identity proof of beneficiary",
       "requirement": "at_least_one",
@@ -69,7 +80,7 @@
     },
     {
       "id": "photograph",
-      "label": "Passport-size photograph (5 × 4.5 cm or 2 × 1.75 in)",
+      "label": "Passport-size photograph (5 × 4.5 cm or 2 × 1.75 in; keep ready)",
       "requirement": "optional",
       "accepted_classifications": []
     },
@@ -112,7 +123,7 @@
       },
       {
         "id": "gender",
-        "label": "Gender",
+        "label": "Gender (Male / Female / Other)",
         "binding": "gender",
         "required": false,
         "format": "text"
@@ -147,7 +158,7 @@
       },
       {
         "id": "same_as_permanent",
-        "label": "Present and permanent address are the same (Yes/No)",
+        "label": "Whether the Present and Permanent Address is same (Yes/No)",
         "binding": null,
         "required": false,
         "format": "text"
@@ -175,7 +186,7 @@
       },
       {
         "id": "other_state_domicile",
-        "label": "Valid domicile certificate of another state/UT (Yes/No)",
+        "label": "Are you having any valid Domicile certificate of any other state/UT (Yes/No)",
         "binding": null,
         "required": false,
         "format": "text"

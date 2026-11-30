@@ -11,8 +11,8 @@
     "e-district",
     "residence"
   ],
-  "fee": "No application fee listed by the official service page; any CSC or convenience fee is unverified.",
-  "processing_time": "Indicative only: the service page says 14 days and the department FAQ says up to 21 days; not a guarantee.",
+  "fee": "No government application fee is listed by the official service page; any CSC or convenience fee is unverified.",
+  "processing_time": "Indicative only: plan for up to 21 days. The service page says 14 days and the department FAQ says up to 21 days; this is not a guarantee.",
   "sources": [
     {
       "title": "Domicile Certificate, Department of Revenue",
@@ -27,12 +27,32 @@
       "url": "https://dmnorthwest.delhi.gov.in/service/residence-certificate/"
     },
     {
-      "title": "Application Form – Domicile Certificate (PDF), Department of Revenue",
-      "url": "https://revenue.delhi.gov.in/sites/default/files/revenue/downloads/ada/input_9054.pdf"
-    },
-    {
       "title": "Application Forms, e-District Delhi",
       "url": "https://edistrict.delhi.gov.in/in/en/Public/ApplicationForm.html"
+    },
+    {
+      "title": "Track Your Application, e-District Delhi",
+      "url": "https://edistrict.delhi.gov.in/in/en/public/trackapplication.html"
+    },
+    {
+      "title": "Download Your Certificate, e-District Delhi",
+      "url": "https://edistrict.delhi.gov.in/Public/DownloadVerifyCertificate"
+    },
+    {
+      "title": "Register Grievances, e-District Delhi",
+      "url": "https://edistrict.delhi.gov.in/in/en/Public/RegisterGrievances.html"
+    },
+    {
+      "title": "Verify Your Certificate, e-District Delhi",
+      "url": "https://edistrict.delhi.gov.in/Public/VerifyCertificate"
+    },
+    {
+      "title": "Output Certificate Templates, e-District Delhi",
+      "url": "https://edistrict.delhi.gov.in/in/en/Public/OutputCertificate.html"
+    },
+    {
+      "title": "Application Form – Domicile Certificate (PDF), Department of Revenue",
+      "url": "https://revenue.delhi.gov.in/sites/default/files/revenue/downloads/ada/input_9054.pdf"
     }
   ]
 }
