@@ -12,7 +12,7 @@
 ## How tested
 
 <!-- Exact commands run and results. -->
-- [ ] `scripts/check.sh` passes (ruff, pyright, pytest, eslint, tsc, vitest, build)
+- [ ] `scripts/check.sh` (Windows: `scripts/check.ps1`) exited 0 — paste the final line, which names anything that was skipped, or say which step you could not run and why
 - [ ] Manually verified in the browser (if UI changed) — steps:
 
 ## Security & privacy checklist

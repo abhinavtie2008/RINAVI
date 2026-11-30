@@ -77,7 +77,7 @@ for the pilot close-out (§5).
 
 **The between-session wipe (pilot).** The wipe between participants is account
 deletion, not a second retention rule: `DELETE /auth/account` — runbook §5, step
-2 — plus the directory, export-file and browser-profile checks a person can see.
+1 — plus the directory, export-file and browser-profile checks a person can see.
 Three consequences follow from §2, and they are written here because the wipe
 script is built against them:
 
