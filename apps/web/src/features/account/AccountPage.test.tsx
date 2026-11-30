@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
@@ -122,7 +122,11 @@ describe("AccountPage", () => {
     const anchor = clickSpy.mock.contexts[0] as HTMLAnchorElement;
     expect(anchor.download).toBe("rinavi-account-export.json");
     expect(createObjectURL).toHaveBeenCalledTimes(1);
-    expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock");
+    // The object URL is freed a task after the click so the download can start.
+    await waitFor(
+      () => expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock"),
+      { timeout: 2000 }
+    );
   });
 
   it("reports the server reason when the export is rate-limited", async () => {
