@@ -310,11 +310,11 @@ These are not HTTP errors. They appear inside a normal 200 response and must not
 | `rejected` | The status exists in the model, but no current code path sets it. | Do not promise this status; escalate if it appears. |
 | `content_unavailable` | The record outlived its stored bytes. | Re-upload the document. |
 | `ocr_not_configured` | The upload is an image and OCR is not configured. | Use a text PDF or TXT; an image will not yield fields. |
-| `no_text_layer` | The PDF is a scan without an extractable text layer. | Use a text-based PDF or TXT. |
+| `no_text_layer` | The file yielded no extractable text (a PDF scan, or an empty TXT). | Use a text-based PDF or a non-empty TXT. |
 | `no_fields_detected` | Text was read, but no supported labelled fields were found. | Use the expected `Label: value` lines, or enter fields manually where the pack allows. |
 | `extraction_failed: <Class>` | The parser raised; the class is stored, not the raw message. | Try another file; if it repeats with the same class, escalate to engineering. |
 | `page_limit_exceeded` | More than 100 PDF pages. | Split the PDF. |
-| `text_limit_exceeded` | More than 2 MiB of extracted text. | Split or reduce the document. |
+| `text_limit_exceeded` | More than 2,097,152 characters of extracted text (roughly 2 MiB of ASCII). | Split or reduce the document. |
 | `parse_timeout` | PDF parsing exceeded 20 seconds. | Try a smaller or text-based PDF. |
 
 ## 11. Known gaps and recommendations
