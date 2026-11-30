@@ -7,10 +7,14 @@
 ## 1. Measurement configuration
 
 - **Viewport:** `360×640` CSS px (small Android phone baseline; narrower than Q3's `390×844`).
-- **Network profile (Chromium CDP `Network.emulateNetworkConditions` — Slow 3G):**
-  - Download throughput: `500 kbps` (`50 * 1024` bytes/s, Chrome DevTools Slow 3G preset)
-  - Upload throughput: `500 kbps` (`50 * 1024` bytes/s)
-  - Latency (RTT): `400 ms` (or `2000 ms` mobile-edge worst case; record which preset ran)
+- **Network profile (Chromium CDP `Network.emulateNetworkConditions`):**
+  - Download throughput: `500 kbps` = `62,500` bytes/s
+  - Upload throughput: `500 kbps` = `62,500` bytes/s
+  - Latency (RTT): `400 ms`
+  - These are the numbers every row below assumes. Chrome's Slow 3G preset has changed
+    across versions (older builds used 400 kbps / 2000 ms), so the first run must record
+    the browser build and the exact CDP values it used; a run at 2000 ms RTT is a
+    different profile and needs its own rows, not a parenthetical.
 - **Client request bounds observed in code** (`apps/web/src/lib/api.ts`):
   - Standard JSON requests (`apiFetch`): `REQUEST_TIMEOUT_MS = 30_000` (30 s)
   - Document uploads (`apiUpload`): `UPLOAD_TIMEOUT_MS = 120_000` (120 s)
@@ -25,7 +29,7 @@
 | 3 | Upload `income.pdf` & `identity.pdf` (inline parse) | `/vault` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure `POST /api/v1/vault/documents` round-trip vs `UPLOAD_TIMEOUT_MS` (120 s) for both ~1 KB and 5 MB PDFs |
 | 4 | Open profile, grant `profile.storage`, promote & confirm 6 fields | `/profile` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure 6 sequential `POST /confirm` requests under 400 ms RTT |
 | 5 | Open applications, grant `applications.preparation`, create draft | `/applications` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure route + `GET /catalog/services` + `POST /applications/drafts` |
-| 6 | Fill purpose, attach 3 evidence docs, toggle `#declaration`, complete draft | `/applications/[id]` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure 5 sequential mutations under 400 ms RTT; check 30 s `REQUEST_TIMEOUT_MS` headroom |
+| 6 | Fill purpose, fill 3 evidence groups (2 PDFs), toggle `#declaration`, complete draft | `/applications/[id]` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure 5 sequential mutations under 400 ms RTT; check 30 s `REQUEST_TIMEOUT_MS` headroom |
 | 7 | Open case & view printable packet | `/locker/[id]/packet` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure cold-cache packet render + horizontal overflow at `360×640` |
 | **Total** | **End-to-end journey (target ≤ 25–30 min pilot budget)** | — | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Sum of measured steps on 1 run + median of 3 runs |
 
@@ -51,5 +55,5 @@ These facts are directly observed in the codebase (not estimated timings):
 Once Docker and Node 24 are available:
 
 1. Boot the compose stack: `docker compose -f infra/compose/compose.yaml up --build -d --wait`.
-2. Run Chrome DevTools / Playwright with `viewport: { width: 360, height: 640 }` and CDP `Network.emulateNetworkConditions({ offline: false, latency: 400, downloadThroughput: 51200, uploadThroughput: 51200 })`.
+2. Run Chrome DevTools / Playwright with `viewport: { width: 360, height: 640 }` and CDP `Network.emulateNetworkConditions({ offline: false, latency: 400, downloadThroughput: 62500, uploadThroughput: 62500 })` (62,500 B/s = 500 kbps; 51,200 B/s is the older 400 kbps preset and must not be mixed in).
 3. Record transferred bytes from the Network tab (disable cache for cold-load rows) and wall-clock seconds per step, then replace `UNKNOWN` cells with dated measurements (`YYYY-MM-DD`, device, location, carrier).
