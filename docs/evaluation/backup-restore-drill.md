@@ -8,6 +8,9 @@ backup/restore drill the WP8 pilot plan needs a number for).
   running the x64 PostgreSQL binaries under Windows emulation
 - **PostgreSQL:** 16.4 (EnterpriseDB Windows x64 binaries), source and
   scratch clusters on `127.0.0.1` ports `55432` and `55433`
+- **Target rung (ADR-0004):** **rung 1 — local only**, nothing reachable
+  from the internet; the item 83 legal review has not signed off, so no
+  tunnel and no VM exists yet
 - **Data:** synthetic only — three participants, nine text documents, two
   completed cases and one unfinished draft, created through the public API
   (`/auth/dev-signin`, vault upload, profile promotion, draft, complete,
@@ -19,10 +22,18 @@ backup/restore drill the WP8 pilot plan needs a number for).
 ## Why this drill and what the number means
 
 The work package asks for one measured number: how long a backup and
-restore takes, for the pilot plan. A7 waits on decision **D1 (pilot
-host)**, which has not landed, so this run measures the drill on a
-development host, not on the pilot host. Treat the timings as the order of
-magnitude of the *procedure*, not as a prediction for the pilot.
+restore takes, for the pilot plan. Decision D1 landed as **ADR-0004, the
+pilot hosting ladder** (accepted 2026-11-24). It requires the drill to run
+"against whichever rung is live when the drill happens" and to record that
+target in the drill output — hence the rung on the line above.
+
+The live rung at the time of this drill was **rung 1**: the qualified
+legal review of item 83 has not signed off, so nothing is reachable from
+the internet and the pilot's own shape (rung 2, a Cloudflare Tunnel on
+the operator's machine) does not exist yet. This run therefore measures a
+local development host. Treat the timings as the order of magnitude of
+the *procedure*, not as a prediction for a hosted pilot; re-measure at
+rung 2 once item 83 is signed off.
 
 ## What was drilled
 
@@ -161,9 +172,14 @@ curl -b cookie.txt http://127.0.0.1:8001/api/v1/vault/documents/<document-id>/co
 
 ## What this does not cover
 
-- **The pilot host (D1).** No pilot host has been chosen, so these are
-  development-host numbers. The pilot plan still needs the drill re-run
-  there before the number goes into it.
+- **Rungs 2-4 of ADR-0004.** Only rung 1 was measured. The pilot runs at
+  rung 2 (Cloudflare Tunnel on the operator's machine), and rung 3 (an
+  always-on VM) would change both the storage path and the restore target;
+  the drill has to be re-run at whichever rung is live, with its target
+  recorded, before a number goes into the pilot plan.
+- **Item 83.** Nothing here was measured against a hosted environment,
+  because the legal review has not signed off. No tunnel, VM, or remote
+  participant was involved.
 - **Realistic data volume.** Three participants and 38 KB of dump. No
   statement is made about dump or restore time at pilot volume, or about
   restore time growing with the storage directory.
