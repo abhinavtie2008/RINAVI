@@ -85,7 +85,9 @@ is a property of the code path, not a promise someone remembers. See
 `catalog/candidates/README.md`.
 
 Do not copy a candidate into `catalog/services` to "test" it. Point a test at
-the candidate tree with a temporary `CATALOG_ROOT`, then restore it.
+the candidate tree with a temporary `CATALOG_ROOT`, then restore it. Both
+`list_services` and `get_pack` are `@cache`d, so clear both caches on either
+side of the swap; §7.2 shows where.
 
 ## 3. `service.json`, field by field
 
@@ -187,6 +189,12 @@ number and the privacy review allows it. A pack should not collect an Aadhaar
 number merely because the schema can store one. Prefer an identity-document
 checklist group.
 
+A field with `format: "aadhaar"` or `binding: "aadhaar_number"` is restricted:
+the loader's snapshot drops it when a draft is created and every response drops
+it again, so the citizen never sees it. `restricted_field` is only a guard for
+a draft snapshotted before that filter existed. Do not add such a field
+expecting the citizen to see it and leave it blank.
+
 At least one field must be required. The pack is a preparation aid, not a
 submission form; required means "the draft is not usable without it", not
 "the government will reject it".
@@ -255,7 +263,7 @@ python -m pytest -q tests/contract/test_service_pack.py
 ```
 
 That contract test covers the live income-certificate pack. The candidate
-contract test is S1's deliverable at
+contract test is a separate deliverable at
 `tests/contract/test_candidate_packs.py`; run it when it is present:
 
 ```bash
@@ -275,11 +283,16 @@ At minimum:
 2. a deliberately broken classification or requirement raises `CatalogError`;
 3. with the normal production root, `list_services()` still returns only the
    live services and the candidate slug is absent;
-4. with `CATALOG_ROOT` explicitly pointed at the candidate tree, the candidate
-   is discoverable and its latest pack loads; and
+4. after patching `loader.CATALOG_ROOT` at the candidate tree, both `@cache`d
+   lookups are cleared with `loader.list_services.cache_clear()` and
+   `loader.get_pack.cache_clear()`; without the clears the test reads the
+   production catalogue and fails for the wrong reason. The candidate is then
+   discoverable and its latest pack loads; and
 5. `node scripts/check_demo_sync.mjs` stays green.
 
-Do not "test" by changing production `catalog/services`.
+Do not "test" by changing production `catalog/services`. Restore
+`CATALOG_ROOT` and clear both caches again in a `finally` block, so a later test
+in the same process does not see the candidate tree.
 
 ### 7.3 Run the repository checks
 
@@ -337,8 +350,8 @@ Before opening the PR:
 ## 10. How we know this guide is finished
 
 The test is not a spelling check. Give this guide and the official source
-pages to Ayush or the owner and ask them to produce S2 (the dossier) and S3
-(the candidate pack) for a third service **from the guide alone**. They must
+pages to Ayush or the owner and ask them to produce a dossier and a candidate
+pack for a third service **from the guide alone**. They must
 not need to ask us a question.
 
 If they ask a question, the guide is missing an answer. Add the answer to the
