@@ -34,6 +34,10 @@ def _pack_data() -> dict[str, Any]:
     return _load_json(path)
 
 
+def _service_slugs(root: Path) -> set[str]:
+    return {_load_json(path)["slug"] for path in root.rglob("service.json")}
+
+
 def _clear_caches() -> None:
     loader.list_services.cache_clear()
     loader.get_pack.cache_clear()
@@ -84,8 +88,9 @@ def test_candidate_is_hidden_from_production_root() -> None:
     _clear_caches()
     try:
         slugs = {service.slug for service in loader.list_services()}
+        assert slugs == _service_slugs(PRODUCTION_ROOT)
+        assert slugs == {"delhi-income-certificate"}
         assert CANDIDATE_SLUG not in slugs
-        assert "delhi-income-certificate" in slugs
         assert loader.get_service(CANDIDATE_SLUG) is None
         assert loader.get_latest_pack(CANDIDATE_SLUG) is None
     finally:
@@ -98,7 +103,8 @@ def test_candidate_is_discoverable_from_the_candidate_root() -> None:
     _clear_caches()
     try:
         slugs = {service.slug for service in loader.list_services()}
-        assert CANDIDATE_SLUG in slugs
+        assert slugs == _service_slugs(CANDIDATE_ROOT)
+        assert slugs == {CANDIDATE_SLUG}
         service = loader.get_service(CANDIDATE_SLUG)
         assert service is not None
         pack = loader.get_latest_pack(CANDIDATE_SLUG)
