@@ -1,6 +1,6 @@
 # Delhi domicile certificate — service dossier
 
-**Task:** S2 (evidence lane for item 86). **Status:** ready for review; G1 and G2 are closed from the official form (S12). **Date:** 1 December 2026. **Baseline:** `main @ be19232`. **Geography:** Delhi (NCT of Delhi). **Service:** Revenue Department, e-District service `निवास प्रमाण पत्र जारी करना` (issue of residence/domicile certificate). **Prepared by:** Yash.
+**Work package:** domicile dossier (evidence lane for item 86). **Status:** ready for review; G1 and G2 are closed from the official form (S12). **Date:** 1 December 2026. **Baseline:** `main @ be19232`. **Geography:** Delhi (NCT of Delhi). **Service:** Revenue Department, e-District service `निवास प्रमाण पत्र जारी करना` (issue of residence/domicile certificate). **Prepared by:** Yash.
 
 **Scope and rules.** This dossier uses public, official Delhi government pages only. The web pages were first read on 28 November 2026 and rechecked on 30 November 2026; the district page (S4) and the form (S12) were re-read on 1 December 2026 for C7. No portal account was created, no application was submitted, and no real document was used. Every fact carries a source tag in §12. Where two official pages disagree, both versions are recorded in §9. Where a fact is missing, it is listed in §10. This file does not publish a service and does not decide item 86.
 
@@ -11,7 +11,7 @@
 - Online completeness scores **3/5**. The application can be started on e-District, and the portal provides a certificate download path and a verification page, but some documents may still need physical verification and the original self-declaration has to be submitted by hand or post (S1, S4). The hard gate is therefore passed: the score is above 2.
 - Demand, document burden, rejection pain and agent dependence are marked `?`. They need WP1 sessions; public pages cannot fill them (S11).
 - The known weighted score is 130, with a best case of 430 and a worst case of 190 out of 500. Because 60 of the 100 weight is unmeasured, that range cannot rank this service against anything. The verdict rests on the gate, not on the total.
-- The official application form's field labels and printed declaration were transcribed on 30 November 2026 (S12), closing G1 and G2. The form prints no mandatory markers; §7.3 records which fields the pack should require and why. That clears the form-level block on S3. A separate self-declaration proforma, if one exists, was not separately read.
+- The official application form's field labels and printed declaration were transcribed on 30 November 2026 (S12), closing G1 and G2. The form prints no mandatory markers; §7.3 records which fields the pack should require and why. That clears the form-level block on the pack. A separate self-declaration proforma, if one exists, was not separately read.
 
 ## 1. What the service is
 
@@ -168,7 +168,7 @@ A single `Document No` box sits at the bottom right of the block; it is shared b
 
 The signature block has `Date: DD MM 20YY` and `Place` on the left, and `Signature of Beneficiary :` / `(Parents Signature in case of Minor)` on the right.
 
-### 7.3 What the form means for S3
+### 7.3 What the form means for the pack
 
 The form is longer than the pack needs to be. The pack is a preparation aid, not a facsimile of the paper form; it should carry the fields the citizen can prepare from their profile, and leave the form's checkboxes and per-year document numbers to the checklist.
 
@@ -247,7 +247,7 @@ These are the recovery paths S5 will map later. This dossier only records that t
 | Id | Unknown | Why it matters | What would settle it |
 | --- | --- | --- | --- |
 | U1 | Whether the portal, CSC or photocopy shop charges a convenience/service fee | The pack can say the government fee is nil, but not that the total cost is nil | Portal payment step; CSC rate card |
-| U2 | Exact application-form labels, order, mandatory flags and formats (G1) | S3 cannot be authored correctly | **Closed 30 Nov 2026 (S12)** for labels, order and formats; the form prints no mandatory flags, so that part is U10 |
+| U2 | Exact application-form labels, order, mandatory flags and formats (G1) | The pack cannot be authored correctly | **Closed 30 Nov 2026 (S12)** for labels, order and formats; the form prints no mandatory flags, so that part is U10 |
 | U3 | Verbatim self-declaration text (G2) | The pack must reproduce the declaration, not paraphrase it | **Closed 30 Nov 2026 (S12)** for the declaration printed on the form; a separate proforma, if any, is U11 |
 | U4 | Whether the online flow uploads a photograph or captures it | The flow may need a photo field, or none at all | Online form; SDM counter |
 | U5 | Whether the original declaration can be submitted at the CSC in every sub-division, or only at the SDM/Tehsildar | It changes the last-mile instruction | Sub-division contact; online walk-through |
@@ -255,7 +255,7 @@ These are the recovery paths S5 will map later. This dossier only records that t
 | U7 | Whether the online application asks for `purpose` | It affects the form schema and the profile bindings | Online form; the paper form does not ask |
 | U8 | What photo reference is used when the applicant has no Aadhaar | The service page's photo-match rule assumes Aadhaar, but Aadhaar is optional | SDM office; form instructions |
 | U9 | The real processing time (14 or 21 days) | The pack needs a defensible expectation | C1 |
-| U10 | Which fields the online form marks mandatory | The paper form prints no mandatory markers; S3's `required` flags need a defensible choice | Online form; SDM/CSC checklist |
+| U10 | Which fields the online form marks mandatory | The paper form prints no mandatory markers; the pack's `required` flags need a defensible choice | Online form; SDM/CSC checklist |
 | U11 | Whether a separate self-declaration proforma differs from the form's printed declaration | S1 and S4 refer to a prescribed proforma; the form prints a declaration | Portal form/proforma; SDM |
 | U12 | What identifier a first-time applicant without Aadhaar uses, if any (registration number, Aadhaar, or another route) | It decides whether a non-Aadhaar applicant can start the form | C6; online form's first step; CSC |
 
@@ -302,14 +302,15 @@ All web pages were first read on **28 November 2026** and rechecked on **30 Nove
 ## 13. What this does not cover, and the next actions
 
 - **Not covered:** a real online application; the online form's mandatory flags and whether it asks for `purpose`; whether a separate self-declaration proforma differs from the form's declaration; whether the photo is uploaded or captured; the online-to-physical sequence; fee payment; an SDM counter visit; the certificate's exact output fields and validity, if any; rejection and correction behaviour; demand, document burden, rejection pain or agent dependence (WP1); any legal review.
-- **Before S3:** G1 and G2 are closed from S12. Use §7.2 for the printed labels and §7.3 for the mapping; write the pack with the allowed classifications (`identity`, `residence`), requirements (`at_least_one`, `optional`), formats and bindings; no `last_verified`; no Aadhaar field. Confirm that `backend/tests/contract/test_candidate_packs.py` exists and passes first; if it has not landed, S3's "done when the test passes" cannot be met. Ask the owner/YooExE to land it; do not edit `backend/` directly.
+- **Before writing the pack:** G1 and G2 are closed from S12. Use §7.2 for the printed labels and §7.3 for the mapping; write the pack with the allowed classifications (`identity`, `residence`), requirements (`at_least_one`, `optional`), formats and bindings; no `last_verified`; no Aadhaar field. Confirm that `backend/tests/contract/test_candidate_packs.py` exists and passes first; if it has not landed, the pack's "done when the test passes" cannot be met. Ask the owner/YooExE to land it; do not edit `backend/` directly.
 - **Before item 86:** take the dossier to WP1 sessions. The gate result is usable now; the selection decision is not.
 
 ## 14. Revision log
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 0.1 | 28 Nov 2026 | First public-source draft. S2. G1/G2 open. |
+| 0.1 | 28 Nov 2026 | First public-source draft. G1/G2 open. |
 | 0.2 | 30 Nov 2026 | Transcribed the official application form (S12), closed G1/G2, added C6, and updated conflicts, unknowns and sources. |
 | 0.3 | 30 Nov 2026 | Rechecked every web source's date stamp and corrected the form-layout, asterisk, Aadhaar-name, photo and residence-list wording. |
 | 0.4 | 1 Dec 2026 | Re-read S4 and S12, recorded C7 for the minor's parent identity proof, and updated the minor guidance and baseline. |
+| 0.5 | 1 Dec 2026 | Editorial: named work packages and sources distinctly; no factual change. |
