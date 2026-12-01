@@ -54,7 +54,7 @@ not a field inside the file.
 ## Status
 
 The first candidate is Delhi's domicile certificate. The public-source dossier is
-written at `docs/services/domicile-certificate-delhi.md` (S2), and the candidate
+written at `docs/services/domicile-certificate-delhi.md`, and the candidate
 pack is at `edistrict/domicile-certificate/` version 0.1.0. The pack is a proposal
 for review, not a decision on item 86; it is not served by the app and can still be
 wrong, incomplete, or withdrawn.
