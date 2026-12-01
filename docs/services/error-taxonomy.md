@@ -1,6 +1,6 @@
 # Error taxonomy and recovery playbook
 
-Status: draft for owner review. Scope: S5 and item 88's error-taxonomy portion.
+Status: draft for owner review. Scope: the error-taxonomy deliverable for item 88.
 Baseline: `main` at `be19232`, read on 2026-12-01.
 
 This document is the citizen-support contract for every deliberate error the RINAVI API can return, the framework responses the web app can receive, and every error surface the web app currently has. It is documentation only: it does not change error handling, copy, or behaviour.
@@ -16,7 +16,7 @@ In scope:
 
 Not in scope:
 
-- CPGRAMS grievance preparation, legal notices, or the grievance officer's process; item 88 is broader than S5.
+- CPGRAMS grievance preparation, legal notices, or the grievance officer's process; item 88 is broader than this playbook.
 - changing backend or web code. The gaps found here are recorded in section 11, not fixed in this PR.
 - participant data, live incident response, monitoring, or alerting.
 - promises about a government portal's behaviour. RINAVI never submits, and a portal failure is outside this taxonomy.
@@ -135,7 +135,7 @@ Withdrawing a permission stops the guarded action. It does not, by itself, erase
 |---|---|---|---|---|---|
 | `DRAFT-01` | 404 | The draft is missing, deleted, or owned by another account; `Draft not found`. | "That draft was not found." | Refresh applications. Open the draft from the list; if it is gone, start a new one. | Yes |
 | `DRAFT-02` | 404 | The field id is not in the draft's pack snapshot; `unknown_field`. | "This draft no longer has that field." | Refresh the draft. Do not keep editing a stale tab. | Yes |
-| `DRAFT-03` | 422 | The field is restricted and must be entered only at the official portal; `restricted_field`. | "This value is entered only on the official portal, not in RINAVI." | Leave it blank here and enter it on the official form. There is no RINAVI retry for this field. | No, by design |
+| `DRAFT-03` | 422 | A legacy draft snapshot still carries a restricted field; new drafts drop those fields at creation and on every response, so a draft made today cannot trigger this; `restricted_field`. | "This value is entered only on the official portal, not in RINAVI." | Leave it blank and enter it on the official form. There is no RINAVI retry for this field. | No, by design |
 | `DRAFT-04` | 422 | The checklist group id is not in the snapshot; `unknown_group`. | "This evidence group is no longer part of the draft." | Refresh the draft, then attach the document to a current group. | Yes |
 | `DRAFT-05` | 422 | The document is missing or not processed; `document_not_available`. | "That document is not ready yet." | Wait for Ready, retry processing, or upload a new copy. Then attach again. | Yes |
 | `DRAFT-06` | 422 | The document classification is outside the group's accepted list; `document_not_suitable`. | "That document does not match this evidence group." | Choose a document of the accepted type, or use another group. Do not rename a file to bypass this. | Yes |
@@ -187,7 +187,7 @@ These are the defaults in `backend/app/core/config.py`; deployment may change th
 
 This is what the citizen sees today. The last column is a future recommendation; this PR changes only this document.
 
-| Surface | API calls | Current behaviour | S5 note |
+| Surface | API calls | Current behaviour | Recommendation |
 |---|---|---|---|
 | Sign-in | `/auth/dev-signin`, passkey begin/finish | "Sign-in failed. Is the backend running?", "Passkey sign-in failed.", "Passkey registration failed." | "Is the backend running?" is developer language. Replace with "Could not sign in. Try again." and keep passkey steps separate. |
 | Account | `/auth/export`, `DELETE /auth/account` | Shows the raw `ApiError.message` for export/delete, so 429 and 503 details appear; unexpected errors fall back to `API request failed: N`. | Map 429 and 503 explicitly; never show `API request failed: N`. |
@@ -319,7 +319,7 @@ These are not HTTP errors. They appear inside a normal 200 response and must not
 
 ## 11. Known gaps and recommendations
 
-These are observations from the current code, not changes in this PR. They are listed so S5 does not pretend the surface is more uniform than it is.
+These are observations from the current code, not changes in this PR. They are listed so this playbook does not pretend the surface is more uniform than it is.
 
 1. **No stable machine-readable error code.** `detail` is sometimes a code (`unknown_group`) and sometimes prose (`Draft not found`). The IDs in this document are internal handles. Recommendation: add a stable `code` field to the error envelope and keep `detail` for humans.
 2. **Passkey verification detail can echo the library's raw message.** The web sign-in page currently hides it behind a generic sentence, but the API response still carries it. Recommendation: replace it at the boundary with a generic passkey message; log the class only.
@@ -335,7 +335,7 @@ These are observations from the current code, not changes in this PR. They are l
 |---|---|
 | Identity/session | 400, 401, 404 (dev only), 409, 503 |
 | Consent | 403, 404, 422 |
-| Profile | 404, 409, 422 |
+| Profile | 404, 409 |
 | Catalogue | 404 |
 | Applications/drafts | 404, 409, 422 |
 | Locker | 404, 422 |
@@ -369,7 +369,7 @@ Read on 2026-12-01 at `main` `be19232`:
 - `apps/web/src/features/**` — the current page-level messages in section 7.
 - `docs/planning/v1-checklist.md` item 88 — the work-package scope.
 
-## 14. Acceptance for S5
+## 14. Acceptance for this playbook
 
 - Every deliberate `HTTPException` and custom error code is in the catalogue.
 - Every framework response the web app can receive is in the catalogue or the coverage table.
@@ -379,4 +379,4 @@ Read on 2026-12-01 at `main` `be19232`:
 - The owner has reviewed the sentences and published the pilot support channel.
 - The known gaps in section 11 are accepted, scheduled, or explicitly deferred; this document does not silently fix them.
 
-S5 is advisory and post-pilot. It does not block the pilot, and it does not replace the owner's grievance/CPGRAMS work under item 88.
+This playbook is advisory and post-pilot. It does not block the pilot, and it does not replace the owner's grievance/CPGRAMS work under item 88.
