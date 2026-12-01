@@ -53,8 +53,8 @@ not a field inside the file.
 
 ## Status
 
-The first planned candidate is Delhi's domicile certificate. It is at the dossier
-stage: the research that would justify a pack is not written yet, and no candidate
-pack exists in this folder today. The dossier stage ends with a written account of
-how the service actually behaves; the pack stage begins after that, when a
-proposal is placed here for review.
+The first candidate is Delhi's domicile certificate. The public-source dossier is
+written at `docs/services/domicile-certificate-delhi.md`, and the candidate
+pack is at `edistrict/domicile-certificate/` version 0.1.0. The pack is a proposal
+for review, not a decision on item 86; it is not served by the app and can still be
+wrong, incomplete, or withdrawn.
