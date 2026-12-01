@@ -263,17 +263,17 @@ python -m pytest -q tests/contract/test_service_pack.py
 ```
 
 That contract test covers the live income-certificate pack. The candidate
-contract test is a separate deliverable at
-`tests/contract/test_candidate_packs.py`; run it when it is present:
+contract test at `tests/contract/test_candidate_packs.py` covers the current
+domicile candidate and checks that the production root still hides it:
 
 ```bash
 cd backend
 python -m pytest -q tests/contract/test_candidate_packs.py
 ```
 
-Until that test is on `main`, do not call a candidate pack "gate-tested". A
-green CI run without it proves only that the rest of the repository still
-works.
+A candidate pack is gate-tested only when this test and the repository checks
+in §7.3 pass. A green CI run without the candidate test proves only that the
+rest of the repository still works.
 
 ### 7.2 What the candidate test must prove
 
