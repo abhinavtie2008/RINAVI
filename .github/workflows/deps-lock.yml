@@ -15,7 +15,14 @@ permissions:
 
 jobs:
   freshness:
-    runs-on: ubuntu-latest
+    # Windows, because the lock is generated on Windows and pip-compile's output
+    # is platform-dependent: pytest requires colorama on win32 only, so an
+    # Ubuntu recompile drops it and the check fails on every run (#163). The
+    # alternative - pinning colorama in pyproject - does not help: the package
+    # would then be listed in the lock's "# via" comment on Windows and not on
+    # Linux, so the two platforms still disagree. Keep the job and the lock on
+    # the same platform; installs from the lock work on both.
+    runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -23,7 +30,9 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install the compiler
-        run: pip install pip-tools
+        # Pinned: a pip-tools release changes resolver behaviour and would fail
+        # this job with no dependency change behind it.
+        run: pip install "pip-tools==7.7.0"
       - name: Recompile both locks in place
         working-directory: backend
         run: |
