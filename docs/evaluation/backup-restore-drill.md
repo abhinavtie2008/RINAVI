@@ -1,0 +1,186 @@
+# Backup and restore drill — verification log
+
+Evidence for A7 in the engineering work package (checklist item 85, the
+backup/restore drill the WP8 pilot plan needs a number for).
+
+- **Date:** 2026-12-01
+- **Host:** Windows 10.0.26300, Git Bash; 8 CPUs, 16 GB RAM, ARM64 laptop
+  running the x64 PostgreSQL binaries under Windows emulation
+- **PostgreSQL:** 16.4 (EnterpriseDB Windows x64 binaries), source and
+  scratch clusters on `127.0.0.1` ports `55432` and `55433`
+- **Data:** synthetic only — three participants, nine text documents, two
+  completed cases and one unfinished draft, created through the public API
+  (`/auth/dev-signin`, vault upload, profile promotion, draft, complete,
+  case events)
+- **Result:** **row counts and the end-to-end read pass; the drill fails
+  for document bytes** (finding 1). The database half of a restore is
+  proven, the file half is not covered by this drill at all.
+
+## Why this drill and what the number means
+
+The work package asks for one measured number: how long a backup and
+restore takes, for the pilot plan. A7 waits on decision **D1 (pilot
+host)**, which has not landed, so this run measures the drill on a
+development host, not on the pilot host. Treat the timings as the order of
+magnitude of the *procedure*, not as a prediction for the pilot.
+
+## What was drilled
+
+1. Migrate a scratch cluster to `alembic upgrade head`.
+2. Seed synthetic participants through the API.
+3. Sign a participant in, so a session row exists before the backup.
+4. Record per-table row counts on the source.
+5. `pg_dump -Fc`, timed.
+6. Drop and recreate an empty database on the second cluster,
+   `pg_restore --no-owner --exit-on-error`, timed.
+7. Record per-table row counts on the restored copy and diff them.
+8. Point a second API process at the restored database and read a case,
+   a draft list and the document list using the **pre-backup session
+   cookie**, then fetch one document's bytes.
+
+## Data in the backup
+
+```
+users 3            documents 9           application_drafts 3
+sessions 4         extracted_fields 33   application_cases 2
+credentials 0      profile_values 18     case_events 5
+consent_records 12 audit_events 84       alembic_version 1
+```
+
+- Database size: 8,983,011 bytes source, 8,950,243 bytes restored.
+- Dump file (`-Fc`, default compression): **38,548 bytes**.
+- Row counts on source and restored copy were **identical** (verified by
+  `diff`; the script exits non-zero on any mismatch).
+
+## Wall-clock time
+
+Measured with `date +%s%3N` around the two commands. "Cold" is the first
+run, with an empty page cache; "warm" is the same drill repeated.
+
+| Step | Cold | Warm (3 runs) |
+| --- | --- | --- |
+| `pg_dump -Fc` | 2,589 ms | 370 / 375 / 383 ms |
+| `pg_restore --no-owner --exit-on-error` | 3,626 ms | 353 / 462 ms |
+
+The complete drill — counts on the source, dump, drop/recreate, restore,
+counts on the copy, `diff` — took **6,155 ms** end to end on the warm run.
+Roughly two thirds of that is the twelve count queries on each side, not
+the backup itself.
+
+## End-to-end read on the restored copy
+
+With a second API process started against port `55433` and the cookie
+captured before the dump:
+
+| Request | Source (55432) | Restored (55433) |
+| --- | --- | --- |
+| `GET /api/v1/locker/cases/{id}` | 200 | 200, `DEL-2026-000123`, `acknowledged` |
+| `GET /api/v1/applications/drafts` | 200 | 200 |
+| `GET /api/v1/vault/documents` | 200 | 200 |
+| `GET /api/v1/vault/documents/{id}/content` | 200 | **404** |
+
+The restored copy authenticates the pre-backup session and returns the
+same case, packet snapshot and event list. That is the read the work
+package asked for.
+
+## Findings
+
+### 1. Blocker for the pilot plan: the dump does not contain the vault bytes
+
+`documents` rows come back, so the app still lists every document and
+still opens a case, but the file behind the row is gone:
+`GET /vault/documents/{id}/content` returns 404 on the restored copy and
+200 on the source. Document bytes live in `RINAVI_STORAGE_DIR`
+(`/data/vault` in the compose stack), outside PostgreSQL.
+
+A pilot backup procedure therefore needs **both** the dump and an archive
+of the storage directory, taken under the same cut, and the restore
+drill must re-check one document's bytes. Otherwise a "successful"
+restore silently loses every participant's documents while continuing to
+present their metadata. This is why the drill above is recorded as a
+partial pass.
+
+### 2. Restore needs `--no-owner`, or the application role first
+
+Roles are cluster-level and are not in the dump. `pg_restore` into a
+fresh cluster fails on ownership unless it runs as the same role or with
+`--no-owner`. A scratch container that only has the `postgres` superuser
+must either create the application role before restoring or use
+`--no-owner`.
+
+### 3. A live API blocks `dropdb`
+
+The first attempt at a repeat run failed: `dropdb` reported
+`database "rinavi" is being accessed by other users`, `createdb` then
+failed, and `pg_restore` hit `relation "alembic_version" already exists`.
+The drill must stop the API process before recreating the database, or
+drop with `--force`. The counts still matched on that run only because
+the previous restore was still in place — a reminder to check the restore
+step's own exit status, not just the counts.
+
+### 4. Timing says nothing about pilot scale
+
+The dataset is 38 KB. Dump and restore time here is dominated by process
+startup, not by data. The pilot number must be re-measured on the pilot
+host with a realistic volume.
+
+## Environment notes
+
+- **Minor version differs from the compose stack.** The stack pins
+  `postgres:16`; this drill used 16.4 because the host's Application
+  Control policy blocks `plpgsql.dll` from the 16.10 binaries. Dump
+  format is stable within a major version, but the pilot should run the
+  same minor build as the pilot database.
+- **No container runtime on this host.** Docker, Podman and WSL are all
+  absent, so "scratch container" was realised as a second throwaway
+  cluster on loopback. Nothing else about the procedure changed: dump
+  and restore are the same commands the container path runs.
+- **Dev sign-in was enabled** to seed and then authenticate the restored
+  read. A hosted pilot must never set `RINAVI_DEV_SIGNIN_ENABLED`.
+
+## Reproducing
+
+```bash
+# source cluster, migrated and seeded
+pg_dump -h 127.0.0.1 -p 55432 -U postgres -Fc -f rinavi.dump rinavi
+
+# scratch cluster
+dropdb   -h 127.0.0.1 -p 55433 -U postgres --if-exists --force rinavi
+createdb -h 127.0.0.1 -p 55433 -U postgres rinavi
+pg_restore -h 127.0.0.1 -p 55433 -U postgres -d rinavi \
+  --no-owner --exit-on-error rinavi.dump
+
+# compare, table by table
+psql -h 127.0.0.1 -p 55432 -U postgres -d rinavi -c "select count(*) from users"
+psql -h 127.0.0.1 -p 55433 -U postgres -d rinavi -c "select count(*) from users"
+
+# and the read the drill is really about
+curl -b cookie.txt http://127.0.0.1:8001/api/v1/locker/cases/<case-id>
+curl -b cookie.txt http://127.0.0.1:8001/api/v1/vault/documents/<document-id>/content
+```
+
+## What this does not cover
+
+- **The pilot host (D1).** No pilot host has been chosen, so these are
+  development-host numbers. The pilot plan still needs the drill re-run
+  there before the number goes into it.
+- **Realistic data volume.** Three participants and 38 KB of dump. No
+  statement is made about dump or restore time at pilot volume, or about
+  restore time growing with the storage directory.
+- **The storage directory.** Not backed up and not restored here; finding
+  1 is the consequence. No archive tool, retention or encryption for it
+  was tested.
+- **Point-in-time recovery.** No WAL archiving, so the drill proves a
+  consistent snapshot restore, not recovery to a moment before a mistake.
+- **Encryption at rest, off-host copies and key handling.**
+- **Scheduling, retention and verification of an unattended backup job.**
+  Everything here was run by hand.
+- **Object storage (item 64).** The vault is local disk; a switch to
+  object storage changes the file half of this procedure entirely.
+- **Application-level checks beyond one case, one draft list, one
+  document list and one document's bytes.** No packet export, no profile
+  edit and no consent change was exercised against the restored copy.
+- **A restore from a dump produced by an older schema.** Only
+  `alembic upgrade head` → dump → restore of the same version was run.
+- **The web app and the pack files** are untouched by a database restore
+  and were not part of this drill.
