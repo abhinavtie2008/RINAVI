@@ -219,10 +219,25 @@ async def link_document(
     draft.updated_at = utcnow()
 
 
-def unlink_document(draft: ApplicationDraft, document_id: uuid.UUID) -> None:
+def unlink_document(
+    draft: ApplicationDraft,
+    document_id: uuid.UUID,
+    group_id: str | None = None,
+) -> None:
+    """Detach a document from one checklist group, or from all when none is named.
+
+    The same document can serve several groups (an Aadhaar card as both
+    identity and residence proof), so the UI names the group the citizen
+    clicked Remove under. Omitting it keeps the original remove-everywhere
+    behaviour for older callers.
+    """
     draft.document_links = {
-        group_id: [doc_id for doc_id in ids if doc_id != str(document_id)]
-        for group_id, ids in draft.document_links.items()
+        gid: (
+            [doc_id for doc_id in ids if doc_id != str(document_id)]
+            if group_id is None or gid == group_id
+            else list(ids)
+        )
+        for gid, ids in draft.document_links.items()
     }
     draft.updated_at = utcnow()
 

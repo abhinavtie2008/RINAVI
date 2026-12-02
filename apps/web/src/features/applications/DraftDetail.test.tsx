@@ -54,6 +54,35 @@ describe("DraftDetail", () => {
     );
   });
 
+  it("removes a document from the group it was clicked under only", async () => {
+    mockApi([
+      [
+        "/api/v1/applications/drafts/draft-1",
+        () =>
+          jsonResponse(
+            draftRecord({ document_links: { income_evidence: ["doc-1"] } }),
+          ),
+      ],
+      ["/api/v1/vault/documents", () => jsonResponse([])],
+      [
+        "/api/v1/applications/drafts/draft-1/documents/doc-1?group_id=income_evidence",
+        () => jsonResponse(draftRecord()),
+      ],
+    ]);
+
+    render(<DraftDetail draftId="draft-1" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument(),
+    );
+    const deleteCall = vi
+      .mocked(fetch)
+      .mock.calls.find(([, init]) => init?.method === "DELETE");
+    expect(String(deleteCall?.[0])).toContain("?group_id=income_evidence");
+  });
+
   it("titles the page with the service name", async () => {
     mockApi([
       ["/api/v1/applications/drafts/draft-1", () => jsonResponse(draftRecord())],

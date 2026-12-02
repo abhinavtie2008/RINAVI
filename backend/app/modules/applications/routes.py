@@ -173,16 +173,17 @@ async def unlink_document(
     document_id: uuid.UUID,
     user: CurrentUser,
     db: DbSession,
+    group_id: str | None = None,
 ) -> schemas.DraftOut:
     draft = await _get_draft_or_404(db, user, draft_id)
-    service.unlink_document(draft, document_id)
+    service.unlink_document(draft, document_id, group_id)
     await emit_audit(
         db,
         actor_user_id=user.id,
         action="application.document_unlinked",
         resource_type="application_draft",
         resource_id=str(draft.id),
-        details={"document_id": str(document_id)},
+        details={"document_id": str(document_id), "group_id": group_id},
     )
     await db.commit()
     return await service.draft_out(db, user, draft)
