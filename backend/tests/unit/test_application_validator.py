@@ -49,6 +49,23 @@ def test_format_patterns_cover_vocabulary() -> None:
     assert _FORMAT_PATTERNS["text"].fullmatch("Scholarship application")
 
 
+def test_format_patterns_accept_only_ascii_digits() -> None:
+    # \d alone also matches Devanagari and Arabic-Indic numerals.
+    assert not _FORMAT_PATTERNS["numeric"].fullmatch("\u0967\u0968\u0966\u0966\u0966\u0966")
+    assert not _FORMAT_PATTERNS["aadhaar"].fullmatch("\u0661" * 12)
+    assert not _FORMAT_PATTERNS["date"].fullmatch("\u0662\u0660\u0662\u0666-11-02")
+
+
+def test_non_ascii_digits_are_flagged_as_invalid_format() -> None:
+    devanagari = "\u0967\u0968\u0966\u0966\u0966\u0966"
+    values = {"annual_income": {"value": devanagari, "origin": "citizen"}}
+    issues = validate_draft(SNAPSHOT, values, True, {}, {}, {})
+    assert any(
+        i["code"] == "field_format_invalid" and i["field_id"] == "annual_income"
+        for i in issues
+    )
+
+
 def test_unknown_field_format_is_reported_not_raised() -> None:
     # A pack that uses a format this validator does not know must degrade to an
     # issue. Raising KeyError turned every validate/export/complete request for
