@@ -86,7 +86,7 @@ export function AccountPage() {
       <SiteNav />
       {user ? (
         <p data-testid="account-user" className="text-sm text-neutral-600">
-          Signed in as <span className="font-medium">{user.email}</span>, since 
+          Signed in as <span className="font-medium">{user.email}</span>, since{" "}
           {isoDate(user.created_at)}.
         </p>
       ) : (
