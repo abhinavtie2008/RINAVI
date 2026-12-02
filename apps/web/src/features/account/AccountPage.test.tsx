@@ -83,6 +83,10 @@ describe("AccountPage", () => {
     expect(await screen.findByTestId("account-user")).toHaveTextContent(
       "asha@example.test"
     );
+    // JSX drops whitespace at a line break, so the date once ran into "since".
+    expect(screen.getByTestId("account-user")).toHaveTextContent(
+      "since 2026-11-01."
+    );
     expect(screen.getByTestId("account-export")).toHaveTextContent(
       "does not include your documents or your profile values"
     );
