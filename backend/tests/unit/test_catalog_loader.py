@@ -143,3 +143,105 @@ def test_pack_naming_an_unknown_requirement_is_rejected(
 
     with pytest.raises(CatalogError, match="atleast_one"):
         loader.get_pack("own-service", "1.0.0")
+
+
+def _knowledge_pack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **knowledge: object
+) -> None:
+    service_dir = _write_service(tmp_path, "own-service")
+    pack_path = service_dir / "versions" / "1.0.0" / "service_pack.json"
+    data = json.loads(pack_path.read_text(encoding="utf-8"))
+    data.update(knowledge)
+    pack_path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(loader, "CATALOG_ROOT", tmp_path)
+    loader.list_services.cache_clear()
+    loader.get_pack.cache_clear()
+
+
+def test_pack_without_knowledge_keys_still_loads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # ADR-0005 rule 1: every key is optional, and a pack without them behaves
+    # exactly as before. Old snapshots rely on this.
+    _knowledge_pack(tmp_path, monkeypatch)
+    pack = loader.get_pack("own-service", "1.0.0")
+    assert pack is not None
+    assert pack.knowledge is None
+
+
+def test_pack_knowledge_keys_are_parsed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _knowledge_pack(
+        tmp_path,
+        monkeypatch,
+        rejection_reasons=[
+            {"reason": "Income proof does not match", "remedy": "Attach the salary slip"}
+        ],
+        correction_path={"steps": ["Correct the draft"], "window": "30 days"},
+        renewal={"required": False, "steps": [], "valid_for": "1 year"},
+        complaint_channels=[
+            {"label": "CPGRAMS", "url": "https://pgportal.gov.in/"}
+        ],
+        last_verified={
+            "date": "2026-11-20",
+            "source": "https://edistrict.delhigovt.nic.in/",
+        },
+    )
+
+    pack = loader.get_pack("own-service", "1.0.0")
+
+    assert pack is not None
+    knowledge = pack.knowledge
+    assert knowledge is not None
+
+    reasons = knowledge.rejection_reasons
+    assert reasons is not None
+    assert reasons[0].remedy == "Attach the salary slip"
+    correction = knowledge.correction_path
+    assert correction is not None
+    assert correction.steps == ["Correct the draft"]
+    assert correction.window == "30 days"
+    renewal = knowledge.renewal
+    assert renewal is not None
+    assert renewal.required is False
+    assert renewal.steps == []
+    assert renewal.valid_for == "1 year"
+    channels = knowledge.complaint_channels
+    assert channels is not None
+    assert channels[0].url == "https://pgportal.gov.in/"
+    verified = knowledge.last_verified
+    assert verified is not None
+    assert verified.date == "2026-11-20"
+
+
+@pytest.mark.parametrize(
+    ("key", "match"),
+    [
+        # A date that is not ISO would sort and display wrongly.
+        (
+            {"last_verified": {"date": "02-12-2026", "source": "https://x.gov.in"}},
+            "last_verified.date",
+        ),
+        # A citation that does not open is not a citation.
+        ({"last_verified": {"date": "2026-12-02", "source": "x.gov.in"}}, "last_verified.source"),
+        # A misspelt field would silently drop the citizen-facing remedy.
+        ({"rejection_reasons": [{"reason": "r", "rememdy": "m"}]}, "missing key"),
+        ({"rejection_reasons": []}, "non-empty list"),
+        ({"correction_path": {"window": "30 days"}}, "missing key"),
+        ({"renewal": {"required": "yes", "steps": []}}, "true or false"),
+        ({"complaint_channels": {"label": "CPGRAMS"}}, "complaint_channels"),
+    ],
+)
+def test_malformed_knowledge_key_is_rejected(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    key: dict[str, object],
+    match: str,
+) -> None:
+    # ADR-0005 rule 2: a present-but-malformed key fails loudly at load rather
+    # than degrading the page.
+    _knowledge_pack(tmp_path, monkeypatch, **key)
+
+    with pytest.raises(CatalogError, match=match):
+        loader.get_pack("own-service", "1.0.0")
