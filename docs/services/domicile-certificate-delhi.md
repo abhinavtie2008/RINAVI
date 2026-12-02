@@ -315,4 +315,4 @@ All web pages were first read on **28 November 2026** and rechecked on **30 Nove
 | 0.4 | 1 Dec 2026 | Re-read S4 and S12, recorded C7 for the minor's parent identity proof, and updated the minor guidance and baseline. |
 | 0.5 | 1 Dec 2026 | Editorial: named work packages and sources distinctly; no factual change. |
 | 0.6 | 1 Dec 2026 | Linked the candidate contract test to the pack gate and removed the temporary "test missing" instruction. |
-| 0.7 | 1 Dec 2026 | Made the candidate-test command run from `backend/`, matching the authoring guide. |
+| 0.7 | 2 Dec 2026 | Made the candidate-test command run from `backend/`, matching the authoring guide. |
