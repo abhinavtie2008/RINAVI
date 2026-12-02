@@ -161,6 +161,10 @@ def set_field_value(draft: ApplicationDraft, field_id: str, value: str) -> None:
             f"Field is collected only at the official portal: {field_id}",
         )
     values = dict(draft.values)
+    # Store what the citizen meant, not stray padding: the validator already
+    # strips before matching, but the stored value is what the export and the
+    # packet print. Whitespace alone counts as clearing the field.
+    value = value.strip()
     if value == "":
         values.pop(field_id, None)
     else:
