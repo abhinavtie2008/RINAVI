@@ -1,3 +1,13 @@
+"""Pins the soft PDF parse deadline (checklist item 33, decision D3).
+
+These tests are the non-erasable half of an accepted risk: the deadline is
+checked between pages, an interrupted parse keeps the text it had read and a
+`parse_timeout` note, and retry stays available. If a change makes these fail,
+the accepted risk has been reopened - take that to the recorded decision in
+`backend/app/modules/documents/extraction.py` before rewriting the parser into
+a hard-kill subprocess.
+"""
+
 import itertools
 
 from app.modules.documents import extraction
