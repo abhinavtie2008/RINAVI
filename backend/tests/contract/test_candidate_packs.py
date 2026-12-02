@@ -4,7 +4,8 @@ from typing import Any
 
 import pytest
 
-from app.modules.catalog.loader import CatalogError, loader
+from app.modules.catalog import loader
+from app.modules.catalog.loader import CatalogError
 from app.modules.documents.extraction import CLASSIFICATIONS, FIELD_KEYS
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
