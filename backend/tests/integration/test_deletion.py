@@ -104,7 +104,7 @@ async def test_export_returns_only_own_data() -> None:
                 "/api/v1/auth/dev-signin", json={"email": "bob@example.com"}
             )
             await client_b.post(
-                "/api/v1/consent/grants", json={"purpose": "profile.sharing"}
+                "/api/v1/consent/grants",                 json={"purpose": "profile.storage"}
             )
 
         response = await client_a.get("/api/v1/auth/export")
