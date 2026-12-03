@@ -1,6 +1,7 @@
 import base64
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlparse
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -130,6 +131,18 @@ class Settings(BaseSettings):
             raise ValueError("cookie_secure must be true outside development")
         if not self.webauthn_origin.startswith("https://"):
             raise ValueError("webauthn_origin must use https outside development")
+        # The RP ID must be the origin's host or a parent domain of it, or the
+        # browser refuses every passkey ceremony. The default is "localhost", so
+        # a deployment that sets only the origin would otherwise start cleanly
+        # and fail at the first sign-in.
+        host = urlparse(self.webauthn_origin).hostname or ""
+        rp_id = self.webauthn_rp_id.lower()
+        if host != rp_id and not host.endswith(f".{rp_id}"):
+            raise ValueError(
+                "webauthn_rp_id must match the host of webauthn_origin "
+                f"(or be a parent domain of it); got {self.webauthn_rp_id!r} "
+                f"for {self.webauthn_origin!r}"
+            )
         return self
 
     @model_validator(mode="after")
