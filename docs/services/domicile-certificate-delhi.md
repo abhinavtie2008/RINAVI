@@ -302,7 +302,7 @@ All web pages were first read on **28 November 2026** and rechecked on **30 Nove
 ## 13. What this does not cover, and the next actions
 
 - **Not covered:** a real online application; the online form's mandatory flags and whether it asks for `purpose`; whether a separate self-declaration proforma differs from the form's declaration; whether the photo is uploaded or captured; the online-to-physical sequence; fee payment; an SDM counter visit; the certificate's exact output fields and validity, if any; rejection and correction behaviour; demand, document burden, rejection pain or agent dependence (WP1); any legal review.
-- **Before writing the pack:** G1 and G2 are closed from S12. Use §7.2 for the printed labels and §7.3 for the mapping; write the pack with the allowed classifications (`identity`, `residence`), requirements (`at_least_one`, `optional`), formats and bindings; no `last_verified`; no Aadhaar field. Confirm that `backend/tests/contract/test_candidate_packs.py` exists and passes first; if it has not landed, the pack's "done when the test passes" cannot be met. Ask the owner/YooExE to land it; do not edit `backend/` directly.
+- **Before promoting the pack:** G1 and G2 are closed from S12. The candidate pack uses §7.2 for the printed labels and §7.3 for the mapping, the allowed classifications (`identity`, `residence`), requirements (`at_least_one`, `optional`), formats and bindings, no `last_verified`, and no Aadhaar field. Run from `backend/`: `python -m pytest -q tests/contract/test_candidate_packs.py`; the pack's "done when the test passes" is met only when it passes. Do not change product code to make the pack pass; fix the pack. Promotion is item 86 and remains owner-only.
 - **Before item 86:** take the dossier to WP1 sessions. The gate result is usable now; the selection decision is not.
 
 ## 14. Revision log
@@ -314,3 +314,5 @@ All web pages were first read on **28 November 2026** and rechecked on **30 Nove
 | 0.3 | 30 Nov 2026 | Rechecked every web source's date stamp and corrected the form-layout, asterisk, Aadhaar-name, photo and residence-list wording. |
 | 0.4 | 1 Dec 2026 | Re-read S4 and S12, recorded C7 for the minor's parent identity proof, and updated the minor guidance and baseline. |
 | 0.5 | 1 Dec 2026 | Editorial: named work packages and sources distinctly; no factual change. |
+| 0.6 | 1 Dec 2026 | Linked the candidate contract test to the pack gate and removed the temporary "test missing" instruction. |
+| 0.7 | 2 Dec 2026 | Made the candidate-test command run from `backend/`, matching the authoring guide. |
