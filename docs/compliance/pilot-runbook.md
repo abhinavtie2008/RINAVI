@@ -195,6 +195,9 @@ browser profile deleted | facilitator initials | note
 
 1. Tell every participant the deletion date in writing, before it happens.
 2. Delete every remaining account through the app (the tested path).
+ For the bulk close-out, `scripts/wipe_session.py --all` with the app
+ stopped does the same per account and writes the `account.deleted` row for
+ each (`retention-policy.md` §3); `--user <uuid>` wipes one account.
 3. Stop the app, delete the vault directory **and the key file**, drop and
    recreate the database — the key deletion is what makes any ciphertext left on
    the disk unreadable, and the database drop is the only way to clear audit rows.
@@ -202,9 +205,10 @@ browser profile deleted | facilitator initials | note
    deletion in `../evaluation/` with no personal data.
 5. Write the completion date into the session log and the wipe log.
 
-Step 3 has no script yet (`retention-policy.md` §5). Until YooExE's wipe script
-exists, step 3 is manual and must be done with the app stopped — doing it while
-the app runs is how a blob is orphaned.
+`scripts/wipe_session.py --all` empties the storage root and every user-scoped
+row, but it deliberately keeps audit rows severed and does not touch the key
+file or the database, so step 3 stays manual there. Run it with the app
+stopped: doing it while the app runs is how a blob is orphaned.
 
 ## 7. Support
 
