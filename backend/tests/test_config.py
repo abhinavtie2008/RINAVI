@@ -14,6 +14,7 @@ _SAFE_PRODUCTION = {
     "dev_signin_enabled": False,
     "cookie_secure": True,
     "webauthn_origin": "https://rinavi.example",
+    "webauthn_rp_id": "rinavi.example",
     "storage_encryption_key": _KEY,
 }
 
@@ -41,6 +42,10 @@ def test_dev_signin_defaults_to_disabled() -> None:
         ({"dev_signin_enabled": True}, "dev sign-in"),
         ({"cookie_secure": False}, "cookie_secure"),
         ({"webauthn_origin": "http://localhost:3000"}, "https"),
+        ({"webauthn_rp_id": "localhost"}, "webauthn_rp_id"),
+        ({"webauthn_rp_id": "other.example"}, "webauthn_rp_id"),
+        # A suffix that is not a parent domain must not count as one.
+        ({"webauthn_rp_id": "navi.example"}, "webauthn_rp_id"),
     ],
 )
 def test_unsafe_production_settings_are_rejected(
@@ -48,6 +53,17 @@ def test_unsafe_production_settings_are_rejected(
 ) -> None:
     with pytest.raises(ValidationError, match=message):
         Settings(**{**_SAFE_PRODUCTION, **override})
+
+
+def test_webauthn_rp_id_may_be_a_parent_domain_of_the_origin_host() -> None:
+    settings = Settings(
+        **{
+            **_SAFE_PRODUCTION,
+            "webauthn_origin": "https://app.rinavi.example:8443",
+            "webauthn_rp_id": "rinavi.example",
+        }
+    )
+    assert settings.webauthn_rp_id == "rinavi.example"
 
 
 def test_environment_default_is_fail_closed() -> None:
