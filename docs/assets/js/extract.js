@@ -8,7 +8,7 @@
 
   const PATTERNS = {
     full_name: /^(?:applicant\s+)?name\s*:\s*(.+)$/i,
-    father_name: /^father['’‘`]?s?\s+name\s*:\s*(.+)$/i,
+    father_name: /^(?:father|husband)['’‘`]?s?\s+name\s*:\s*(.+)$/i,
     date_of_birth: /^(?:date\s+of\s+birth|dob)\s*:\s*(.+)$/i,
     gender: /^gender\s*:\s*(.+)$/i,
     address: /^address\s*:\s*(.+)$/i,

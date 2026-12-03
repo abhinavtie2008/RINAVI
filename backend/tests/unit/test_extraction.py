@@ -256,3 +256,16 @@ def test_income_per_annum_still_normalises() -> None:
     candidates = extract_candidates("Annual Income: Rs 1,20,000 per annum\n")
 
     assert [(c.value, c.confidence) for c in candidates] == [("120000", "high")]
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Husband's Name", "Husband\u2019s name", "Husband Name"],
+)
+def test_husband_label_fills_the_father_or_husband_name(label: str) -> None:
+    # The Delhi pack asks for "Father's / husband's name" from this one value.
+    candidates = extract_candidates(f"{label}: Ravi Kumar\n")
+
+    assert [(c.field_key, c.value, c.confidence) for c in candidates] == [
+        ("father_name", "Ravi Kumar", "high")
+    ]
