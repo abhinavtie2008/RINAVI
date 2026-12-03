@@ -339,6 +339,10 @@ nobody can open. Until then, a disk failure during the
 pilot loses the pilot — which is acceptable for synthetic data and unacceptable
 as a launch posture, so it is a WP11 item (85) as well as a pilot gate (G7).
 
+A first drill at rung 1 is recorded in `../evaluation/backup-restore-drill.md`:
+the database half is proven; the storage-directory and key half is not, so
+G7 stays PENDING.
+
 ## 12. What this runbook does not cover
 
 - **Recruiting participants** — `pilot-plan.md` §3 and

@@ -11,13 +11,14 @@ backup/restore drill the WP8 pilot plan needs a number for).
 - **Target rung (ADR-0004):** **rung 1 — local only**, nothing reachable
   from the internet; the item 83 legal review has not signed off, so no
   tunnel and no VM exists yet
-- **Data:** synthetic only — three participants, nine text documents, two
-  completed cases and one unfinished draft, created through the public API
-  (`/auth/dev-signin`, vault upload, profile promotion, draft, complete,
-  case events)
+- **Data:** synthetic only — three participants, nine text documents, three
+ drafts (two completed into cases, one unfinished), created through the public
+ API (`/auth/dev-signin`, vault upload, profile promotion, draft, complete,
+ case events)
 - **Result:** **row counts and the end-to-end read pass; the drill fails
   for document bytes** (finding 1). The database half of a restore is
-  proven, the file half is not covered by this drill at all.
+  proven, the file half is not covered by this drill at all, so gate G7
+(`pilot-runbook.md` §11) stays **PENDING**.
 
 ## Why this drill and what the number means
 
@@ -58,23 +59,29 @@ credentials 0      profile_values 18     case_events 5
 consent_records 12 audit_events 84       alembic_version 1
 ```
 
-- Database size: 8,983,011 bytes source, 8,950,243 bytes restored.
+- Database size: 8,983,011 bytes source, 8,950,243 bytes restored. The
+ 32,768-byte difference is exactly four 8 KiB pages; a restore rebuilds the
+ relation files and they are not byte-for-byte comparable, so the row counts
+ below are the equality check.
 - Dump file (`-Fc`, default compression): **38,548 bytes**.
-- Row counts on source and restored copy were **identical** (verified by
-  `diff`; the script exits non-zero on any mismatch).
+- Row counts on source and restored copy were **identical** (checked with
+ an ad hoc `psql` count loop piped through `diff`; the equivalent loop is
+ in Reproducing below and exits non-zero on any mismatch).
 
 ## Wall-clock time
 
 Measured with `date +%s%3N` around the two commands. "Cold" is the first
-run, with an empty page cache; "warm" is the same drill repeated.
+run, with an empty page cache; "warm" is the same drill repeated. Warm rows
+name their run count; the restore row has two because one repeat failed in
+`dropdb` (finding 3).
 
-| Step | Cold | Warm (3 runs) |
+| Step | Cold | Warm |
 | --- | --- | --- |
-| `pg_dump -Fc` | 2,589 ms | 370 / 375 / 383 ms |
-| `pg_restore --no-owner --exit-on-error` | 3,626 ms | 353 / 462 ms |
+| `pg_dump -Fc` | 2,589 ms | 370 / 375 / 383 ms (3 runs) |
+| `pg_restore --no-owner --exit-on-error` | 3,626 ms | 353 / 462 ms (2 runs) |
 
 The complete drill — counts on the source, dump, drop/recreate, restore,
-counts on the copy, `diff` — took **6,155 ms** end to end on the warm run.
+counts on the copy, `diff` — took **6,155 ms** end to end on one warm run.
 Roughly two thirds of that is the twelve count queries on each side, not
 the backup itself.
 
@@ -110,6 +117,19 @@ drill must re-check one document's bytes. Otherwise a "successful"
 restore silently loses every participant's documents while continuing to
 present their metadata. This is why the drill above is recorded as a
 partial pass.
+
+The archive is not enough on its own: blobs are AES-GCM ciphertext and the
+key lives in `RINAVI_STORAGE_ENCRYPTION_KEY_FILE` (or
+`RINAVI_STORAGE_ENCRYPTION_KEY`), outside the vault and outside the dump.
+A backup that restores the directory without the key restores ciphertext
+nobody can open, so the procedure is dump, archive the vault, and copy
+the key file under the same cut.
+
+Gate G7 (`pilot-runbook.md` §11) therefore stays **PENDING** after this
+record. The database half is measured; the blob-and-key half is not.
+Closing it needs a second drill that archives the vault directory and the
+key file, restores both, and reads one document's bytes from the restored
+copy.
 
 ### 2. Restore needs `--no-owner`, or the application role first
 
@@ -161,9 +181,15 @@ createdb -h 127.0.0.1 -p 55433 -U postgres rinavi
 pg_restore -h 127.0.0.1 -p 55433 -U postgres -d rinavi \
   --no-owner --exit-on-error rinavi.dump
 
-# compare, table by table
-psql -h 127.0.0.1 -p 55432 -U postgres -d rinavi -c "select count(*) from users"
-psql -h 127.0.0.1 -p 55433 -U postgres -d rinavi -c "select count(*) from users"
+# compare, table by table; exits non-zero on the first mismatch
+# (the drill's own loop was ad hoc; this is the equivalent, not committed)
+tables="users documents application_drafts sessions extracted_fields application_cases credentials profile_values case_events consent_records audit_events alembic_version"
+for t in $tables; do
+  a=$(psql -h 127.0.0.1 -p 55432 -U postgres -d rinavi -tAc "select count(*) from $t")
+  b=$(psql -h 127.0.0.1 -p 55433 -U postgres -d rinavi -tAc "select count(*) from $t")
+  printf '%-20s %s %s\n' "$t" "$a" "$b"
+  [ "$a" = "$b" ] || { echo "MISMATCH $t"; exit 1; }
+done
 
 # and the read the drill is really about
 curl -b cookie.txt http://127.0.0.1:8001/api/v1/locker/cases/<case-id>
@@ -172,6 +198,12 @@ curl -b cookie.txt http://127.0.0.1:8001/api/v1/vault/documents/<document-id>/co
 
 ## What this does not cover
 
+- **The compose stack itself.** No container runtime was available on the
+ drill host, so `infra/compose/compose.yaml` — its healthchecks, named
+ volumes and the wiring of `api`, `web` and `postgres` — was not exercised.
+ Steps 5-8 ran against two native clusters on loopback, and item 84/85
+ cannot be read as closed on this record until the drill runs the compose
+ path.
 - **Rungs 2-4 of ADR-0004.** Only rung 1 was measured. The pilot runs at
   rung 2 (Cloudflare Tunnel on the operator's machine), and rung 3 (an
   always-on VM) would change both the storage path and the restore target;
