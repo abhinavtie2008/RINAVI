@@ -154,16 +154,19 @@ async def test_wipe_deletes_every_user_scoped_row_and_blob(tmp_path: Path) -> No
         ):
             assert await _count(db, model) == 0, model.__name__
 
-    events = (await db.execute(select(AuditEvent))).scalars().all()
-    # The session's own row and the deletion that closed it: both kept,
-    # both severed. The deletion is what ties a wipe to a session label
-    # (retention-policy.md §3).
-    assert {event.action for event in events} == {
-        "identity.signed_in",
-        "account.deleted",
-    }
-    assert [event.actor_user_id for event in events] == [None, None]
-    assert [event.resource_id for event in events] == [str(user_id), str(user_id)]
+        # Read inside the session: using a session after its `async with`
+        # exits checks out a connection nobody returns, and the next test's
+        # DROP TABLE waits on that transaction forever under Postgres.
+        events = (await db.execute(select(AuditEvent))).scalars().all()
+        # The session's own row and the deletion that closed it: both kept,
+        # both severed. The deletion is what ties a wipe to a session label
+        # (retention-policy.md §3).
+        assert {event.action for event in events} == {
+            "identity.signed_in",
+            "account.deleted",
+        }
+        assert [event.actor_user_id for event in events] == [None, None]
+        assert [event.resource_id for event in events] == [str(user_id), str(user_id)]
 
 
 async def test_wipe_is_idempotent_and_reports_zeros(tmp_path: Path) -> None:
