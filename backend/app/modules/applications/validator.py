@@ -1,11 +1,14 @@
 import re
 from typing import Any
 
+# str patterns treat `\d` as any Unicode decimal digit, so Devanagari or
+# Arabic-Indic numerals passed as "numeric" or "aadhaar" and then reached the
+# export and packet unchanged. Portals take ASCII digits, so say so explicitly.
 _FORMAT_PATTERNS = {
     "text": re.compile(r".+", re.DOTALL),
-    "numeric": re.compile(r"\d+"),
-    "date": re.compile(r"\d{4}-\d{2}-\d{2}"),
-    "aadhaar": re.compile(r"\d{12}"),
+    "numeric": re.compile(r"\d+", re.ASCII),
+    "date": re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII),
+    "aadhaar": re.compile(r"\d{12}", re.ASCII),
 }
 
 
