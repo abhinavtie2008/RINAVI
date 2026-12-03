@@ -263,17 +263,17 @@ python -m pytest -q tests/contract/test_service_pack.py
 ```
 
 That contract test covers the live income-certificate pack. The candidate
-contract test is a separate deliverable at
-`tests/contract/test_candidate_packs.py`; run it when it is present:
+contract test at `tests/contract/test_candidate_packs.py` covers the current
+domicile candidate and checks that the production root still hides it:
 
 ```bash
 cd backend
 python -m pytest -q tests/contract/test_candidate_packs.py
 ```
 
-Until that test is on `main`, do not call a candidate pack "gate-tested". A
-green CI run without it proves only that the rest of the repository still
-works.
+A candidate pack is gate-tested only when this test and the repository checks
+in §7.3 pass. A green CI run without the candidate test proves only that the
+rest of the repository still works.
 
 ### 7.2 What the candidate test must prove
 
@@ -281,14 +281,24 @@ At minimum:
 
 1. a valid candidate pack loads through `_pack`;
 2. a deliberately broken classification or requirement raises `CatalogError`;
-3. with the normal production root, `list_services()` still returns only the
-   live services and the candidate slug is absent;
-4. after patching `loader.CATALOG_ROOT` at the candidate tree, both `@cache`d
+3. the candidate metadata has at least two `https://` sources, and each source
+   has a title;
+4. every field id is unique; each `binding` is either `None` or in `FIELD_KEYS`;
+   each `format` is one of `text`, `numeric`, `date` or `aadhaar`; `required` is
+   a boolean; and at least one field is required;
+5. every group id is unique; each `requirement` is `at_least_one` or `optional`;
+   each `accepted_classifications` entry is a known classification; and at least
+   one group is `at_least_one`;
+6. the declaration is required and has text; guidance has `what_it_is`, a
+   non-empty `official_channel_steps`, and `not_a_submission_notice`;
+7. with the normal production root, `list_services()` equals the slug set under
+   `catalog/services` and the candidate slug is absent;
+8. after patching `loader.CATALOG_ROOT` at the candidate tree, both `@cache`d
    lookups are cleared with `loader.list_services.cache_clear()` and
    `loader.get_pack.cache_clear()`; without the clears the test reads the
    production catalogue and fails for the wrong reason. The candidate is then
    discoverable and its latest pack loads; and
-5. `node scripts/check_demo_sync.mjs` stays green.
+9. `node scripts/check_demo_sync.mjs` stays green.
 
 Do not "test" by changing production `catalog/services`. Restore
 `CATALOG_ROOT` and clear both caches again in a `finally` block, so a later test
