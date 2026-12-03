@@ -103,9 +103,16 @@ def validate_draft(
                     field_id=field["id"],
                 )
             )
-        elif entry["origin"] == "profile" and entry["value"] != profile_confirmed.get(
-            binding
-        ):
+        elif entry["origin"] == "profile" and binding not in profile_confirmed:
+            issues.append(
+                _issue(
+                    "value_diverges_from_profile",
+                    "This value is no longer a confirmed profile value. "
+                    "Refresh the draft to clear it, then enter it again.",
+                    field_id=field["id"],
+                )
+            )
+        elif entry["origin"] == "profile" and entry["value"] != profile_confirmed[binding]:
             issues.append(
                 _issue(
                     "value_diverges_from_profile",

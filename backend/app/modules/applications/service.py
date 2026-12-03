@@ -180,13 +180,18 @@ async def refresh_draft(
     values = dict(draft.values)
     for field in draft.template_snapshot["fields"]:
         binding = field["binding"]
-        if (
-            binding is None
-            or is_restricted_binding(binding)
-            or binding not in profile
-        ):
+        if binding is None or is_restricted_binding(binding):
             continue
         current = values.get(field["id"])
+        if binding not in profile:
+            # The profile value was deleted or went stale (its source document
+            # was removed). A profile-origin input is locked in the UI, so
+            # leaving the old value in place stranded the draft with an error
+            # that Refresh could not clear. Dropping it makes the field an
+            # ordinary empty, editable one again.
+            if current is not None and current["origin"] == "profile":
+                del values[field["id"]]
+            continue
         if current is None or current["origin"] == "profile":
             values[field["id"]] = {"value": profile[binding], "origin": "profile"}
     draft.values = values

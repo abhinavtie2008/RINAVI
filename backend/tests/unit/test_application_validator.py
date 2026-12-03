@@ -83,6 +83,24 @@ def test_unknown_field_format_is_reported_not_raised() -> None:
     )
 
 
+def test_profile_value_that_is_no_longer_confirmed_is_flagged_with_its_own_message() -> None:
+    values = {"applicant_name": {"value": "Asha Devi", "origin": "profile"}}
+
+    gone = validate_draft(SNAPSHOT, values, True, {}, {}, {})
+    changed = validate_draft(SNAPSHOT, values, True, {}, {}, {"full_name": "Asha D"})
+
+    def message(issues: list[dict]) -> str:
+        return next(
+            i["message"]
+            for i in issues
+            if i["code"] == "value_diverges_from_profile"
+            and i["field_id"] == "applicant_name"
+        )
+
+    assert "no longer a confirmed profile value" in message(gone)
+    assert "no longer matches your profile" in message(changed)
+
+
 def test_citizen_value_on_bound_field_is_flagged() -> None:
     values = {"applicant_name": {"value": "Fake Name", "origin": "citizen"}}
     issues = validate_draft(SNAPSHOT, values, True, {}, {}, {"full_name": "Asha Devi"})

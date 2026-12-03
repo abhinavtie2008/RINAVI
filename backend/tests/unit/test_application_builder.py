@@ -197,6 +197,33 @@ async def test_refresh_updates_profile_origin_but_never_citizen_origin() -> None
         }
 
 
+async def test_refresh_clears_profile_values_that_are_no_longer_confirmed() -> None:
+    # A profile-origin input is locked in the UI, so a value whose profile
+    # entry went stale used to leave an error that Refresh could not clear.
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        profile_value = ProfileValue(
+            user_id=user.id,
+            field_key="full_name",
+            value="Asha Devi",
+            status=ProfileStatus.CONFIRMED,
+        )
+        db.add(profile_value)
+        await db.flush()
+        draft = await service.create_draft(db, user, SLUG)
+        service.set_field_value(draft, "father_or_husband_name", "Rajesh Devi")
+        assert draft.values["applicant_name"]["origin"] == "profile"
+
+        profile_value.status = ProfileStatus.STALE
+        await db.flush()
+        await service.refresh_draft(db, user, draft)
+
+        assert "applicant_name" not in draft.values
+        assert draft.values["father_or_husband_name"]["origin"] == "citizen"
+        service.set_field_value(draft, "applicant_name", "Asha Devi")
+        assert draft.values["applicant_name"]["origin"] == "citizen"
+
+
 async def test_link_document_enforces_group_classification_and_status() -> None:
     async with async_session_factory() as db:
         user = await make_user(db)
