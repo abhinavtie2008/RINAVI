@@ -50,12 +50,12 @@ _AMOUNT = re.compile(r"\d[\d,]*(?:\.\d+)?")
 # "1.20 lakh" is not rupees; scaling it by hand is safer than guessing.
 _SCALE_WORD = re.compile(r"\b(?:lakhs?|lacs?|crores?|million|billion)\b", re.IGNORECASE)
 # "12,000 per month" is not an annual figure; multiplying it by hand is safer
-# than guessing, exactly like a scale word.
-_PERIOD_WORD = re.compile(
-    r"\b(?:per\s+(?:month|week|day|quarter)|monthly|weekly|daily|quarterly|p\.?\s?m)\b"
-    r"|/\s*(?:month|mo)\b",
-    re.IGNORECASE,
-)
+# than guessing, exactly like a scale word. Kept as three short patterns so the
+# demo's sync check can read each one.
+_PER_PERIOD = re.compile(r"\bper\s+(?:month|week|day|quarter)\b", re.IGNORECASE)
+_PERIOD_ADVERB = re.compile(r"\b(?:monthly|weekly|daily|quarterly)\b", re.IGNORECASE)
+_PERIOD_SHORT = re.compile(r"\bp\.?\s?m\b|[/]\s*(?:month|mo)\b", re.IGNORECASE)
+_PERIOD_PATTERNS = (_PER_PERIOD, _PERIOD_ADVERB, _PERIOD_SHORT)
 # Currency prefixes precede the figure itself; strip them to inspect it.
 _CURRENCY_PREFIX = re.compile(r"^\s*(?:rs\.?|inr|₹)\s*", re.IGNORECASE)
 # A parenthesised amount is a loss ("(5,000)"), possibly with trailing text.
@@ -105,7 +105,7 @@ def _normalize_gender(raw: str) -> tuple[str, str]:
 
 def _normalize_income(raw: str) -> tuple[str, str]:
     value = raw.strip()
-    if _SCALE_WORD.search(value) or _PERIOD_WORD.search(value):
+    if _SCALE_WORD.search(value) or any(p.search(value) for p in _PERIOD_PATTERNS):
         return value, CONFIDENCE_LOW
     rest = _CURRENCY_PREFIX.sub("", value, count=1).strip()
     if (
