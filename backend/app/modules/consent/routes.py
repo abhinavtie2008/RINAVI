@@ -47,14 +47,16 @@ async def withdraw_grant(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Consent record not found"
         )
-    await service.withdraw_record(db, record)
-    await emit_audit(
-        db,
-        actor_user_id=user.id,
-        action="consent.withdrawn",
-        resource_type="consent_record",
-        resource_id=str(record.id),
-        details={"purpose": record.purpose},
-    )
+    # Withdrawing twice is harmless, so answer with the record as it stands
+    # (same first timestamp) but audit only the withdrawal that changed it.
+    if await service.withdraw_record(db, record):
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="consent.withdrawn",
+            resource_type="consent_record",
+            resource_id=str(record.id),
+            details={"purpose": record.purpose},
+        )
     await db.commit()
     return schemas.ConsentRecordOut.model_validate(record)

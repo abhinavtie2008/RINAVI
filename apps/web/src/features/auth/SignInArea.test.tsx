@@ -90,6 +90,22 @@ describe("SignInArea", () => {
     expect(await screen.findByTestId("signin-form")).toBeInTheDocument();
   });
 
+  it("stays signed in and shows an error when sign-out fails", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(meResponse("citizen@example.com"))
+      .mockResolvedValueOnce(jsonResponse({ detail: "boom" }, 500));
+
+    render(<SignInArea />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByTestId("signin-error")).toHaveTextContent(
+      "Sign-out failed"
+    );
+    expect(screen.getByTestId("signed-in")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  });
+
   it("logs in with a passkey", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonResponse({}, 401))

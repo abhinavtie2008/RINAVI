@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { SiteNav } from "@/components/SiteNav";
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import {
   deleteAccount,
   downloadJson,
@@ -78,15 +79,18 @@ export function AccountPage() {
   }
 
   if (!ready) {
-    return <p data-testid="account-loading">Loading…</p>;
+    return <LoadingMessage testId="account-loading" />;
   }
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <div
+      aria-busy={busy !== null}
+      className="flex w-full max-w-2xl flex-col gap-6"
+    >
       <SiteNav />
       {user ? (
         <p data-testid="account-user" className="text-sm text-neutral-600">
-          Signed in as <span className="font-medium">{user.email}</span>, since 
+          Signed in as <span className="font-medium">{user.email}</span>, since{" "}
           {isoDate(user.created_at)}.
         </p>
       ) : (
@@ -136,8 +140,14 @@ export function AccountPage() {
         </button>
       </section>
 
-      {message ? <p data-testid="account-message">{message}</p> : null}
-      {error ? <p data-testid="account-error">{error}</p> : null}
+      {message ? (
+        <StatusMessage testId="account-message" tone="notice">
+          {message}
+        </StatusMessage>
+      ) : null}
+      {error ? (
+        <StatusMessage testId="account-error">{error}</StatusMessage>
+      ) : null}
 
       <p className="text-sm text-neutral-600">
         Every screen is limited to your own account. You can also read your

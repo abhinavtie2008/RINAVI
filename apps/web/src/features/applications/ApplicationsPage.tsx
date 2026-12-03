@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { SiteNav } from "@/components/SiteNav";
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { ApiError } from "@/lib/api";
 import {
   APPLICATIONS_PURPOSE,
@@ -107,12 +108,26 @@ export function ApplicationsPage() {
   }
 
   if (!ready) {
-    return <p data-testid="applications-loading">Loading…</p>;
+    return (
+      <main
+        id="main"
+        aria-busy="true"
+        className="flex w-full max-w-2xl flex-col gap-6"
+      >
+        <h1 className="text-xl font-semibold">Applications</h1>
+        <LoadingMessage testId="applications-loading" />
+      </main>
+    );
   }
 
   if (!consentGranted) {
     return (
-      <div className="flex w-full max-w-2xl flex-col gap-4">
+      <main
+        id="main"
+        aria-busy={busy}
+        className="flex w-full max-w-2xl flex-col gap-4"
+      >
+        <h1 className="text-xl font-semibold">Applications</h1>
         <SiteNav />
         <section
           data-testid="consent-gate"
@@ -174,19 +189,26 @@ export function ApplicationsPage() {
               </button>
             )}
             {draftsDeleted ? (
-              <p data-testid="drafts-deleted" className="text-sm">
+              <StatusMessage testId="drafts-deleted" tone="notice">
                 Saved drafts deleted.
-              </p>
+              </StatusMessage>
             ) : null}
           </div>
-          {error ? <p data-testid="applications-error">{error}</p> : null}
+          {error ? (
+            <StatusMessage testId="applications-error">{error}</StatusMessage>
+          ) : null}
         </section>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <main
+      id="main"
+      aria-busy={busy}
+      className="flex w-full max-w-2xl flex-col gap-6"
+    >
+      <h1 className="text-xl font-semibold">Applications</h1>
       <SiteNav />
       <div className="flex items-end gap-2">
         <label htmlFor="service-picker" className="text-sm">
@@ -244,8 +266,8 @@ export function ApplicationsPage() {
         </ul>
       )}
       {error !== null ? (
-        <p data-testid="applications-error">{error}</p>
+        <StatusMessage testId="applications-error">{error}</StatusMessage>
       ) : null}
-    </div>
+    </main>
   );
 }

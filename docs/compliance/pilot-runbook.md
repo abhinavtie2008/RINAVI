@@ -58,7 +58,7 @@ Cloudflare stays as transport (rung 2): TLS, DDoS, the ephemeral hostname. It is
 not the gate, so G4 no longer asks for one in front of the tunnel.
 
 **What the mode is.** `RINAVI_ENVIRONMENT=production` with the guards on —
-`cookie_secure`, https `webauthn_origin`, no `/docs`, no `/openapi.json` —
+`cookie_secure`, https `webauthn_origin` with a matching `webauthn_rp_id`, no `/docs`, no `/openapi.json` —
 `dev_signin_enabled=false`, and `pilot_invites_enabled=true`. With that flag on,
 the only way in is a single-use invite the facilitator issues on the host:
 
@@ -152,6 +152,25 @@ it implements that paragraph.
 | 5 | Delete the browser profile, or clear storage for the origin | Next sign-in starts clean, from a profile with no session left in it | Use a dedicated profile per session, never the facilitator's main one. Chrome and Edge hold the directory open while the browser runs, so quit it rather than forcing the delete |
 | 6 | Write the wipe line | Participant code, time, 204/503, directories remaining, export file deleted | — |
 
+**Script path, and the evidence to keep.** Steps 1 and 2 also have a command
+form, and that is the one the wipe log records:
+
+```
+scripts/wipe_session.py --user <participant-uuid>
+scripts/verify_wipe.py --user <participant-uuid>
+```
+
+`wipe_session.py` takes `--user` (or `--all` at close-out) and an optional
+`--storage-dir`; both default their storage root to `RINAVI_STORAGE_DIR`, and
+the database URL comes from `RINAVI_DATABASE_URL`. `verify_wipe.py` takes the
+same `--user` and `--storage-dir` and reads the database and the storage root
+with its own queries, not the wipe's: it is what makes the deletion provable by
+someone who did not run it. It prints every count it checked, and exits
+non-zero naming the surviving rows or files. Paste that whole output — not a
+verdict — into the wipe line for step 6. If the verifier exits non-zero, the
+session's account did not fully go: stop, do not admit the next participant,
+and treat it as the step 2 failure above.
+
 Do the deletion **before** signing out. Signing out first ends the session, and
 the account screen then asks you to sign in again — which the invite-only pilot
 (`#103`) may not allow, and which leaves the account undeleted while the
@@ -195,6 +214,9 @@ browser profile deleted | facilitator initials | note
 
 1. Tell every participant the deletion date in writing, before it happens.
 2. Delete every remaining account through the app (the tested path).
+ For the bulk close-out, `scripts/wipe_session.py --all` with the app
+ stopped does the same per account and writes the `account.deleted` row for
+ each (`retention-policy.md` §3); `--user <uuid>` wipes one account.
 3. Stop the app, delete the vault directory **and the key file**, drop and
    recreate the database — the key deletion is what makes any ciphertext left on
    the disk unreadable, and the database drop is the only way to clear audit rows.
@@ -202,9 +224,10 @@ browser profile deleted | facilitator initials | note
    deletion in `../evaluation/` with no personal data.
 5. Write the completion date into the session log and the wipe log.
 
-Step 3 has no script yet (`retention-policy.md` §5). Until YooExE's wipe script
-exists, step 3 is manual and must be done with the app stopped — doing it while
-the app runs is how a blob is orphaned.
+`scripts/wipe_session.py --all` empties the storage root and every user-scoped
+row, but it deliberately keeps audit rows severed and does not touch the key
+file or the database, so step 3 stays manual there. Run it with the app
+stopped: doing it while the app runs is how a blob is orphaned.
 
 ## 7. Support
 

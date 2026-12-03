@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { SiteNav } from "@/components/SiteNav";
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import {
   LOCKER_PURPOSE,
   applyAgain,
@@ -131,10 +132,16 @@ export function CaseDetail({ caseId }: { caseId: string }) {
     setError(null);
     try {
       const result = await applyAgain(record.id);
-      window.sessionStorage.setItem(
-        `${SUGGESTED_LINKS_PREFIX}${result.draft.id}`,
-        JSON.stringify(result.suggested_links),
-      );
+      try {
+        window.sessionStorage.setItem(
+          `${SUGGESTED_LINKS_PREFIX}${result.draft.id}`,
+          JSON.stringify(result.suggested_links),
+        );
+      } catch {
+        // Storage can be blocked or full. The draft already exists, so open it
+        // without the suggestions rather than report a failure that invites a
+        // duplicate draft.
+      }
       router.push(`/applications/${result.draft.id}`);
     } catch {
       setError("Could not start a new application.");
@@ -143,12 +150,26 @@ export function CaseDetail({ caseId }: { caseId: string }) {
   }
 
   if (!ready) {
-    return <p data-testid="case-loading">Loading…</p>;
+    return (
+      <main
+        id="main"
+        aria-busy="true"
+        className="flex w-full max-w-2xl flex-col gap-6"
+      >
+        <h1 className="text-xl font-semibold">Case</h1>
+        <LoadingMessage testId="case-loading" />
+      </main>
+    );
   }
 
   if (!trackingGranted) {
     return (
-      <div className="flex w-full max-w-2xl flex-col gap-4">
+      <main
+        id="main"
+        aria-busy={busy}
+        className="flex w-full max-w-2xl flex-col gap-4"
+      >
+        <h1 className="text-xl font-semibold">Case</h1>
         <SiteNav />
         <section
           data-testid="consent-gate"
@@ -167,17 +188,24 @@ export function CaseDetail({ caseId }: { caseId: string }) {
           >
             Allow application tracking
           </button>
-          {error ? <p data-testid="case-error">{error}</p> : null}
+          {error ? (
+            <StatusMessage testId="case-error">{error}</StatusMessage>
+          ) : null}
         </section>
-      </div>
+      </main>
     );
   }
 
   if (record === null) {
-    return error ? (
-      <p data-testid="case-error">{error}</p>
-    ) : (
-      <p data-testid="case-loading">Loading…</p>
+    return (
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+        <h1 className="text-xl font-semibold">Case</h1>
+        {error ? (
+          <StatusMessage testId="case-error">{error}</StatusMessage>
+        ) : (
+          <LoadingMessage testId="case-loading" />
+        )}
+      </main>
     );
   }
 
@@ -186,7 +214,11 @@ export function CaseDetail({ caseId }: { caseId: string }) {
   const journal = [...record.events].reverse();
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <main
+      id="main"
+      aria-busy={busy}
+      className="flex w-full max-w-2xl flex-col gap-6"
+    >
       <SiteNav />
       <header className="flex flex-col gap-1">
         <div className="flex items-center gap-3">
@@ -402,7 +434,9 @@ export function CaseDetail({ caseId }: { caseId: string }) {
         ) : null}
       </section>
 
-      {error ? <p data-testid="case-error">{error}</p> : null}
+      {error ? (
+        <StatusMessage testId="case-error">{error}</StatusMessage>
+      ) : null}
 
       <div className="flex gap-2">
         <Link
@@ -424,6 +458,6 @@ export function CaseDetail({ caseId }: { caseId: string }) {
       </div>
 
       <p className="text-sm text-neutral-600">{snapshot.not_a_submission_notice}</p>
-    </div>
+    </main>
   );
 }

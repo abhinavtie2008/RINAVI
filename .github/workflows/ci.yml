@@ -33,7 +33,9 @@ jobs:
         run: pyright
       - name: Tests
         working-directory: backend
-        run: pytest -q
+        # The floor is a few points under the measured 97%: it catches a suite
+        # that lost a test or a branch, not an honest PR adding untested code.
+        run: pytest -q --cov=app --cov-report=term-missing --cov-fail-under=95
 
   backend-postgres:
     runs-on: ubuntu-latest
@@ -84,6 +86,17 @@ jobs:
         env:
           RINAVI_DATABASE_URL: postgresql+asyncpg://rinavi:rinavi@localhost:5432/rinavi_test
         run: python -m alembic check
+      # Runs the new migration's downgrade and upgrade against Postgres, where
+      # batch mode takes a different path than SQLite. The full chain cannot go
+      # to `base`: the Aadhaar cleanup migration is irreversible by design.
+      - name: Migration round trip
+        working-directory: backend
+        env:
+          RINAVI_DATABASE_URL: postgresql+asyncpg://rinavi:rinavi@localhost:5432/rinavi_test
+        run: |
+          python -m alembic downgrade -1
+          python -m alembic upgrade head
+          python -m alembic check
       - name: Tests
         working-directory: backend
         run: pytest -q
@@ -116,7 +129,8 @@ jobs:
         run: npx tsc --noEmit
       - name: Tests
         working-directory: apps/web
-        run: npm run test -- --run
+        # Thresholds live in vitest.config.mts; coverage fails the step below them.
+        run: npm run test -- --run --coverage
       - name: Build
         working-directory: apps/web
         run: npm run build

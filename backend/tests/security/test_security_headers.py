@@ -19,6 +19,7 @@ def _production_app(monkeypatch: pytest.MonkeyPatch):
         dev_signin_enabled=False,
         cookie_secure=True,
         webauthn_origin="https://rinavi.example",
+        webauthn_rp_id="rinavi.example",
         storage_encryption_key=SecretStr(
             "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"
         ),

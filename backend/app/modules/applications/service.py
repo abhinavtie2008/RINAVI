@@ -161,6 +161,10 @@ def set_field_value(draft: ApplicationDraft, field_id: str, value: str) -> None:
             f"Field is collected only at the official portal: {field_id}",
         )
     values = dict(draft.values)
+    # Store what the citizen meant, not stray padding: the validator already
+    # strips before matching, but the stored value is what the export and the
+    # packet print. Whitespace alone counts as clearing the field.
+    value = value.strip()
     if value == "":
         values.pop(field_id, None)
     else:
@@ -176,13 +180,18 @@ async def refresh_draft(
     values = dict(draft.values)
     for field in draft.template_snapshot["fields"]:
         binding = field["binding"]
-        if (
-            binding is None
-            or is_restricted_binding(binding)
-            or binding not in profile
-        ):
+        if binding is None or is_restricted_binding(binding):
             continue
         current = values.get(field["id"])
+        if binding not in profile:
+            # The profile value was deleted or went stale (its source document
+            # was removed). A profile-origin input is locked in the UI, so
+            # leaving the old value in place stranded the draft with an error
+            # that Refresh could not clear. Dropping it makes the field an
+            # ordinary empty, editable one again.
+            if current is not None and current["origin"] == "profile":
+                del values[field["id"]]
+            continue
         if current is None or current["origin"] == "profile":
             values[field["id"]] = {"value": profile[binding], "origin": "profile"}
     draft.values = values
@@ -219,10 +228,25 @@ async def link_document(
     draft.updated_at = utcnow()
 
 
-def unlink_document(draft: ApplicationDraft, document_id: uuid.UUID) -> None:
+def unlink_document(
+    draft: ApplicationDraft,
+    document_id: uuid.UUID,
+    group_id: str | None = None,
+) -> None:
+    """Detach a document from one checklist group, or from all when none is named.
+
+    The same document can serve several groups (an Aadhaar card as both
+    identity and residence proof), so the UI names the group the citizen
+    clicked Remove under. Omitting it keeps the original remove-everywhere
+    behaviour for older callers.
+    """
     draft.document_links = {
-        group_id: [doc_id for doc_id in ids if doc_id != str(document_id)]
-        for group_id, ids in draft.document_links.items()
+        gid: (
+            [doc_id for doc_id in ids if doc_id != str(document_id)]
+            if group_id is None or gid == group_id
+            else list(ids)
+        )
+        for gid, ids in draft.document_links.items()
     }
     draft.updated_at = utcnow()
 

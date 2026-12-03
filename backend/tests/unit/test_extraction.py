@@ -236,3 +236,73 @@ def test_valid_dates_stay_high_confidence() -> None:
         candidates = extract_candidates(f"Date of Birth: {raw}\n")
 
         assert [(c.value, c.confidence) for c in candidates] == [(expected, "high")], raw
+
+
+def test_income_stated_per_period_is_low_confidence_not_annual() -> None:
+    # A monthly figure must never pass as the annual income a certificate needs.
+    for raw in (
+        "12,000 per month",
+        "Rs 12000 p.m.",
+        "Rs. 12,000/month",
+        "INR 1000 monthly",
+        "Rs 500 per day",
+    ):
+        candidates = extract_candidates(f"Annual Income: {raw}\n")
+
+        assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
+
+
+def test_income_per_annum_still_normalises() -> None:
+    candidates = extract_candidates("Annual Income: Rs 1,20,000 per annum\n")
+
+    assert [(c.value, c.confidence) for c in candidates] == [("120000", "high")]
+
+
+def test_wrapped_address_keeps_its_continuation_lines() -> None:
+    text = (
+        "Address: House 12, Gali 4, Block B\n"
+        "Sector 7, Rohini, New Delhi 110085\n"
+        "Annual Income: Rs 1,20,000\n"
+    )
+
+    by_key = {c.field_key: c for c in extract_candidates(text)}
+
+    assert by_key["address"].value == (
+        "House 12, Gali 4, Block B Sector 7, Rohini, New Delhi 110085"
+    )
+    assert by_key["address"].locator == "line 1"
+    assert by_key["annual_income"].value == "120000"
+
+
+def test_address_does_not_swallow_labelled_or_prose_lines() -> None:
+    text = (
+        "Address: 14, Nehru Colony\n"
+        "Gender: Female\n"
+        "Address-like prose without digits or commas\n"
+    )
+
+    by_key = {c.field_key: c for c in extract_candidates(text)}
+
+    assert by_key["address"].value == "14, Nehru Colony"
+    assert by_key["gender"].value == "female"
+
+
+def test_address_stops_at_a_blank_line_and_at_two_continuations() -> None:
+    text = "Address: 1 A Road\n2 B Road\n3 C Road\n4 D Road\n\n5 E Road\n"
+
+    by_key = {c.field_key: c for c in extract_candidates(text)}
+
+    assert by_key["address"].value == "1 A Road 2 B Road 3 C Road"
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Husband's Name", "Husband\u2019s name", "Husband Name"],
+)
+def test_husband_label_fills_the_father_or_husband_name(label: str) -> None:
+    # The Delhi pack asks for "Father's / husband's name" from this one value.
+    candidates = extract_candidates(f"{label}: Ravi Kumar\n")
+
+    assert [(c.field_key, c.value, c.confidence) for c in candidates] == [
+        ("father_name", "Ravi Kumar", "high")
+    ]

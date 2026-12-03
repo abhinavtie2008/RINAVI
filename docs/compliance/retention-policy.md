@@ -72,8 +72,11 @@ vault directory, **delete the key file** (or unset
 recreate the database.
 Deleting the database is the only way to clear audit rows, and deleting the key
 is what makes any ciphertext left behind unreadable: ciphertext whose key
-survives is not erased. There is no script for this yet, and it is a real gap
-for the pilot close-out (§5).
+survives is not erased. There is a script for the bulk part: `scripts/wipe_session.py --all`
+empties the storage root and every user-scoped row, and writes one
+`account.deleted` per account (§3). It does not delete the key file or
+clear audit rows, so those two steps stay manual, in the order above
+(runbook §6, step 3).
 
 **The between-session wipe (pilot).** The wipe between participants is account
 deletion, not a second retention rule: `DELETE /auth/account` — runbook §5, step
@@ -110,7 +113,7 @@ script is built against them:
 | No retention scheduler | Expired sessions, old audit rows and any orphaned blob stay forever | Item 68 (readiness ledger item 6) |
 | A failed delete keeps file and row together | Nothing is orphaned, but nothing is reclaimed either, until someone retries | Accepted; documented behaviour, 503 + retry |
 | No delete route for cases or confirmed profile values | Cases and confirmed values only go with the account; non-confirmed values can be rejected | Part 6; accepted for the pilot |
-| No pilot-wide wipe script | Close-out depends on manual steps in the right order | Pilot operations, to be written before the first session |
+| The wipe script keeps key material and audit rows | Close-out still needs runbook §6 step 3 done manually, in order | Pilot operations (runbook §6) |
 | Audit rows never expire | Grows without bound; must not become a shadow profile | Item 68 when real documents are in scope |
 | Log retention undefined | Depends on the host chosen | Decide with hosting (item 58) |
 | No backup, so no restore | "Deleted" is final; a disk failure is total loss | Item 85 (backup/restore drill) |

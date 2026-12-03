@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { SiteNav } from "@/components/SiteNav";
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { getCase, type CaseRecord } from "@/lib/locker";
 import { usePageTitle } from "@/lib/page-title";
 
@@ -24,17 +25,22 @@ export function PacketPage({ caseId }: { caseId: string }) {
   }, [caseId]);
 
   if (record === null) {
-    return error ? (
-      <p data-testid="packet-error">{error}</p>
-    ) : (
-      <p data-testid="packet-loading">Loading…</p>
+    return (
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+        <h1 className="text-xl font-semibold">Packet</h1>
+        {error ? (
+          <StatusMessage testId="packet-error">{error}</StatusMessage>
+        ) : (
+          <LoadingMessage testId="packet-loading" />
+        )}
+      </main>
     );
   }
 
   const snapshot = record.packet_snapshot;
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
       <div className="print:hidden">
         <SiteNav />
       </div>
@@ -112,6 +118,6 @@ export function PacketPage({ caseId }: { caseId: string }) {
       >
         Print packet
       </button>
-    </div>
+    </main>
   );
 }

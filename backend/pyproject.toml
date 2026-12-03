@@ -38,6 +38,8 @@ redis = [
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
+    # The floor in the CI 'Tests' step and scripts/check.py is enforced here.
+    "pytest-cov>=7.0",
     "httpx>=0.28",
     "ruff>=0.9",
     "pyright>=1.1.390",

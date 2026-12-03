@@ -4,13 +4,13 @@
 //   1. catalog/services/**   -> docs/assets/js/pack.js    service and pack data must match exactly
 //   2. extraction.py regexes -> docs/assets/js/extract.js  rule text must match
 //   3. extraction behaviour  -> both implementations run the same fixtures; results must match
+//   4. docs/assets/js/core.js -> the five promises the trust page makes (D8), asserted below
 //
 // Usage (from anywhere): node scripts/check_demo_sync.mjs
 // Needs Python 3.10+ for step 3 (PYTHON=... to choose one). It stubs pypdf, so no install is needed.
 //
-// Known gap, not checked: Python's \d also matches non-ASCII digits (for example Devanagari
-// "५०००"), while the demo reads ASCII digits only. The demo is synthetic-only and says it reads
-// text files, so this is accepted; it would be a divergence worth closing if the demo grows.
+// Guarded: the five promises. Not guarded: everything else. The demo is an illustration,
+// not a twin, and D8 scopes this guard to exactly what the trust page tells a reader.
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -40,7 +40,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // Load the demo scripts the way the browser does: plain scripts that fill globalThis.RINAVI.
 const sandbox = vm.createContext({});
-for (const file of ["pack.js", "extract.js"]) {
+for (const file of ["pack.js", "extract.js", "core.js"]) {
   const full = path.join(root, "docs/assets/js", file);
   vm.runInContext(readFileSync(full, "utf8"), sandbox, { filename: full });
 }
@@ -110,6 +110,9 @@ check("extraction helper patterns match extraction.py", () => {
   const table = {
     _AMOUNT: ["AMOUNT", false, false],
     _SCALE_WORD: ["SCALE_WORD", false, false],
+    _PER_PERIOD: ["PER_PERIOD", false, false],
+    _PERIOD_ADVERB: ["PERIOD_ADVERB", false, false],
+    _PERIOD_SHORT: ["PERIOD_SHORT", false, false],
     _CURRENCY_PREFIX: ["CURRENCY_PREFIX", false, false],
     _PAREN_AMOUNT: ["PAREN_AMOUNT", true, false],
     _ISO_DATE: ["ISO_DATE", true, true],
@@ -142,15 +145,25 @@ const fixtures = [
   "Address: only an address",
   "Income: 10\nAadhaar: 1",
   ...["Father's name: X", "Father\u2019s Name: Y", "Fathers name: Z", "Father\u2018s name: W", "Father`s name: V", "Father name: U"],
+  ...["Husband's name: R", "Husband\u2019s Name: S", "Husbands name: T", "Husband name: Q", "Husband/Father name: P"],
   ...["Male", "FEMALE", "other", "Non-binary", " female "].map((g) => `Gender: ${g}`),
   ...["2000-02-31", "31/12/2000", "31-12-2000", "2000-12-31", "0050-01-01", "0000-01-01", "29/02/2000", "29/02/1900", "12 March 1994", "1994-3-12", "00/00/2000"].map((d) => `DOB: ${d}`),
   "Date of birth : 1994-03-12",
   ...[
     "Rs 120,000.00", "Rs. 1,20,000", "INR 50000", "\u20b91,20,000", "1.2 lakh", "2 lacs", "3 crore", "5 million",
     "(5,000)", "-5000", "Rs -5,000", "INR -5000", "Rs. (5,000)", "(5,000) approx", "Rs 5,000-7,000",
+    "12,000 per month", "Rs 12000 p.m.", "Rs. 12,000/month", "INR 1000 monthly", "Rs 500 per day", "Rs 1,20,000 per annum",
+    "12000 pm", "Rs 9,000 / mo", "250 per week", "Rs 3,00,000 quarterly",
     "0", "007", "abc", "12,34,567", "Rs 1000.50", "about 5000 per year", "", "Rs",
   ].map((v) => `Annual income: ${v}`),
   "Income: 240000",
+  "Address: House 12, Gali 4, Block B\nSector 7, Rohini, New Delhi 110085\nAnnual Income: Rs 1,20,000",
+  "Address: 14, Nehru Colony\nGender: Female\nAddress-like prose without digits or commas",
+  "Address: 1 A Road\n2 B Road\n3 C Road\n4 D Road\n\n5 E Road",
+  "Address: Flat 4\n   Block C,   Sector 9  \nName: Asha",
+  "Address: Main Street\nplain words only\n12 Next Street",
+  "Address: x\n" + "9 ".repeat(60),
+  "Address: 3 Lane\nAnnual Income: 5",
 ];
 
 function runPython(texts) {
@@ -196,6 +209,220 @@ check(`extraction.py and extract.js agree on ${fixtures.length} fixtures`, () =>
     }
   });
   assert.equal(mismatches.length, 0, `${mismatches.length} fixture(s) differ:\n${mismatches.join("\n")}`);
+});
+
+// ------------------------------------------------- 4. the five trust-page promises
+// D8: the static demo is an illustration, not a twin, and this guard covers exactly the five
+// promises printed on the trust page. core.js falls back to in-memory state without
+// localStorage, so the whole data layer runs here in the same sandbox as pack.js.
+const store = demo.store;
+const ALL_PURPOSES = Object.values(store.PURPOSE);
+const SLUG = "delhi-income-certificate";
+const AADHAAR_DIGITS = "0000 0000 0000";
+// Synthetic, and deliberately unlike any sample: a leak is easy to spot in a failure message.
+const FIXTURE = {
+  name: "Zzyzx Quorbett",
+  address: "42 Fictitious Lane, Nowhere",
+  income: "987654",
+  aadhaar: "1234 5678 9012",
+};
+const FIXTURE_TEXT = [
+  `Name: ${FIXTURE.name}`,
+  `Address: ${FIXTURE.address}`,
+  `Annual income: Rs ${FIXTURE.income}`,
+  `Aadhaar number: ${FIXTURE.aadhaar}`,
+  "",
+].join("\n");
+
+// One complete, realistic session: every promise past the first needs documents, a profile,
+// a draft and a finished packet to look at.
+function seedSession() {
+  store.eraseAll();
+  for (const purpose of ALL_PURPOSES) store.grant(purpose);
+
+  const documents = {};
+  for (const sample of demo.SAMPLES) {
+    documents[sample.key] = store.addDocument(
+      { name: sample.filename, size: sample.text.length },
+      sample.text,
+    );
+  }
+  store.promote(documents.identity.id);
+
+  const draft = store.createDraft(SLUG);
+  const values = {
+    applicant_name: "Asha Verma",
+    father_or_husband_name: "Rakesh Verma",
+    date_of_birth: "1994-03-12",
+    gender: "Female",
+    residence_address: "14 Sample Lane, Delhi",
+    annual_income: "240000",
+    purpose: "Scholarship application",
+  };
+  for (const [fieldId, value] of Object.entries(values)) {
+    store.setField(draft.id, fieldId, value);
+  }
+  store.linkDocument(draft.id, documents.identity.id, "identity_proof");
+  store.linkDocument(draft.id, documents.identity.id, "residence_proof");
+  store.linkDocument(draft.id, documents.income.id, "income_evidence");
+  store.setDeclaration(draft.id, true);
+
+  return { documents, draft, record: store.completeDraft(draft.id) };
+}
+
+check("trust page 1: consent is required, the four purposes are listed, withdrawal takes effect", () => {
+  store.eraseAll();
+  assert.deepEqual(plain(store.PURPOSE_LIST), [
+    "documents.processing",
+    "profile.storage",
+    "applications.preparation",
+    "locker.tracking",
+  ]);
+
+  const refused = (fn) =>
+    assert.throws(
+      fn,
+      (error) => error.status === 403 && error.code === "consent_required",
+      "a purpose with no grant must fail with 403 consent_required",
+    );
+  refused(() => store.addDocument({ name: "note.txt", size: 4 }, "Name: A\n"));
+
+  store.grant(store.PURPOSE.documents);
+  const document = store.addDocument({ name: "note.txt", size: 4 }, "Name: A\n");
+  assert.ok(document.id);
+
+  const grant = store
+    .listGrants()
+    .find(
+      (record) =>
+        record.purpose === store.PURPOSE.documents && record.withdrawn_at === null,
+    );
+  assert.ok(grant, "the grant must be active before it is withdrawn");
+  store.withdraw(grant.id);
+  assert.equal(store.hasConsent(store.PURPOSE.documents), false);
+  refused(() => store.addDocument({ name: "note.txt", size: 4 }, "Name: A\n"));
+});
+
+check("trust page 2: a corrected value survives its source document, an untouched one is re-checked", () => {
+  store.eraseAll();
+  store.grant(store.PURPOSE.documents);
+  store.grant(store.PURPOSE.profile);
+
+  const document = store.addDocument(
+    { name: "identity.txt", size: FIXTURE_TEXT.length },
+    FIXTURE_TEXT,
+  );
+  assert.equal(document.status, "processed", "the fixture must extract cleanly");
+  store.promote(document.id);
+
+  const promoted = store.listProfile();
+  const name = promoted.find((value) => value.field_key === "full_name");
+  const address = promoted.find((value) => value.field_key === "address");
+  assert.ok(name && address, "the fixture must seed a name and an address");
+
+  store.correctValue(name.id, "Zzyzx Q. Quorbett");
+  store.deleteDocument(document.id);
+
+  const after = store.listProfile();
+  const corrected = after.find((value) => value.id === name.id);
+  const untouched = after.find((value) => value.id === address.id);
+  assert.equal(corrected.status, "confirmed");
+  assert.equal(corrected.value, "Zzyzx Q. Quorbett");
+  assert.equal(corrected.source_document_id, null);
+  assert.equal(untouched.status, "stale", "an untouched value must be marked for re-check");
+  assert.equal(untouched.value, FIXTURE.address);
+  assert.match(untouched.stale_reason, /deleted/);
+});
+
+check("trust page 3: document and account erasure work after withdrawal", () => {
+  const { documents, draft } = seedSession();
+
+  for (const grant of store.listGrants().filter((record) => record.withdrawn_at === null)) {
+    store.withdraw(grant.id);
+  }
+  for (const purpose of ALL_PURPOSES) {
+    assert.equal(store.hasConsent(purpose), false, `${purpose} was not withdrawn`);
+  }
+
+  store.deleteDocument(documents.identity.id);
+  assert.ok(
+    !store.listDocuments().some((document) => document.id === documents.identity.id),
+    "the document survived erasure",
+  );
+
+  store.deleteDraft(draft.id);
+  assert.ok(
+    !store.listDraftStubs().some((stub) => stub.id === draft.id),
+    "the draft survived erasure",
+  );
+
+  store.eraseAll();
+  for (const [name, count] of Object.entries(store.stats())) {
+    assert.equal(count, 0, `${name} survived account erasure`);
+  }
+  assert.deepEqual(plain(store.listAudit()), []);
+});
+
+check("trust page 4: audit entries carry no document text, names or numbers", () => {
+  store.eraseAll();
+  for (const purpose of ALL_PURPOSES) store.grant(purpose);
+
+  const document = store.addDocument(
+    { name: "session.txt", size: FIXTURE_TEXT.length },
+    FIXTURE_TEXT,
+  );
+  store.promote(document.id);
+  const draft = store.createDraft(SLUG);
+  store.setField(draft.id, "purpose", FIXTURE.address);
+
+  const entries = store.listAudit();
+  assert.ok(entries.length >= 4, "the session must leave audit entries");
+  const forbidden = [
+    FIXTURE.name,
+    "Zzyzx",
+    FIXTURE.address,
+    "Fictitious",
+    FIXTURE.income,
+    FIXTURE.aadhaar,
+    "1234",
+    "5678",
+    "9012",
+  ];
+  for (const entry of entries) {
+    const detail = String(entry.detail ?? "");
+    for (const secret of forbidden) {
+      assert.ok(
+        !detail.includes(secret),
+        `audit ${entry.action} carries ${JSON.stringify(secret)}: ${detail}`,
+      );
+    }
+    assert.ok(detail.length <= 60, `audit ${entry.action} carries too much text: ${detail}`);
+  }
+});
+
+check("trust page 5: an Aadhaar line never reaches profile, draft, packet or audit", () => {
+  const { documents, draft, record } = seedSession();
+
+  const stored = store.getDocumentText(documents.identity.id);
+  assert.ok(stored, "the demo records an identity document");
+  assert.ok(
+    !stored.includes(AADHAAR_DIGITS),
+    "the Aadhaar number is still in the stored document text",
+  );
+  assert.ok(stored.includes("[not kept by RINAVI]"), "the Aadhaar line was not redacted");
+
+  const surfaces = {
+    documents: store.listDocuments(),
+    profile: store.listProfile(),
+    draft: store.getDraft(draft.id),
+    packet: record,
+    audit: store.listAudit(),
+  };
+  for (const [name, value] of Object.entries(surfaces)) {
+    const serialized = JSON.stringify(value);
+    assert.ok(!/aadhaar/i.test(serialized), `${name} mentions Aadhaar`);
+    assert.ok(!serialized.includes(AADHAAR_DIGITS), `${name} carries the Aadhaar digits`);
+  }
 });
 
 if (failures.length) {

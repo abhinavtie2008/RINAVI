@@ -29,8 +29,10 @@ _PATTERNS: dict[str, re.Pattern[str]] = {
     # Simple PDF fonts encode the ASCII apostrophe as quoteright, so the text
     # layer carries U+2019 (and word processors write it directly). Accepting
     # only ASCII silently dropped a required field on real documents.
+    # The service packs bind "Father's / husband's name" to this key, so a
+    # certificate that labels the field with the husband's name is the same value.
     "father_name": re.compile(
-        r"^father['\u2019\u2018`]?s?\s+name\s*:\s*(?P<value>.+)$", re.IGNORECASE
+        r"^(?:father|husband)['\u2019\u2018`]?s?\s+name\s*:\s*(?P<value>.+)$", re.IGNORECASE
     ),
     "date_of_birth": re.compile(
         r"^(?:date\s+of\s+birth|dob)\s*:\s*(?P<value>.+)$", re.IGNORECASE
@@ -49,6 +51,13 @@ _PATTERNS: dict[str, re.Pattern[str]] = {
 _AMOUNT = re.compile(r"\d[\d,]*(?:\.\d+)?")
 # "1.20 lakh" is not rupees; scaling it by hand is safer than guessing.
 _SCALE_WORD = re.compile(r"\b(?:lakhs?|lacs?|crores?|million|billion)\b", re.IGNORECASE)
+# "12,000 per month" is not an annual figure; multiplying it by hand is safer
+# than guessing, exactly like a scale word. Kept as three short patterns so the
+# demo's sync check can read each one.
+_PER_PERIOD = re.compile(r"\bper\s+(?:month|week|day|quarter)\b", re.IGNORECASE)
+_PERIOD_ADVERB = re.compile(r"\b(?:monthly|weekly|daily|quarterly)\b", re.IGNORECASE)
+_PERIOD_SHORT = re.compile(r"\bp\.?\s?m\b|[/]\s*(?:month|mo)\b", re.IGNORECASE)
+_PERIOD_PATTERNS = (_PER_PERIOD, _PERIOD_ADVERB, _PERIOD_SHORT)
 # Currency prefixes precede the figure itself; strip them to inspect it.
 _CURRENCY_PREFIX = re.compile(r"^\s*(?:rs\.?|inr|₹)\s*", re.IGNORECASE)
 # A parenthesised amount is a loss ("(5,000)"), possibly with trailing text.
@@ -98,7 +107,7 @@ def _normalize_gender(raw: str) -> tuple[str, str]:
 
 def _normalize_income(raw: str) -> tuple[str, str]:
     value = raw.strip()
-    if _SCALE_WORD.search(value):
+    if _SCALE_WORD.search(value) or any(p.search(value) for p in _PERIOD_PATTERNS):
         return value, CONFIDENCE_LOW
     rest = _CURRENCY_PREFIX.sub("", value, count=1).strip()
     if (
@@ -143,12 +152,38 @@ _NORMALIZERS = {
 }
 
 
+# Addresses wrap onto the next line on real documents. A continuation is a
+# short unlabelled line that looks like address text (a comma or a digit) and
+# stops at the first blank line, so a following paragraph is not swallowed.
+_MAX_ADDRESS_CONTINUATIONS = 2
+_MAX_CONTINUATION_CHARS = 100
+
+
+def _join_address_continuation(first: str, following: list[tuple[int, str]]) -> str:
+    parts = [first]
+    for _number, line in following:
+        if (
+            not line
+            or ":" in line
+            or len(line) > _MAX_CONTINUATION_CHARS
+            or not (any("0" <= ch <= "9" for ch in line) or "," in line)
+        ):
+            break
+        parts.append(line)
+        if len(parts) > _MAX_ADDRESS_CONTINUATIONS:
+            break
+    return " ".join(parts)
+
+
 def extract_candidates(text: str) -> list[Candidate]:
     candidates: list[Candidate] = []
     seen: set[str] = set()
-    for line_number, line in enumerate(text.splitlines(), start=1):
-        # Collapse whitespace: PDF layout mode can pad words with multiple spaces.
-        stripped = " ".join(line.split())
+    # Collapse whitespace: PDF layout mode can pad words with multiple spaces.
+    lines = [
+        (number, " ".join(line.split()))
+        for number, line in enumerate(text.splitlines(), start=1)
+    ]
+    for index, (line_number, stripped) in enumerate(lines):
         if not stripped:
             continue
         for field_key, pattern in _PATTERNS.items():
@@ -157,7 +192,10 @@ def extract_candidates(text: str) -> list[Candidate]:
             match = pattern.match(stripped)
             if match is None:
                 continue
-            value, confidence = _NORMALIZERS[field_key](match.group("value"))
+            raw = match.group("value")
+            if field_key == "address":
+                raw = _join_address_continuation(raw, lines[index + 1 :])
+            value, confidence = _NORMALIZERS[field_key](raw)
             candidates.append(
                 Candidate(field_key, value, confidence, f"line {line_number}")
             )
@@ -188,6 +226,17 @@ TEXT_LIMIT_CHARS = 2 * 1024 * 1024
 # the wall-clock cost of a malformed or adversarial file, and extraction runs
 # inside the request on a single worker. Checked between pages, so the answer
 # is the text read so far plus a note rather than a stalled worker.
+#
+# The soft bound is an accepted risk, not an oversight: pypdf cannot be
+# interrupted mid-page, so one hostile page can outlast the deadline on the
+# single worker. Accepted for the supervised synthetic pilot (checklist item 33,
+# decision D3 of 2026-11-24, wp8 gap 6), and
+# tests/unit/test_pdf_parse_deadline.py pins the current behaviour so the
+# parser is not rewritten into a hard-kill subprocess without a recorded
+# decision. Reopen when concurrent users, a real document set or a job queue
+# arrive (the wp8 gap-6 trigger); the fix then is a killable subprocess or
+# the queue. Partial-result recovery stays exactly as it is: a hard kill would
+# throw away text a legitimately slow document would have kept.
 PARSE_TIMEOUT_SECONDS = 20.0
 
 
