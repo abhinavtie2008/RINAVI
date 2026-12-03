@@ -120,18 +120,20 @@ def validate_draft(
             )
         )
     for group in snapshot["checklist_groups"]:
-        if group["requirement"] != "at_least_one":
-            continue
         linked = document_links.get(group["id"], [])
         if not linked:
-            issues.append(
-                _issue(
-                    "checklist_requirement_unmet",
-                    f"Attach at least one document to {group['label']}.",
-                    group_id=group["id"],
+            if group["requirement"] == "at_least_one":
+                issues.append(
+                    _issue(
+                        "checklist_requirement_unmet",
+                        f"Attach at least one document to {group['label']}.",
+                        group_id=group["id"],
+                    )
                 )
-            )
             continue
+        # Every attached document is checked, optional groups included: a
+        # deleted or unprocessed attachment would otherwise reach the packet
+        # and export as a bare document id.
         for doc_id in linked:
             if document_states.get(doc_id) == "unavailable":
                 issues.append(
