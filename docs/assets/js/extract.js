@@ -8,7 +8,7 @@
 
   const PATTERNS = {
     full_name: /^(?:applicant\s+)?name\s*:\s*(.+)$/i,
-    father_name: /^father['’‘`]?s?\s+name\s*:\s*(.+)$/i,
+    father_name: /^(?:father|husband)['’‘`]?s?\s+name\s*:\s*(.+)$/i,
     date_of_birth: /^(?:date\s+of\s+birth|dob)\s*:\s*(.+)$/i,
     gender: /^gender\s*:\s*(.+)$/i,
     address: /^address\s*:\s*(.+)$/i,
@@ -18,6 +18,9 @@
 
   const AMOUNT = /\d[\d,]*(?:\.\d+)?/;
   const SCALE_WORD = /\b(?:lakhs?|lacs?|crores?|million|billion)\b/i;
+  const PER_PERIOD = /\bper\s+(?:month|week|day|quarter)\b/i;
+  const PERIOD_ADVERB = /\b(?:monthly|weekly|daily|quarterly)\b/i;
+  const PERIOD_SHORT = /\bp\.?\s?m\b|[/]\s*(?:month|mo)\b/i;
   const CURRENCY_PREFIX = /^\s*(?:rs\.?|inr|₹)\s*/i;
   const PAREN_AMOUNT = /^\([\d,]+(?:\.\d+)?\)/;
   const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -50,7 +53,9 @@
 
   function normIncome(raw) {
     const value = raw.trim();
-    if (SCALE_WORD.test(value)) return [value, "low"];
+    if (SCALE_WORD.test(value) || [PER_PERIOD, PERIOD_ADVERB, PERIOD_SHORT].some((re) => re.test(value))) {
+      return [value, "low"]; // a monthly or daily figure is not the annual income
+    }
     const rest = value.replace(CURRENCY_PREFIX, "").trim();
     if ((value.startsWith("(") && value.endsWith(")")) || rest.startsWith("-") || PAREN_AMOUNT.test(rest)) {
       return [value, "low"]; // accounting negatives are losses, never income
@@ -76,6 +81,20 @@
     aadhaar_number: () => ["", "high"],
   };
 
+  // Addresses wrap onto the next line. Mirrors _join_address_continuation: up to two short,
+  // unlabelled lines with a comma or an ASCII digit, stopping at a blank or labelled line.
+  const MAX_ADDRESS_CONTINUATIONS = 2;
+  const MAX_CONTINUATION_CHARS = 100;
+  function joinAddress(first, following) {
+    const parts = [first];
+    for (const line of following) {
+      if (!line || line.includes(":") || line.length > MAX_CONTINUATION_CHARS || !(/[0-9]/.test(line) || line.includes(","))) break;
+      parts.push(line);
+      if (parts.length > MAX_ADDRESS_CONTINUATIONS) break;
+    }
+    return parts.join(" ");
+  }
+
   function classify(keys) {
     if (keys.has("annual_income")) return "income";
     if (keys.has("aadhaar_number")) return "identity";
@@ -88,14 +107,16 @@
     const fields = [];
     const seen = new Set();
     const lines = String(text).split(/\r?\n/);
-    lines.forEach((line, index) => {
-      const stripped = line.split(/\s+/).filter(Boolean).join(" ");
+    const normalized = lines.map((line) => line.split(/\s+/).filter(Boolean).join(" "));
+    lines.forEach((_line, index) => {
+      const stripped = normalized[index];
       if (!stripped) return;
       for (const key of Object.keys(PATTERNS)) {
         if (seen.has(key)) continue;
         const match = PATTERNS[key].exec(stripped);
         if (!match) continue;
-        const [value, confidence] = NORMALIZERS[key](match[1]);
+        const raw = key === "address" ? joinAddress(match[1], normalized.slice(index + 1)) : match[1];
+        const [value, confidence] = NORMALIZERS[key](raw);
         seen.add(key);
         if (key !== "aadhaar_number") {
           fields.push({ field_key: key, value, confidence, locator: `line ${index + 1}` });
@@ -108,7 +129,7 @@
 
   // The rule tables are exposed so scripts/check_demo_sync.mjs can compare them with
   // backend/app/modules/documents/extraction.py. Keep them in step with that file.
-  extract.rules = { PATTERNS, AMOUNT, SCALE_WORD, CURRENCY_PREFIX, PAREN_AMOUNT, ISO_DATE, DAY_FIRST_DATE };
+  extract.rules = { PATTERNS, AMOUNT, SCALE_WORD, PER_PERIOD, PERIOD_ADVERB, PERIOD_SHORT, CURRENCY_PREFIX, PAREN_AMOUNT, ISO_DATE, DAY_FIRST_DATE };
 
   R.extract = extract;
 })();

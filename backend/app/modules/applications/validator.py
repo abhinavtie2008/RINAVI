@@ -1,11 +1,15 @@
 import re
+from datetime import date
 from typing import Any
 
+# str patterns treat `\d` as any Unicode decimal digit, so Devanagari or
+# Arabic-Indic numerals passed as "numeric" or "aadhaar" and then reached the
+# export and packet unchanged. Portals take ASCII digits, so say so explicitly.
 _FORMAT_PATTERNS = {
     "text": re.compile(r".+", re.DOTALL),
-    "numeric": re.compile(r"\d+"),
-    "date": re.compile(r"\d{4}-\d{2}-\d{2}"),
-    "aadhaar": re.compile(r"\d{12}"),
+    "numeric": re.compile(r"\d+", re.ASCII),
+    "date": re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII),
+    "aadhaar": re.compile(r"\d{12}", re.ASCII),
 }
 
 
@@ -24,6 +28,21 @@ def _issue(
         "document_id": document_id,
         "message": message,
     }
+
+
+def _is_real_date(field_format: str, value: str) -> bool:
+    """The date pattern only checks shape; reject 2026-02-30 and 9999-99-99 here.
+
+    Document extraction already refuses impossible calendar dates, so a draft
+    should not accept what the extractor would have flagged.
+    """
+    if field_format != "date":
+        return True
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def validate_draft(
@@ -62,7 +81,9 @@ def validate_draft(
                 )
             )
             continue
-        if not pattern.fullmatch(entry["value"].strip()):
+        if not pattern.fullmatch(entry["value"].strip()) or not _is_real_date(
+            field["format"], entry["value"].strip()
+        ):
             issues.append(
                 _issue(
                     "field_format_invalid",
@@ -82,9 +103,16 @@ def validate_draft(
                     field_id=field["id"],
                 )
             )
-        elif entry["origin"] == "profile" and entry["value"] != profile_confirmed.get(
-            binding
-        ):
+        elif entry["origin"] == "profile" and binding not in profile_confirmed:
+            issues.append(
+                _issue(
+                    "value_diverges_from_profile",
+                    "This value is no longer a confirmed profile value. "
+                    "Refresh the draft to clear it, then enter it again.",
+                    field_id=field["id"],
+                )
+            )
+        elif entry["origin"] == "profile" and entry["value"] != profile_confirmed[binding]:
             issues.append(
                 _issue(
                     "value_diverges_from_profile",
@@ -99,18 +127,20 @@ def validate_draft(
             )
         )
     for group in snapshot["checklist_groups"]:
-        if group["requirement"] != "at_least_one":
-            continue
         linked = document_links.get(group["id"], [])
         if not linked:
-            issues.append(
-                _issue(
-                    "checklist_requirement_unmet",
-                    f"Attach at least one document to {group['label']}.",
-                    group_id=group["id"],
+            if group["requirement"] == "at_least_one":
+                issues.append(
+                    _issue(
+                        "checklist_requirement_unmet",
+                        f"Attach at least one document to {group['label']}.",
+                        group_id=group["id"],
+                    )
                 )
-            )
             continue
+        # Every attached document is checked, optional groups included: a
+        # deleted or unprocessed attachment would otherwise reach the packet
+        # and export as a bare document id.
         for doc_id in linked:
             if document_states.get(doc_id) == "unavailable":
                 issues.append(

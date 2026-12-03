@@ -110,6 +110,9 @@ check("extraction helper patterns match extraction.py", () => {
   const table = {
     _AMOUNT: ["AMOUNT", false, false],
     _SCALE_WORD: ["SCALE_WORD", false, false],
+    _PER_PERIOD: ["PER_PERIOD", false, false],
+    _PERIOD_ADVERB: ["PERIOD_ADVERB", false, false],
+    _PERIOD_SHORT: ["PERIOD_SHORT", false, false],
     _CURRENCY_PREFIX: ["CURRENCY_PREFIX", false, false],
     _PAREN_AMOUNT: ["PAREN_AMOUNT", true, false],
     _ISO_DATE: ["ISO_DATE", true, true],
@@ -142,15 +145,25 @@ const fixtures = [
   "Address: only an address",
   "Income: 10\nAadhaar: 1",
   ...["Father's name: X", "Father\u2019s Name: Y", "Fathers name: Z", "Father\u2018s name: W", "Father`s name: V", "Father name: U"],
+  ...["Husband's name: R", "Husband\u2019s Name: S", "Husbands name: T", "Husband name: Q", "Husband/Father name: P"],
   ...["Male", "FEMALE", "other", "Non-binary", " female "].map((g) => `Gender: ${g}`),
   ...["2000-02-31", "31/12/2000", "31-12-2000", "2000-12-31", "0050-01-01", "0000-01-01", "29/02/2000", "29/02/1900", "12 March 1994", "1994-3-12", "00/00/2000"].map((d) => `DOB: ${d}`),
   "Date of birth : 1994-03-12",
   ...[
     "Rs 120,000.00", "Rs. 1,20,000", "INR 50000", "\u20b91,20,000", "1.2 lakh", "2 lacs", "3 crore", "5 million",
     "(5,000)", "-5000", "Rs -5,000", "INR -5000", "Rs. (5,000)", "(5,000) approx", "Rs 5,000-7,000",
+    "12,000 per month", "Rs 12000 p.m.", "Rs. 12,000/month", "INR 1000 monthly", "Rs 500 per day", "Rs 1,20,000 per annum",
+    "12000 pm", "Rs 9,000 / mo", "250 per week", "Rs 3,00,000 quarterly",
     "0", "007", "abc", "12,34,567", "Rs 1000.50", "about 5000 per year", "", "Rs",
   ].map((v) => `Annual income: ${v}`),
   "Income: 240000",
+  "Address: House 12, Gali 4, Block B\nSector 7, Rohini, New Delhi 110085\nAnnual Income: Rs 1,20,000",
+  "Address: 14, Nehru Colony\nGender: Female\nAddress-like prose without digits or commas",
+  "Address: 1 A Road\n2 B Road\n3 C Road\n4 D Road\n\n5 E Road",
+  "Address: Flat 4\n   Block C,   Sector 9  \nName: Asha",
+  "Address: Main Street\nplain words only\n12 Next Street",
+  "Address: x\n" + "9 ".repeat(60),
+  "Address: 3 Lane\nAnnual Income: 5",
 ];
 
 function runPython(texts) {

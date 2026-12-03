@@ -32,9 +32,17 @@ async def withdraw_consent(db: AsyncSession, user: User, purpose: str) -> None:
         await withdraw_record(db, record)
 
 
-async def withdraw_record(db: AsyncSession, record: ConsentRecord) -> None:
+async def withdraw_record(db: AsyncSession, record: ConsentRecord) -> bool:
+    """Withdraw a grant; return False when it was already withdrawn.
+
+    The first withdrawal is the one that counts: repeating the call must not
+    move `withdrawn_at` forward, which would rewrite the consent record.
+    """
+    if record.withdrawn_at is not None:
+        return False
     record.withdrawn_at = utcnow()
     await db.flush()
+    return True
 
 
 async def list_own_grants(db: AsyncSession, user: User) -> list[ConsentRecord]:

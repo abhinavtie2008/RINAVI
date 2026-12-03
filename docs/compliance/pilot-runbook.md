@@ -58,7 +58,7 @@ Cloudflare stays as transport (rung 2): TLS, DDoS, the ephemeral hostname. It is
 not the gate, so G4 no longer asks for one in front of the tunnel.
 
 **What the mode is.** `RINAVI_ENVIRONMENT=production` with the guards on —
-`cookie_secure`, https `webauthn_origin`, no `/docs`, no `/openapi.json` —
+`cookie_secure`, https `webauthn_origin` with a matching `webauthn_rp_id`, no `/docs`, no `/openapi.json` —
 `dev_signin_enabled=false`, and `pilot_invites_enabled=true`. With that flag on,
 the only way in is a single-use invite the facilitator issues on the host:
 

@@ -84,6 +84,17 @@ jobs:
         env:
           RINAVI_DATABASE_URL: postgresql+asyncpg://rinavi:rinavi@localhost:5432/rinavi_test
         run: python -m alembic check
+      # Runs the new migration's downgrade and upgrade against Postgres, where
+      # batch mode takes a different path than SQLite. The full chain cannot go
+      # to `base`: the Aadhaar cleanup migration is irreversible by design.
+      - name: Migration round trip
+        working-directory: backend
+        env:
+          RINAVI_DATABASE_URL: postgresql+asyncpg://rinavi:rinavi@localhost:5432/rinavi_test
+        run: |
+          python -m alembic downgrade -1
+          python -m alembic upgrade head
+          python -m alembic check
       - name: Tests
         working-directory: backend
         run: pytest -q

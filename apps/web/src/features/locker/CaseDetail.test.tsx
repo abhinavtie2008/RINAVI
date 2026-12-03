@@ -237,4 +237,39 @@ describe("CaseDetail", () => {
       window.sessionStorage.getItem("rinavi:suggested-links:draft-1"),
     ).toBe(JSON.stringify([{ document_id: "doc-1", group_id: "income_evidence" }]));
   });
+
+  it("still opens the new draft when session storage is blocked", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    try {
+      mockApi([
+        [
+          "/api/v1/locker/cases/case-1/apply-again",
+          () =>
+            jsonResponse(
+              {
+                draft: draftRecord(),
+                suggested_links: [
+                  { document_id: "doc-1", group_id: "income_evidence" },
+                ],
+              },
+              201,
+            ),
+        ],
+        ["/api/v1/locker/cases/case-1", () => jsonResponse(caseRecord())],
+      ]);
+
+      render(<CaseDetail caseId="case-1" />);
+
+      fireEvent.click(await screen.findByTestId("apply-again"));
+
+      await waitFor(() =>
+        expect(push).toHaveBeenCalledWith("/applications/draft-1"),
+      );
+      expect(screen.queryByTestId("case-error")).not.toBeInTheDocument();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
 });

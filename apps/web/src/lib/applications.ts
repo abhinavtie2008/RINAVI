@@ -86,9 +86,13 @@ export function linkDocument(
   );
 }
 
-export function unlinkDocument(id: string, documentId: string): Promise<Draft> {
+export function unlinkDocument(
+  id: string,
+  documentId: string,
+  groupId: string,
+): Promise<Draft> {
   return apiFetch<Draft>(
-    `/api/v1/applications/drafts/${id}/documents/${documentId}`,
+    `/api/v1/applications/drafts/${id}/documents/${documentId}?group_id=${encodeURIComponent(groupId)}`,
     { method: "DELETE" },
   );
 }

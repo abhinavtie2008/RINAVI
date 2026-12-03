@@ -38,11 +38,16 @@ function readSuggestedLinks(draftId: string): SuggestedLink[] {
 
 function writeSuggestedLinks(draftId: string, links: SuggestedLink[]): void {
   const key = `${SUGGESTED_LINKS_PREFIX}${draftId}`;
-  if (links.length === 0) {
-    window.sessionStorage.removeItem(key);
-    return;
+  try {
+    if (links.length === 0) {
+      window.sessionStorage.removeItem(key);
+      return;
+    }
+    window.sessionStorage.setItem(key, JSON.stringify(links));
+  } catch {
+    // Suggestions are a convenience; blocked storage must not break the page.
+    // This runs inside a state updater, where a throw would unmount the draft.
   }
-  window.sessionStorage.setItem(key, JSON.stringify(links));
 }
 
 export function DraftDetail({ draftId }: { draftId: string }) {
@@ -138,14 +143,14 @@ export function DraftDetail({ draftId }: { draftId: string }) {
     }
   }
 
-  async function handleUnlink(documentId: string) {
+  async function handleUnlink(documentId: string, groupId: string) {
     if (draft === null) {
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      applyDraft(await unlinkDocument(draft.id, documentId));
+      applyDraft(await unlinkDocument(draft.id, documentId, groupId));
     } catch {
       setError("Could not remove the document.");
     } finally {
@@ -420,7 +425,7 @@ export function DraftDetail({ draftId }: { draftId: string }) {
                         </span>
                         <button
                           type="button"
-                          onClick={() => void handleUnlink(documentId)}
+                          onClick={() => void handleUnlink(documentId, group.id)}
                           disabled={busy}
                           className="rounded border border-neutral-300 px-3 py-1"
                         >
