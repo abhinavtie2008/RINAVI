@@ -167,6 +167,42 @@ def test_valid_draft_has_no_issues() -> None:
     assert issues == []
 
 
+def test_unavailable_document_in_an_optional_group_is_flagged() -> None:
+    snapshot = copy.deepcopy(SNAPSHOT)
+    # The shipped pack already carries this optional group; appending a
+    # second with the same id makes validate_draft walk it twice and report
+    # the same document twice.
+    ghost = "11111111-1111-1111-1111-111111111111"
+
+    issues = validate_draft(
+        snapshot, {}, True, {"photograph": [ghost]}, {ghost: "unavailable"}, {}
+    )
+
+    assert [
+        (i["code"], i["group_id"], i["document_id"])
+        for i in issues
+        if i["group_id"] == "photograph"
+    ] == [("document_unavailable", "photograph", ghost)]
+
+
+def test_empty_optional_group_and_available_document_raise_nothing() -> None:
+    snapshot = copy.deepcopy(SNAPSHOT)
+    doc = "22222222-2222-2222-2222-222222222222"
+
+    assert not [
+        i
+        for i in validate_draft(snapshot, {}, True, {}, {}, {})
+        if i["group_id"] == "photograph"
+    ]
+    assert not [
+        i
+        for i in validate_draft(
+            snapshot, {}, True, {"photograph": [doc]}, {doc: "available"}, {}
+        )
+        if i["group_id"] == "photograph"
+    ]
+
+
 def test_impossible_calendar_dates_are_flagged_as_invalid_format() -> None:
     # The date pattern only checks shape, so these used to validate cleanly.
     for raw in ("9999-99-99", "2026-02-30", "2026-13-45", "0000-00-00", "2023-02-29"):
