@@ -1,4 +1,5 @@
 import re
+from datetime import date
 from typing import Any
 
 # str patterns treat `\d` as any Unicode decimal digit, so Devanagari or
@@ -27,6 +28,21 @@ def _issue(
         "document_id": document_id,
         "message": message,
     }
+
+
+def _is_real_date(field_format: str, value: str) -> bool:
+    """The date pattern only checks shape; reject 2026-02-30 and 9999-99-99 here.
+
+    Document extraction already refuses impossible calendar dates, so a draft
+    should not accept what the extractor would have flagged.
+    """
+    if field_format != "date":
+        return True
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def validate_draft(
@@ -65,7 +81,9 @@ def validate_draft(
                 )
             )
             continue
-        if not pattern.fullmatch(entry["value"].strip()):
+        if not pattern.fullmatch(entry["value"].strip()) or not _is_real_date(
+            field["format"], entry["value"].strip()
+        ):
             issues.append(
                 _issue(
                     "field_format_invalid",

@@ -147,3 +147,24 @@ def test_valid_draft_has_no_issues() -> None:
         profile,
     )
     assert issues == []
+
+
+def test_impossible_calendar_dates_are_flagged_as_invalid_format() -> None:
+    # The date pattern only checks shape, so these used to validate cleanly.
+    for raw in ("9999-99-99", "2026-02-30", "2026-13-45", "0000-00-00", "2023-02-29"):
+        values = {"date_of_birth": {"value": raw, "origin": "citizen"}}
+        issues = validate_draft(SNAPSHOT, values, True, {}, {}, {})
+        assert any(
+            i["code"] == "field_format_invalid" and i["field_id"] == "date_of_birth"
+            for i in issues
+        ), raw
+
+
+def test_real_calendar_dates_stay_valid() -> None:
+    for raw in ("1994-03-12", "2024-02-29", " 1999-12-31 "):
+        values = {"date_of_birth": {"value": raw, "origin": "citizen"}}
+        issues = validate_draft(SNAPSHOT, values, True, {}, {}, {})
+        assert not any(
+            i["code"] == "field_format_invalid" and i["field_id"] == "date_of_birth"
+            for i in issues
+        ), raw
