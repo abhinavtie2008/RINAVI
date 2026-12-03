@@ -4,13 +4,16 @@ The retention policy is settled (docs/compliance/retention-policy.md §3, "The
 between-session wipe (pilot)"): the wipe **is** account deletion. This module
 implements that paragraph and does not decide it again.
 
-Two consequences shape the code:
+Three consequences shape the code:
 
 - **Blobs go first.** Account deletion purges the vault directory before the
   rows, so a failed unlink aborts with nothing deleted and retrying is the
   recovery path. Ciphertext whose row is gone would be invisible garbage.
 - **Audit rows survive, severed.** They are the only evidence a session ran, so
   they are kept with `actor_user_id` NULL. `details` never held content.
+- **The wipe records itself.** It writes the same `account.deleted` event
+  `DELETE /auth/account` writes, so the database holds the deletion and not
+  only the sessions it ended.
 
 After committing the deletes, every count is read back rather than trusted: a
 wipe that prints zeros without checking is not evidence. A non-zero remainder
@@ -29,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.applications.models import ApplicationDraft
 from app.modules.audit.models import AuditEvent
+from app.modules.audit.service import emit_audit
 from app.modules.consent.models import ConsentRecord
 from app.modules.documents.models import ExtractedField
 from app.modules.identity.models import Credential, Session, User
@@ -206,7 +210,28 @@ async def wipe_participant(
         db, removed, "credentials", delete(Credential).where(Credential.user_id == user_id)
     )
 
-    # 3. Audit rows are kept; only the link to the person is severed.
+    # 3. The person has to exist for the rows below to name them: an actor
+    # FK cannot be written once the user row is gone, and the wipe is safe to
+    # run twice, so a second run finds no such row and records nothing.
+    exists = await db.get(User, user_id) is not None
+
+    # Audit rows are kept; only the link to the person is severed. The
+    # deletion itself is recorded first, the way DELETE /auth/account records
+    # it: retention-policy.md §3 keeps `account.deleted` with a NULL actor
+    # and calls it what ties a wipe to a session label, so a wipe that left
+    # no such row would keep the evidence of every earlier session and none
+    # of the wipe itself. The actor FK is SET NULL, so the delete below
+    # severs it exactly as the route's event is severed. `details` stays
+    # empty: the route carries the email, and nothing here needs it.
+    if exists:
+        await emit_audit(
+            db,
+            actor_user_id=user_id,
+            action="account.deleted",
+            resource_type="user",
+            resource_id=str(user_id),
+            details={},
+        )
     severed = cast(
         "CursorResult[Any]",
         await db.execute(

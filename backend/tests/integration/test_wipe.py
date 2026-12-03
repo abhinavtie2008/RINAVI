@@ -2,7 +2,8 @@
 
 The retention policy (docs/compliance/retention-policy.md §3) says the wipe
 **is** account deletion: every user-scoped row goes, blobs go first, and audit
-rows survive severed. These tests seed one participant with a document, its
+rows survive severed — including the `account.deleted` row the wipe writes
+itself. These tests seed one participant with a document, its
 extracted field, a profile value, a draft, a completed case with an event, a
 consent, a session and a credential, then read the result back.
 """
@@ -153,11 +154,16 @@ async def test_wipe_deletes_every_user_scoped_row_and_blob(tmp_path: Path) -> No
         ):
             assert await _count(db, model) == 0, model.__name__
 
-        events = (await db.execute(select(AuditEvent))).scalars().all()
-        assert len(events) == 1
-        assert events[0].actor_user_id is None
-        assert events[0].resource_id == str(user_id)
-        assert events[0].action == "identity.signed_in"
+    events = (await db.execute(select(AuditEvent))).scalars().all()
+    # The session's own row and the deletion that closed it: both kept,
+    # both severed. The deletion is what ties a wipe to a session label
+    # (retention-policy.md §3).
+    assert {event.action for event in events} == {
+        "identity.signed_in",
+        "account.deleted",
+    }
+    assert [event.actor_user_id for event in events] == [None, None]
+    assert [event.resource_id for event in events] == [str(user_id), str(user_id)]
 
 
 async def test_wipe_is_idempotent_and_reports_zeros(tmp_path: Path) -> None:
@@ -172,6 +178,11 @@ async def test_wipe_is_idempotent_and_reports_zeros(tmp_path: Path) -> None:
     assert second.blobs_removed == 0
     assert all(count == 0 for count in second.removed.values())
     assert all(count == 0 for count in second.remaining.values())
+    # The second run finds no user row, so it writes no second deletion
+    # record: one wipe, one `account.deleted`.
+    async with async_session_factory() as db:
+        events = (await db.execute(select(AuditEvent))).scalars().all()
+        assert [event.action for event in events].count("account.deleted") == 1
 
 
 async def test_wipe_all_removes_each_participant_and_stray_blobs(
