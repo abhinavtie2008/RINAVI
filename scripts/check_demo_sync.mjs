@@ -145,6 +145,7 @@ const fixtures = [
   "Address: only an address",
   "Income: 10\nAadhaar: 1",
   ...["Father's name: X", "Father\u2019s Name: Y", "Fathers name: Z", "Father\u2018s name: W", "Father`s name: V", "Father name: U"],
+  ...["Husband's name: R", "Husband\u2019s Name: S", "Husbands name: T", "Husband name: Q", "Husband/Father name: P"],
   ...["Male", "FEMALE", "other", "Non-binary", " female "].map((g) => `Gender: ${g}`),
   ...["2000-02-31", "31/12/2000", "31-12-2000", "2000-12-31", "0050-01-01", "0000-01-01", "29/02/2000", "29/02/1900", "12 March 1994", "1994-3-12", "00/00/2000"].map((d) => `DOB: ${d}`),
   "Date of birth : 1994-03-12",

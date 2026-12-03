@@ -293,3 +293,16 @@ def test_address_stops_at_a_blank_line_and_at_two_continuations() -> None:
     by_key = {c.field_key: c for c in extract_candidates(text)}
 
     assert by_key["address"].value == "1 A Road 2 B Road 3 C Road"
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Husband's Name", "Husband\u2019s name", "Husband Name"],
+)
+def test_husband_label_fills_the_father_or_husband_name(label: str) -> None:
+    # The Delhi pack asks for "Father's / husband's name" from this one value.
+    candidates = extract_candidates(f"{label}: Ravi Kumar\n")
+
+    assert [(c.field_key, c.value, c.confidence) for c in candidates] == [
+        ("father_name", "Ravi Kumar", "high")
+    ]
