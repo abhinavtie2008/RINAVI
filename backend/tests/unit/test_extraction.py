@@ -236,3 +236,23 @@ def test_valid_dates_stay_high_confidence() -> None:
         candidates = extract_candidates(f"Date of Birth: {raw}\n")
 
         assert [(c.value, c.confidence) for c in candidates] == [(expected, "high")], raw
+
+
+def test_income_stated_per_period_is_low_confidence_not_annual() -> None:
+    # A monthly figure must never pass as the annual income a certificate needs.
+    for raw in (
+        "12,000 per month",
+        "Rs 12000 p.m.",
+        "Rs. 12,000/month",
+        "INR 1000 monthly",
+        "Rs 500 per day",
+    ):
+        candidates = extract_candidates(f"Annual Income: {raw}\n")
+
+        assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
+
+
+def test_income_per_annum_still_normalises() -> None:
+    candidates = extract_candidates("Annual Income: Rs 1,20,000 per annum\n")
+
+    assert [(c.value, c.confidence) for c in candidates] == [("120000", "high")]
