@@ -38,11 +38,16 @@ function readSuggestedLinks(draftId: string): SuggestedLink[] {
 
 function writeSuggestedLinks(draftId: string, links: SuggestedLink[]): void {
   const key = `${SUGGESTED_LINKS_PREFIX}${draftId}`;
-  if (links.length === 0) {
-    window.sessionStorage.removeItem(key);
-    return;
+  try {
+    if (links.length === 0) {
+      window.sessionStorage.removeItem(key);
+      return;
+    }
+    window.sessionStorage.setItem(key, JSON.stringify(links));
+  } catch {
+    // Suggestions are a convenience; blocked storage must not break the page.
+    // This runs inside a state updater, where a throw would unmount the draft.
   }
-  window.sessionStorage.setItem(key, JSON.stringify(links));
 }
 
 export function DraftDetail({ draftId }: { draftId: string }) {

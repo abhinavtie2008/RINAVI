@@ -131,10 +131,16 @@ export function CaseDetail({ caseId }: { caseId: string }) {
     setError(null);
     try {
       const result = await applyAgain(record.id);
-      window.sessionStorage.setItem(
-        `${SUGGESTED_LINKS_PREFIX}${result.draft.id}`,
-        JSON.stringify(result.suggested_links),
-      );
+      try {
+        window.sessionStorage.setItem(
+          `${SUGGESTED_LINKS_PREFIX}${result.draft.id}`,
+          JSON.stringify(result.suggested_links),
+        );
+      } catch {
+        // Storage can be blocked or full. The draft already exists, so open it
+        // without the suggestions rather than report a failure that invites a
+        // duplicate draft.
+      }
       router.push(`/applications/${result.draft.id}`);
     } catch {
       setError("Could not start a new application.");
