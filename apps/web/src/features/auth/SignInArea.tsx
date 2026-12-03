@@ -94,8 +94,17 @@ export function SignInArea() {
   }
 
   async function handleSignOut() {
-    await apiFetch<void>("/api/v1/auth/logout", { method: "POST" });
-    setMe(null);
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch<void>("/api/v1/auth/logout", { method: "POST" });
+      setMe(null);
+    } catch {
+      // The session is still live, so stay signed in and say why nothing happened.
+      setError("Sign-out failed. Try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (!checked) {
