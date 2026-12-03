@@ -223,6 +223,15 @@ async def test_link_document_enforces_group_classification_and_status() -> None:
         service.unlink_document(draft, income.id)
         assert draft.document_links["income_evidence"] == []
 
+        # One document can back several groups; removing it from one group
+        # must leave the other attachment alone.
+        service.unlink_document(draft, identity.id, "identity_proof")
+        assert draft.document_links["identity_proof"] == []
+        assert draft.document_links["residence_proof"] == [str(identity.id)]
+        # Without a group, every attachment of the document goes (old behaviour).
+        service.unlink_document(draft, identity.id)
+        assert draft.document_links["residence_proof"] == []
+
 
 async def test_collect_validation_inputs_marks_missing_documents_unavailable() -> None:
     async with async_session_factory() as db:
