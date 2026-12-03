@@ -187,7 +187,21 @@ def main(argv: list[str]) -> int:
     run([py, "-m", "pip_audit", "--skip-editable"], BACKEND, dry=dry)
     run([py, "-m", "ruff", "check", "app", "tests"], BACKEND, dry=dry)
     run([py, "-m", "pyright"], BACKEND, dry=dry)
-    run([py, "-m", "pytest", "-q"], BACKEND, dry=dry)
+    # Same floor as the CI job: coverage is part of the test step, not a report
+    # someone reads afterwards.
+    run(
+        [
+            py,
+            "-m",
+            "pytest",
+            "-q",
+            "--cov=app",
+            "--cov-report=term-missing",
+            "--cov-fail-under=95",
+        ],
+        BACKEND,
+        dry=dry,
+    )
 
     print()
     print("== backend-postgres ==")
@@ -237,7 +251,7 @@ def main(argv: list[str]) -> int:
     run([npm, "run", "lint"], WEB, dry=dry)
     run([npx, "next", "typegen"], WEB, dry=dry)
     run([npx, "tsc", "--noEmit"], WEB, dry=dry)
-    run([npm, "run", "test", "--", "--run"], WEB, dry=dry)
+    run([npm, "run", "test", "--", "--run", "--coverage"], WEB, dry=dry)
     run([npm, "run", "build"], WEB, dry=dry)
 
     print()
