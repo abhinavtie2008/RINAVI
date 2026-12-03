@@ -150,6 +150,20 @@ async def test_set_field_value_sets_citizen_origin_and_clears_on_empty() -> None
         assert exc_info.value.code == "unknown_field"
 
 
+async def test_set_field_value_strips_padding_and_treats_blank_as_clear() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        draft = await service.create_draft(db, user, SLUG)
+
+        service.set_field_value(draft, "purpose", "  Scholarship application \n")
+        assert draft.values["purpose"] == {
+            "value": "Scholarship application",
+            "origin": "citizen",
+        }
+        service.set_field_value(draft, "purpose", "   ")
+        assert "purpose" not in draft.values
+
+
 async def test_refresh_updates_profile_origin_but_never_citizen_origin() -> None:
     async with async_session_factory() as db:
         user = await make_user(db)
