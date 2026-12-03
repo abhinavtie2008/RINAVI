@@ -257,10 +257,15 @@ export function DraftDetail({ draftId }: { draftId: string }) {
   }
 
   if (draft === null) {
-    return error ? (
-      <p data-testid="draft-error">{error}</p>
-    ) : (
-      <p data-testid="draft-loading">Loading…</p>
+    return (
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+        <h1 className="text-xl font-semibold">Application</h1>
+        {error ? (
+          <p data-testid="draft-error">{error}</p>
+        ) : (
+          <p data-testid="draft-loading">Loading…</p>
+        )}
+      </main>
     );
   }
 
@@ -272,7 +277,7 @@ export function DraftDetail({ draftId }: { draftId: string }) {
   );
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
       <header className="flex flex-col gap-2">
         <div>
           <h1 className="text-xl font-semibold">{draft.service_name}</h1>
@@ -551,6 +556,6 @@ export function DraftDetail({ draftId }: { draftId: string }) {
           {exportText}
         </pre>
       ) : null}
-    </div>
+    </main>
   );
 }

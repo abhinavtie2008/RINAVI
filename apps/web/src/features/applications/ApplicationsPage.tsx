@@ -107,12 +107,18 @@ export function ApplicationsPage() {
   }
 
   if (!ready) {
-    return <p data-testid="applications-loading">Loading…</p>;
+    return (
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+        <h1 className="text-xl font-semibold">Applications</h1>
+        <p data-testid="applications-loading">Loading…</p>
+      </main>
+    );
   }
 
   if (!consentGranted) {
     return (
-      <div className="flex w-full max-w-2xl flex-col gap-4">
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-4">
+        <h1 className="text-xl font-semibold">Applications</h1>
         <SiteNav />
         <section
           data-testid="consent-gate"
@@ -181,12 +187,13 @@ export function ApplicationsPage() {
           </div>
           {error ? <p data-testid="applications-error">{error}</p> : null}
         </section>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+      <h1 className="text-xl font-semibold">Applications</h1>
       <SiteNav />
       <div className="flex items-end gap-2">
         <label htmlFor="service-picker" className="text-sm">
@@ -246,6 +253,6 @@ export function ApplicationsPage() {
       {error !== null ? (
         <p data-testid="applications-error">{error}</p>
       ) : null}
-    </div>
+    </main>
   );
 }

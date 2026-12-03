@@ -55,7 +55,8 @@ export function ServicesPage() {
   }
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+      <h1 className="text-xl font-semibold">Services</h1>
       {services.length === 0 && error === null ? (
         <p data-testid="catalog-loading">Loading…</p>
       ) : (
@@ -129,6 +130,6 @@ export function ServicesPage() {
         </section>
       ) : null}
       {error !== null ? <p data-testid="catalog-error">{error}</p> : null}
-    </div>
+    </main>
   );
 }
