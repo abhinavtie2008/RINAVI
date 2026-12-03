@@ -149,12 +149,18 @@ export function CaseDetail({ caseId }: { caseId: string }) {
   }
 
   if (!ready) {
-    return <p data-testid="case-loading">Loading…</p>;
+    return (
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+        <h1 className="text-xl font-semibold">Case</h1>
+        <p data-testid="case-loading">Loading…</p>
+      </main>
+    );
   }
 
   if (!trackingGranted) {
     return (
-      <div className="flex w-full max-w-2xl flex-col gap-4">
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-4">
+        <h1 className="text-xl font-semibold">Case</h1>
         <SiteNav />
         <section
           data-testid="consent-gate"
@@ -175,15 +181,20 @@ export function CaseDetail({ caseId }: { caseId: string }) {
           </button>
           {error ? <p data-testid="case-error">{error}</p> : null}
         </section>
-      </div>
+      </main>
     );
   }
 
   if (record === null) {
-    return error ? (
-      <p data-testid="case-error">{error}</p>
-    ) : (
-      <p data-testid="case-loading">Loading…</p>
+    return (
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+        <h1 className="text-xl font-semibold">Case</h1>
+        {error ? (
+          <p data-testid="case-error">{error}</p>
+        ) : (
+          <p data-testid="case-loading">Loading…</p>
+        )}
+      </main>
     );
   }
 
@@ -192,7 +203,7 @@ export function CaseDetail({ caseId }: { caseId: string }) {
   const journal = [...record.events].reverse();
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
       <SiteNav />
       <header className="flex flex-col gap-1">
         <div className="flex items-center gap-3">
@@ -430,6 +441,6 @@ export function CaseDetail({ caseId }: { caseId: string }) {
       </div>
 
       <p className="text-sm text-neutral-600">{snapshot.not_a_submission_notice}</p>
-    </div>
+    </main>
   );
 }

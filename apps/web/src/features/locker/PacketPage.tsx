@@ -24,17 +24,22 @@ export function PacketPage({ caseId }: { caseId: string }) {
   }, [caseId]);
 
   if (record === null) {
-    return error ? (
-      <p data-testid="packet-error">{error}</p>
-    ) : (
-      <p data-testid="packet-loading">Loading…</p>
+    return (
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+        <h1 className="text-xl font-semibold">Packet</h1>
+        {error ? (
+          <p data-testid="packet-error">{error}</p>
+        ) : (
+          <p data-testid="packet-loading">Loading…</p>
+        )}
+      </main>
     );
   }
 
   const snapshot = record.packet_snapshot;
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
       <div className="print:hidden">
         <SiteNav />
       </div>
@@ -112,6 +117,6 @@ export function PacketPage({ caseId }: { caseId: string }) {
       >
         Print packet
       </button>
-    </div>
+    </main>
   );
 }

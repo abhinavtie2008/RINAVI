@@ -49,12 +49,18 @@ export function CasesPage() {
   }
 
   if (!ready) {
-    return <p data-testid="locker-loading">Loading…</p>;
+    return (
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+        <h1 className="text-xl font-semibold">Case locker</h1>
+        <p data-testid="locker-loading">Loading…</p>
+      </main>
+    );
   }
 
   if (!consentGranted) {
     return (
-      <div className="flex w-full max-w-2xl flex-col gap-4">
+      <main id="main" className="flex w-full max-w-2xl flex-col gap-4">
+        <h1 className="text-xl font-semibold">Case locker</h1>
         <SiteNav />
         <section
           data-testid="consent-gate"
@@ -75,12 +81,13 @@ export function CasesPage() {
           </button>
           {error ? <p data-testid="locker-error">{error}</p> : null}
         </section>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+      <h1 className="text-xl font-semibold">Case locker</h1>
       <SiteNav />
       {cases.length === 0 ? (
         <p data-testid="locker-empty" className="text-sm text-neutral-600">
@@ -119,6 +126,6 @@ export function CasesPage() {
         </ul>
       )}
       {error !== null ? <p data-testid="locker-error">{error}</p> : null}
-    </div>
+    </main>
   );
 }
