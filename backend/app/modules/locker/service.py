@@ -94,18 +94,42 @@ async def list_events(db: AsyncSession, case: ApplicationCase) -> list[CaseEvent
     return list(result.scalars())
 
 
+# The portal progress a citizen records, in order. "abandoned" and "uncertain"
+# sit outside it: a citizen can leave them by recording real progress.
+_PROGRESS = {
+    CaseStatus.PREPARED: 0,
+    CaseStatus.SUBMITTED: 1,
+    CaseStatus.ACKNOWLEDGED: 2,
+    CaseStatus.OUTCOME_RECEIVED: 3,
+}
+
+
+def _advance(case: ApplicationCase, target: CaseStatus) -> None:
+    # Recording a late reference number after the acknowledgement must not
+    # drag the case back to "submitted".
+    current = _PROGRESS.get(CaseStatus(case.status))
+    if current is None or current < _PROGRESS[target]:
+        case.status = target
+
+
 def _apply_side_effect(
     case: ApplicationCase, event_type: str, payload: dict[str, Any]
 ) -> None:
+    # A blank value keeps what is already recorded: pressing a button again
+    # with an empty box must not erase the reference or outcome. Sending a new
+    # value is how a citizen corrects one.
     if event_type == "submitted":
-        case.status = CaseStatus.SUBMITTED
-        case.reference_number = payload["reference_number"]
+        _advance(case, CaseStatus.SUBMITTED)
+        if payload["reference_number"] is not None:
+            case.reference_number = payload["reference_number"]
     elif event_type == "acknowledged":
-        case.status = CaseStatus.ACKNOWLEDGED
-        case.acknowledgement_number = payload["acknowledgement_number"]
+        _advance(case, CaseStatus.ACKNOWLEDGED)
+        if payload["acknowledgement_number"] is not None:
+            case.acknowledgement_number = payload["acknowledgement_number"]
     elif event_type == "outcome_received":
-        case.status = CaseStatus.OUTCOME_RECEIVED
-        case.outcome_notes = payload["outcome_notes"]
+        _advance(case, CaseStatus.OUTCOME_RECEIVED)
+        if payload["outcome_notes"] is not None:
+            case.outcome_notes = payload["outcome_notes"]
     elif event_type == "abandoned":
         case.status = CaseStatus.ABANDONED
     elif event_type == "uncertain":
