@@ -150,12 +150,38 @@ _NORMALIZERS = {
 }
 
 
+# Addresses wrap onto the next line on real documents. A continuation is a
+# short unlabelled line that looks like address text (a comma or a digit) and
+# stops at the first blank line, so a following paragraph is not swallowed.
+_MAX_ADDRESS_CONTINUATIONS = 2
+_MAX_CONTINUATION_CHARS = 100
+
+
+def _join_address_continuation(first: str, following: list[tuple[int, str]]) -> str:
+    parts = [first]
+    for _number, line in following:
+        if (
+            not line
+            or ":" in line
+            or len(line) > _MAX_CONTINUATION_CHARS
+            or not (any("0" <= ch <= "9" for ch in line) or "," in line)
+        ):
+            break
+        parts.append(line)
+        if len(parts) > _MAX_ADDRESS_CONTINUATIONS:
+            break
+    return " ".join(parts)
+
+
 def extract_candidates(text: str) -> list[Candidate]:
     candidates: list[Candidate] = []
     seen: set[str] = set()
-    for line_number, line in enumerate(text.splitlines(), start=1):
-        # Collapse whitespace: PDF layout mode can pad words with multiple spaces.
-        stripped = " ".join(line.split())
+    # Collapse whitespace: PDF layout mode can pad words with multiple spaces.
+    lines = [
+        (number, " ".join(line.split()))
+        for number, line in enumerate(text.splitlines(), start=1)
+    ]
+    for index, (line_number, stripped) in enumerate(lines):
         if not stripped:
             continue
         for field_key, pattern in _PATTERNS.items():
@@ -164,7 +190,10 @@ def extract_candidates(text: str) -> list[Candidate]:
             match = pattern.match(stripped)
             if match is None:
                 continue
-            value, confidence = _NORMALIZERS[field_key](match.group("value"))
+            raw = match.group("value")
+            if field_key == "address":
+                raw = _join_address_continuation(raw, lines[index + 1 :])
+            value, confidence = _NORMALIZERS[field_key](raw)
             candidates.append(
                 Candidate(field_key, value, confidence, f"line {line_number}")
             )

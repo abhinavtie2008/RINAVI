@@ -256,3 +256,40 @@ def test_income_per_annum_still_normalises() -> None:
     candidates = extract_candidates("Annual Income: Rs 1,20,000 per annum\n")
 
     assert [(c.value, c.confidence) for c in candidates] == [("120000", "high")]
+
+
+def test_wrapped_address_keeps_its_continuation_lines() -> None:
+    text = (
+        "Address: House 12, Gali 4, Block B\n"
+        "Sector 7, Rohini, New Delhi 110085\n"
+        "Annual Income: Rs 1,20,000\n"
+    )
+
+    by_key = {c.field_key: c for c in extract_candidates(text)}
+
+    assert by_key["address"].value == (
+        "House 12, Gali 4, Block B Sector 7, Rohini, New Delhi 110085"
+    )
+    assert by_key["address"].locator == "line 1"
+    assert by_key["annual_income"].value == "120000"
+
+
+def test_address_does_not_swallow_labelled_or_prose_lines() -> None:
+    text = (
+        "Address: 14, Nehru Colony\n"
+        "Gender: Female\n"
+        "Address-like prose without digits or commas\n"
+    )
+
+    by_key = {c.field_key: c for c in extract_candidates(text)}
+
+    assert by_key["address"].value == "14, Nehru Colony"
+    assert by_key["gender"].value == "female"
+
+
+def test_address_stops_at_a_blank_line_and_at_two_continuations() -> None:
+    text = "Address: 1 A Road\n2 B Road\n3 C Road\n4 D Road\n\n5 E Road\n"
+
+    by_key = {c.field_key: c for c in extract_candidates(text)}
+
+    assert by_key["address"].value == "1 A Road 2 B Road 3 C Road"

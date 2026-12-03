@@ -156,6 +156,13 @@ const fixtures = [
     "0", "007", "abc", "12,34,567", "Rs 1000.50", "about 5000 per year", "", "Rs",
   ].map((v) => `Annual income: ${v}`),
   "Income: 240000",
+  "Address: House 12, Gali 4, Block B\nSector 7, Rohini, New Delhi 110085\nAnnual Income: Rs 1,20,000",
+  "Address: 14, Nehru Colony\nGender: Female\nAddress-like prose without digits or commas",
+  "Address: 1 A Road\n2 B Road\n3 C Road\n4 D Road\n\n5 E Road",
+  "Address: Flat 4\n   Block C,   Sector 9  \nName: Asha",
+  "Address: Main Street\nplain words only\n12 Next Street",
+  "Address: x\n" + "9 ".repeat(60),
+  "Address: 3 Lane\nAnnual Income: 5",
 ];
 
 function runPython(texts) {
