@@ -18,6 +18,9 @@
 
   const AMOUNT = /\d[\d,]*(?:\.\d+)?/;
   const SCALE_WORD = /\b(?:lakhs?|lacs?|crores?|million|billion)\b/i;
+  const PER_PERIOD = /\bper\s+(?:month|week|day|quarter)\b/i;
+  const PERIOD_ADVERB = /\b(?:monthly|weekly|daily|quarterly)\b/i;
+  const PERIOD_SHORT = /\bp\.?\s?m\b|[/]\s*(?:month|mo)\b/i;
   const CURRENCY_PREFIX = /^\s*(?:rs\.?|inr|₹)\s*/i;
   const PAREN_AMOUNT = /^\([\d,]+(?:\.\d+)?\)/;
   const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -50,7 +53,9 @@
 
   function normIncome(raw) {
     const value = raw.trim();
-    if (SCALE_WORD.test(value)) return [value, "low"];
+    if (SCALE_WORD.test(value) || [PER_PERIOD, PERIOD_ADVERB, PERIOD_SHORT].some((re) => re.test(value))) {
+      return [value, "low"]; // a monthly or daily figure is not the annual income
+    }
     const rest = value.replace(CURRENCY_PREFIX, "").trim();
     if ((value.startsWith("(") && value.endsWith(")")) || rest.startsWith("-") || PAREN_AMOUNT.test(rest)) {
       return [value, "low"]; // accounting negatives are losses, never income
@@ -108,7 +113,7 @@
 
   // The rule tables are exposed so scripts/check_demo_sync.mjs can compare them with
   // backend/app/modules/documents/extraction.py. Keep them in step with that file.
-  extract.rules = { PATTERNS, AMOUNT, SCALE_WORD, CURRENCY_PREFIX, PAREN_AMOUNT, ISO_DATE, DAY_FIRST_DATE };
+  extract.rules = { PATTERNS, AMOUNT, SCALE_WORD, PER_PERIOD, PERIOD_ADVERB, PERIOD_SHORT, CURRENCY_PREFIX, PAREN_AMOUNT, ISO_DATE, DAY_FIRST_DATE };
 
   R.extract = extract;
 })();
