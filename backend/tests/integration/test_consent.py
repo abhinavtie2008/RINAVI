@@ -59,6 +59,31 @@ async def test_withdraw_marks_record_then_regrant_creates_new_record() -> None:
         assert [r["withdrawn_at"] is None for r in records] == [True, False]
 
 
+async def test_withdrawing_twice_keeps_the_first_timestamp_and_audits_once() -> None:
+    from sqlalchemy import select
+
+    from app.core.db import async_session_factory
+    from app.modules.audit.models import AuditEvent
+
+    async with make_client() as client:
+        await client.post("/api/v1/auth/dev-signin", json={"email": "citizen@example.com"})
+        granted = await client.post(
+            "/api/v1/consent/grants", json={"purpose": "documents.processing"}
+        )
+        consent_id = granted.json()["id"]
+
+        first = await client.post(f"/api/v1/consent/grants/{consent_id}/withdraw")
+        second = await client.post(f"/api/v1/consent/grants/{consent_id}/withdraw")
+
+        assert first.status_code == 200
+        assert second.status_code == 200
+        assert second.json()["withdrawn_at"] == first.json()["withdrawn_at"]
+
+    async with async_session_factory() as db:
+        events = (await db.execute(select(AuditEvent))).scalars().all()
+        assert len([e for e in events if e.action == "consent.withdrawn"]) == 1
+
+
 async def test_cross_user_cannot_see_or_withdraw() -> None:
     async with make_client() as client_a:
         await sign_in(client_a, "alice@example.com")
