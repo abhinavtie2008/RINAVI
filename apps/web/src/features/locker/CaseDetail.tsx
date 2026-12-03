@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { SiteNav } from "@/components/SiteNav";
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import {
   LOCKER_PURPOSE,
   applyAgain,
@@ -150,16 +151,24 @@ export function CaseDetail({ caseId }: { caseId: string }) {
 
   if (!ready) {
     return (
-      <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+      <main
+        id="main"
+        aria-busy="true"
+        className="flex w-full max-w-2xl flex-col gap-6"
+      >
         <h1 className="text-xl font-semibold">Case</h1>
-        <p data-testid="case-loading">Loading…</p>
+        <LoadingMessage testId="case-loading" />
       </main>
     );
   }
 
   if (!trackingGranted) {
     return (
-      <main id="main" className="flex w-full max-w-2xl flex-col gap-4">
+      <main
+        id="main"
+        aria-busy={busy}
+        className="flex w-full max-w-2xl flex-col gap-4"
+      >
         <h1 className="text-xl font-semibold">Case</h1>
         <SiteNav />
         <section
@@ -179,7 +188,9 @@ export function CaseDetail({ caseId }: { caseId: string }) {
           >
             Allow application tracking
           </button>
-          {error ? <p data-testid="case-error">{error}</p> : null}
+          {error ? (
+            <StatusMessage testId="case-error">{error}</StatusMessage>
+          ) : null}
         </section>
       </main>
     );
@@ -190,9 +201,9 @@ export function CaseDetail({ caseId }: { caseId: string }) {
       <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
         <h1 className="text-xl font-semibold">Case</h1>
         {error ? (
-          <p data-testid="case-error">{error}</p>
+          <StatusMessage testId="case-error">{error}</StatusMessage>
         ) : (
-          <p data-testid="case-loading">Loading…</p>
+          <LoadingMessage testId="case-loading" />
         )}
       </main>
     );
@@ -203,7 +214,11 @@ export function CaseDetail({ caseId }: { caseId: string }) {
   const journal = [...record.events].reverse();
 
   return (
-    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+    <main
+      id="main"
+      aria-busy={busy}
+      className="flex w-full max-w-2xl flex-col gap-6"
+    >
       <SiteNav />
       <header className="flex flex-col gap-1">
         <div className="flex items-center gap-3">
@@ -419,7 +434,9 @@ export function CaseDetail({ caseId }: { caseId: string }) {
         ) : null}
       </section>
 
-      {error ? <p data-testid="case-error">{error}</p> : null}
+      {error ? (
+        <StatusMessage testId="case-error">{error}</StatusMessage>
+      ) : null}
 
       <div className="flex gap-2">
         <Link

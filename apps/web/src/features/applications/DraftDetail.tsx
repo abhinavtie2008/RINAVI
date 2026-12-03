@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { ApiError } from "@/lib/api";
 import {
   deleteDraft,
@@ -261,9 +262,9 @@ export function DraftDetail({ draftId }: { draftId: string }) {
       <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
         <h1 className="text-xl font-semibold">Application</h1>
         {error ? (
-          <p data-testid="draft-error">{error}</p>
+          <StatusMessage testId="draft-error">{error}</StatusMessage>
         ) : (
-          <p data-testid="draft-loading">Loading…</p>
+          <LoadingMessage testId="draft-loading" />
         )}
       </main>
     );
@@ -277,7 +278,11 @@ export function DraftDetail({ draftId }: { draftId: string }) {
   );
 
   return (
-    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+    <main
+      id="main"
+      aria-busy={busy}
+      className="flex w-full max-w-2xl flex-col gap-6"
+    >
       <header className="flex flex-col gap-2">
         <div>
           <h1 className="text-xl font-semibold">{draft.service_name}</h1>
@@ -527,7 +532,9 @@ export function DraftDetail({ draftId }: { draftId: string }) {
         </section>
       ) : null}
 
-      {error ? <p data-testid="draft-error">{error}</p> : null}
+      {error ? (
+        <StatusMessage testId="draft-error">{error}</StatusMessage>
+      ) : null}
 
       <section className="flex flex-col gap-2">
         <h2 className="font-medium">Official submission steps</h2>

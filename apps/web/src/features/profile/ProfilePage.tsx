@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import {
   PROFILE_PURPOSE,
   confirmValue,
@@ -148,13 +149,14 @@ export function ProfilePage() {
   }
 
   if (!ready) {
-    return <p data-testid="profile-loading">Loading…</p>;
+    return <LoadingMessage testId="profile-loading" />;
   }
 
   if (!consentGranted) {
     return (
       <section
         data-testid="profile-consent-gate"
+        aria-busy={busy}
         className="flex w-full max-w-md flex-col gap-3 rounded border border-neutral-200 px-4 py-6"
       >
         <p className="text-sm">
@@ -169,13 +171,15 @@ export function ProfilePage() {
         >
           Allow profile storage
         </button>
-        {error ? <p data-testid="profile-error">{error}</p> : null}
+        {error ? (
+          <StatusMessage testId="profile-error">{error}</StatusMessage>
+        ) : null}
       </section>
     );
   }
 
   return (
-    <div className="flex w-full max-w-md flex-col gap-6">
+    <div aria-busy={busy} className="flex w-full max-w-md flex-col gap-6">
       {documents.length > 0 ? (
         <section data-testid="promote-section" className="flex flex-col gap-2">
           <h2 className="text-sm font-medium">Add values from a document</h2>
@@ -283,7 +287,9 @@ export function ProfilePage() {
         </ul>
       )}
 
-      {error ? <p data-testid="profile-error">{error}</p> : null}
+      {error ? (
+        <StatusMessage testId="profile-error">{error}</StatusMessage>
+      ) : null}
     </div>
   );
 }
