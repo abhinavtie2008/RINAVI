@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { ApiError } from "@/lib/api";
 import {
   DOCUMENTS_PURPOSE,
@@ -109,13 +110,14 @@ export function VaultPage() {
   }
 
   if (!ready) {
-    return <p data-testid="vault-loading">Loading…</p>;
+    return <LoadingMessage testId="vault-loading" />;
   }
 
   if (!consentGranted) {
     return (
       <section
         data-testid="consent-gate"
+        aria-busy={busy}
         className="flex w-full max-w-md flex-col gap-3 rounded border border-neutral-200 px-4 py-6"
       >
         <p className="text-sm">
@@ -130,13 +132,15 @@ export function VaultPage() {
         >
           Allow document processing
         </button>
-        {error ? <p data-testid="vault-error">{error}</p> : null}
+        {error ? (
+          <StatusMessage testId="vault-error">{error}</StatusMessage>
+        ) : null}
       </section>
     );
   }
 
   return (
-    <div className="flex w-full max-w-md flex-col gap-6">
+    <div aria-busy={busy} className="flex w-full max-w-md flex-col gap-6">
       <form onSubmit={handleUpload} className="flex flex-col gap-2">
         <label htmlFor="document-file" className="text-sm">
           Document file
@@ -191,7 +195,9 @@ export function VaultPage() {
         </ul>
       )}
 
-      {error ? <p data-testid="vault-error">{error}</p> : null}
+      {error ? (
+        <StatusMessage testId="vault-error">{error}</StatusMessage>
+      ) : null}
     </div>
   );
 }

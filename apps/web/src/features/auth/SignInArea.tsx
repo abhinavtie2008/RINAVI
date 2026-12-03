@@ -3,6 +3,7 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { useEffect, useState, type FormEvent } from "react";
 
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { apiFetch } from "@/lib/api";
 
 type Me = {
@@ -108,12 +109,16 @@ export function SignInArea() {
   }
 
   if (!checked) {
-    return <p data-testid="auth-loading">Loading…</p>;
+    return <LoadingMessage testId="auth-loading" />;
   }
 
   if (me) {
     return (
-      <div data-testid="signed-in" className="flex flex-col items-center gap-3">
+      <div
+        data-testid="signed-in"
+        aria-busy={busy}
+        className="flex flex-col items-center gap-3"
+      >
         <p>Signed in as {me.email}</p>
         <div className="flex gap-2">
           <button
@@ -133,7 +138,9 @@ export function SignInArea() {
             Sign out
           </button>
         </div>
-        {error ? <p data-testid="signin-error">{error}</p> : null}
+        {error ? (
+          <StatusMessage testId="signin-error">{error}</StatusMessage>
+        ) : null}
       </div>
     );
   }
@@ -142,6 +149,7 @@ export function SignInArea() {
     <form
       onSubmit={handleDevSignin}
       data-testid="signin-form"
+      aria-busy={busy}
       className="flex flex-col items-center gap-3"
     >
       <label htmlFor="email" className="text-sm">
@@ -172,7 +180,9 @@ export function SignInArea() {
           Use passkey
         </button>
       </div>
-      {error ? <p data-testid="signin-error">{error}</p> : null}
+      {error ? (
+        <StatusMessage testId="signin-error">{error}</StatusMessage>
+      ) : null}
     </form>
   );
 }

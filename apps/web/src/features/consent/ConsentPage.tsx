@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { SiteNav } from "@/components/SiteNav";
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { listGrants, withdrawConsent, type ConsentRecord } from "@/lib/vault";
 
 export type PurposeInfo = {
@@ -99,11 +100,14 @@ export function ConsentPage() {
   }
 
   if (!ready) {
-    return <p data-testid="consent-loading">Loading…</p>;
+    return <LoadingMessage testId="consent-loading" />;
   }
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <div
+      aria-busy={busyPurpose !== null}
+      className="flex w-full max-w-2xl flex-col gap-6"
+    >
       <SiteNav />
       <p className="text-sm text-neutral-600">
         RINAVI only touches your data while the matching permission is allowed.
@@ -144,7 +148,9 @@ export function ConsentPage() {
           );
         })}
       </ul>
-      {error ? <p data-testid="consent-error">{error}</p> : null}
+      {error ? (
+        <StatusMessage testId="consent-error">{error}</StatusMessage>
+      ) : null}
     </div>
   );
 }

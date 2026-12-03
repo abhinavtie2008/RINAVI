@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { SiteNav } from "@/components/SiteNav";
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { LOCKER_PURPOSE, listCases, type CaseSummary } from "@/lib/locker";
 import { grantConsent, hasActiveGrant, listGrants } from "@/lib/vault";
 
@@ -50,16 +51,24 @@ export function CasesPage() {
 
   if (!ready) {
     return (
-      <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+      <main
+        id="main"
+        aria-busy="true"
+        className="flex w-full max-w-2xl flex-col gap-6"
+      >
         <h1 className="text-xl font-semibold">Case locker</h1>
-        <p data-testid="locker-loading">Loading…</p>
+        <LoadingMessage testId="locker-loading" />
       </main>
     );
   }
 
   if (!consentGranted) {
     return (
-      <main id="main" className="flex w-full max-w-2xl flex-col gap-4">
+      <main
+        id="main"
+        aria-busy={busy}
+        className="flex w-full max-w-2xl flex-col gap-4"
+      >
         <h1 className="text-xl font-semibold">Case locker</h1>
         <SiteNav />
         <section
@@ -79,14 +88,20 @@ export function CasesPage() {
           >
             Allow application tracking
           </button>
-          {error ? <p data-testid="locker-error">{error}</p> : null}
+          {error ? (
+            <StatusMessage testId="locker-error">{error}</StatusMessage>
+          ) : null}
         </section>
       </main>
     );
   }
 
   return (
-    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+    <main
+      id="main"
+      aria-busy={busy}
+      className="flex w-full max-w-2xl flex-col gap-6"
+    >
       <h1 className="text-xl font-semibold">Case locker</h1>
       <SiteNav />
       {cases.length === 0 ? (
@@ -125,7 +140,9 @@ export function CasesPage() {
           ))}
         </ul>
       )}
-      {error !== null ? <p data-testid="locker-error">{error}</p> : null}
+      {error !== null ? (
+        <StatusMessage testId="locker-error">{error}</StatusMessage>
+      ) : null}
     </main>
   );
 }

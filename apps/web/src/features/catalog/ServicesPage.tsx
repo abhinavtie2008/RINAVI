@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { createDraft } from "@/lib/applications";
 import {
   getService,
@@ -55,10 +56,14 @@ export function ServicesPage() {
   }
 
   return (
-    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+    <main
+      id="main"
+      aria-busy={busy}
+      className="flex w-full max-w-2xl flex-col gap-6"
+    >
       <h1 className="text-xl font-semibold">Services</h1>
       {services.length === 0 && error === null ? (
-        <p data-testid="catalog-loading">Loading…</p>
+        <LoadingMessage testId="catalog-loading" />
       ) : (
         <ul className="flex flex-col gap-2">
           {services.map((service) => (
@@ -129,7 +134,9 @@ export function ServicesPage() {
           </button>
         </section>
       ) : null}
-      {error !== null ? <p data-testid="catalog-error">{error}</p> : null}
+      {error !== null ? (
+        <StatusMessage testId="catalog-error">{error}</StatusMessage>
+      ) : null}
     </main>
   );
 }
