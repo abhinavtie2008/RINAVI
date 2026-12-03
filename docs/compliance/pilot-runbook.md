@@ -152,6 +152,25 @@ it implements that paragraph.
 | 5 | Delete the browser profile, or clear storage for the origin | Next sign-in starts clean, from a profile with no session left in it | Use a dedicated profile per session, never the facilitator's main one. Chrome and Edge hold the directory open while the browser runs, so quit it rather than forcing the delete |
 | 6 | Write the wipe line | Participant code, time, 204/503, directories remaining, export file deleted | — |
 
+**Script path, and the evidence to keep.** Steps 1 and 2 also have a command
+form, and that is the one the wipe log records:
+
+```
+scripts/wipe_session.py --user <participant-uuid>
+scripts/verify_wipe.py --user <participant-uuid>
+```
+
+`wipe_session.py` takes `--user` (or `--all` at close-out) and an optional
+`--storage-dir`; both default their storage root to `RINAVI_STORAGE_DIR`, and
+the database URL comes from `RINAVI_DATABASE_URL`. `verify_wipe.py` takes the
+same `--user` and `--storage-dir` and reads the database and the storage root
+with its own queries, not the wipe's: it is what makes the deletion provable by
+someone who did not run it. It prints every count it checked, and exits
+non-zero naming the surviving rows or files. Paste that whole output — not a
+verdict — into the wipe line for step 6. If the verifier exits non-zero, the
+session's account did not fully go: stop, do not admit the next participant,
+and treat it as the step 2 failure above.
+
 Do the deletion **before** signing out. Signing out first ends the session, and
 the account screen then asks you to sign in again — which the invite-only pilot
 (`#103`) may not allow, and which leaves the account undeleted while the
