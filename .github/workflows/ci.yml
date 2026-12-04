@@ -168,6 +168,9 @@ jobs:
       - name: Set up Buildx
         if: steps.changes.outputs.images == 'true'
         uses: docker/setup-buildx-action@v4
+      # PR builds restore the default-branch cache but do not export one:
+      # exporting per-PR buildkit caches filled the 10 GB Actions cache quota
+      # with blobs keyed to closed PR refs. Only pushes to main save the cache.
       - name: Build backend image
         if: steps.changes.outputs.images == 'true'
         uses: docker/build-push-action@v7
@@ -177,7 +180,7 @@ jobs:
           tags: rinavi-backend:ci
           load: true
           cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=backend' || '' }}
       - name: Build web image
         if: steps.changes.outputs.images == 'true'
         uses: docker/build-push-action@v7
@@ -187,7 +190,7 @@ jobs:
           tags: rinavi-web:ci
           load: true
           cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=web' || '' }}
       - name: Validate the compose file
         if: steps.changes.outputs.images == 'true'
         working-directory: infra/compose
