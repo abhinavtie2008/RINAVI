@@ -6,6 +6,7 @@ from app.core.db import async_session_factory
 from app.modules.documents import pipeline
 from app.modules.identity import service as identity_service
 from app.modules.vault.models import Document, DocumentStatus
+from app.modules.vault.storage import StorageDecryptionError
 
 
 class FakeStorage:
@@ -20,6 +21,32 @@ class FakeStorage:
 
     def purge_user(self, user_id: object) -> None:
         pass
+
+
+class UnreadableStorage(FakeStorage):
+    def read(self, user_id: object, document_id: object) -> bytes:
+        raise StorageDecryptionError("document blob failed authentication")
+
+
+async def test_unreadable_encrypted_blob_marks_the_document_instead_of_raising() -> None:
+    # A rotated key or a modified blob raises StorageEncryptionError, which is
+    # not an OSError and used to escape as a 500 on upload retry.
+    async with async_session_factory() as db:
+        user = await identity_service.get_or_create_user(db, "citizen@example.com")
+        await db.commit()
+        document = Document(
+            user_id=user.id,
+            original_filename="sealed.pdf",
+            content_type="application/pdf",
+            size_bytes=0,
+        )
+        db.add(document)
+        await db.flush()
+
+        await pipeline.process_document(db, UnreadableStorage(), document)
+
+        assert document.status == DocumentStatus.NEEDS_ATTENTION
+        assert document.note == "content_unavailable"
 
 
 async def test_extraction_failure_logs_reason_and_marks_document(
