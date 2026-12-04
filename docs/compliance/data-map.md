@@ -249,7 +249,7 @@ surprise found here for the first time.
 | The database is plaintext on local disk; blobs are ciphertext with the key on the same host | Anyone with the disk has the profile, drafts and parsed values; a whole-machine compromise gets the key too | Item 64 residual, accepted for synthetic only |
 | An Aadhaar line is still recognisable, and the number is still in the blob | The fact and the location of the line survive; the digits survive in the uploaded bytes | Item 35 residual; the extracted value itself is `[REDACTED]` |
 | Export returns only `user` + `consent_records` | A citizen cannot take documents or profile values with them | Item 65, accepted for the pilot |
-| No retention sweep, no session sweep, no audit sweep | Expired sessions and old audit rows accumulate | Item 68 |
+| No automatic retention sweep, session sweep, or audit sweep (the between-session wipe is manual) | Expired sessions, old audit rows and orphaned files accumulate until an operator wipes or retries | Item 68 |
 | Cases have no delete route | A recorded case can only be removed by deleting the account | Part 6, accepted |
 | No backup or restore drill | A disk failure loses everything; "deleted" also means gone | Item 85 |
 | Log retention depends on the host | Undefined today | Decide with hosting |

@@ -4,6 +4,8 @@ Two kinds of content live in this folder.
 
 **Project documents**: `architecture/`, `compliance/`, `discovery/`, `evaluation/`, `handbook/`, `planning/` and `services/`.
 
+For the forward-looking build sequence, see [`planning/build-masterplan.md`](planning/build-masterplan.md) and the scoped [`planning/v1-execution-plan.md`](planning/v1-execution-plan.md) (engineering/operations plan; G1 and G2 are excluded). The older [`planning/v1-checklist.md`](planning/v1-checklist.md) is a detailed historical snapshot; refresh its statuses before using it as a live tracker. `compliance/wp8-pilot-readiness.md` remains authoritative for compliance gates.
+
 **A static demo of the web UI**: the `*.html` pages and `assets/`. It is a second,
 browser-only implementation of the citizen flow (consent, vault, profile, applications,
 locker, packet) for GitHub Pages. There is no server and no build step. Everything a

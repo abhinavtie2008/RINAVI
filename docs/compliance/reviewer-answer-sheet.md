@@ -1,7 +1,7 @@
 # Reviewer answer sheet — WP2 legal/privacy review
 
 **To:** the qualified legal/privacy reviewer (not yet engaged) · **From:** the
-pilot owner · **Date:** 2026-12-04 · **Against:** `main` @ `8c51d07`
+pilot owner · **Date:** 2026-12-04 · **Against:** `main` @ `9318fe0`
 (re-stamped with the brief at each re-cut).
 
 **Companion to:** `reviewer-brief.md` (the ask). **Public:** this blank template
@@ -170,7 +170,7 @@ there is one, saying what the code must do, not how.
 | 6.2 | No admin barrier against the facilitator | Any hosted or multi-operator deployment | | |
 | 6.3 | Audit rows editable and permanent | Real documents, or an incident-response requirement | | |
 | 6.4 | No backup, so deletion is also loss | Any real document, or a promised restore | | |
-| 6.5 | No retention or session sweep | Real documents (item 68) | | |
+| 6.5 | No automatic retention or session sweep; the between-session wipe is manual (`scripts/wipe_session.py`) | Real documents (item 68) | | |
 | 6.6 | Dev sign-in creates accounts for any email | Any environment where a participant can reach it. The pilot runs invite-only instead (D10, item 103), and no session starts before that mode exists | | |
 | 6.7 | An Aadhaar line is still recognised, though the value is stored as `[REDACTED]` | Real documents (item 35 residual) | | |
 | 6.8 | Parsing inside the upload request (thread-offloaded), single worker | Concurrent users, or a job queue with a worker-level timeout | | |

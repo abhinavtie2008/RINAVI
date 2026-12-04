@@ -1,7 +1,7 @@
 # Compliance documents — what is public and what is not
 
 **Status:** repository note, not a compliance artefact. **Updated:** 2026-12-04,
-against `main` @ `8c51d07`.
+against `main` @ `9318fe0`.
 
 This folder lives in a public repository. Everything here is written to be safe
 to publish: it describes a **synthetic, assist-only** phase A pilot and carries
