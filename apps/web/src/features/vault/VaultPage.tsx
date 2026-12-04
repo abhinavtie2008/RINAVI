@@ -23,6 +23,27 @@ const STATUS_LABELS: Record<string, string> = {
   rejected: "Rejected",
 };
 
+const NOTE_LABELS: Record<string, string> = {
+  content_unavailable:
+    "The stored file could not be opened. Delete it and upload it again.",
+  ocr_not_configured:
+    "Image text recognition is not configured, so RINAVI could not read this image. Upload a text-based PDF or TXT instead.",
+  no_text_layer:
+    "No readable text was found. If this is a scan, upload a text-based PDF or TXT instead.",
+  no_fields_detected:
+    "No supported fields were found. Check that the document contains a name, address, or income line.",
+};
+
+function attentionDetail(note: string | null): string {
+  if (note === null) {
+    return "Try a text-based PDF or TXT instead.";
+  }
+  if (note.startsWith("extraction_failed:")) {
+    return "RINAVI could not read this file. Try a text-based PDF or TXT instead.";
+  }
+  return NOTE_LABELS[note] ?? "Try a text-based PDF or TXT instead.";
+}
+
 export function VaultPage() {
   const [ready, setReady] = useState(false);
   const [consentGranted, setConsentGranted] = useState(false);
@@ -30,6 +51,7 @@ export function VaultPage() {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -74,10 +96,16 @@ export function VaultPage() {
     }
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const document = await uploadDocument(file);
       setDocuments((current) => [document, ...current]);
       setFile(null);
+      setNotice(
+        document.status === "processed"
+          ? `Uploaded ${document.original_filename}. Ready to use.`
+          : `Uploaded ${document.original_filename}. ${STATUS_LABELS[document.status] ?? document.status}: ${attentionDetail(document.note)}`,
+      );
     } catch (uploadError) {
       if (uploadError instanceof ApiError && uploadError.status === 403) {
         setConsentGranted(false);
@@ -145,12 +173,22 @@ export function VaultPage() {
         <label htmlFor="document-file" className="text-sm">
           Document file
         </label>
+        <p
+          id="document-guidance"
+          data-testid="upload-guidance"
+          className="text-xs text-neutral-600"
+        >
+          Text-based PDF or TXT works best. PNG and JPEG are accepted, but
+          RINAVI has no image text recognition, so it cannot read values from
+          them yet.
+        </p>
         {/* A native file input is about 20px tall; the Q3 mobile journey needs
             a 24x24px tap target (WCAG 2.2 SC 2.5.8). */}
         <input
           id="document-file"
           type="file"
           accept=".pdf,.png,.jpg,.jpeg,.txt"
+          aria-describedby="document-guidance"
           onChange={handleFileChange}
           className="min-h-6 text-sm"
         />
@@ -179,7 +217,9 @@ export function VaultPage() {
                 <p className="font-medium">{document.original_filename}</p>
                 <p className="text-xs text-neutral-500">
                   {STATUS_LABELS[document.status] ?? document.status}
-                  {document.note ? ` — ${document.note}` : ""}
+                  {document.status === "needs_attention"
+                    ? ` — ${attentionDetail(document.note)}`
+                    : ""}
                 </p>
               </div>
               <button
@@ -194,6 +234,12 @@ export function VaultPage() {
           ))}
         </ul>
       )}
+
+      {notice ? (
+        <StatusMessage testId="vault-notice" tone="notice">
+          {notice}
+        </StatusMessage>
+      ) : null}
 
       {error ? (
         <StatusMessage testId="vault-error">{error}</StatusMessage>
