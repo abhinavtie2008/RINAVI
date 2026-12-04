@@ -101,6 +101,7 @@ describe("VaultPage", () => {
     render(<VaultPage />);
 
     const input = await screen.findByLabelText("Document file");
+    expect(input).toHaveAccessibleDescription(/has no image text recognition/);
     fireEvent.change(input, {
       target: {
         files: [
@@ -122,6 +123,47 @@ describe("VaultPage", () => {
       .mock.calls.find(([, init]) => init?.method === "POST");
     expect(uploadCall?.[1]?.body).toBeInstanceOf(FormData);
     expect(uploadCall?.[1]?.headers).toBeUndefined();
+  });
+
+  it("explains an image that needs OCR without showing the internal note", async () => {
+    const uploaded = documentRecord({
+      id: "d2",
+      original_filename: "scan.png",
+      content_type: "image/png",
+      status: "needs_attention",
+      classification: null,
+      note: "ocr_not_configured",
+      processed_at: null,
+    });
+    mockApi([
+      ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+      [
+        "/api/v1/vault/documents",
+        (init) =>
+          init?.method === "POST" ? jsonResponse(uploaded, 201) : jsonResponse([]),
+      ],
+    ]);
+
+    render(<VaultPage />);
+
+    const input = await screen.findByLabelText("Document file");
+    fireEvent.change(input, {
+      target: {
+        files: [new File(["image"], "scan.png", { type: "image/png" })],
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Upload document" }));
+
+    const row = await screen.findByTestId("document-row");
+    expect(row).toHaveTextContent("scan.png");
+    expect(row).toHaveTextContent("Needs attention");
+    expect(row).toHaveTextContent(
+      "Image text recognition is not configured"
+    );
+    expect(row).not.toHaveTextContent("ocr_not_configured");
+    expect(await screen.findByTestId("vault-notice")).toHaveTextContent(
+      "Image text recognition is not configured"
+    );
   });
 
   it("deletes a document and removes it from the list", async () => {
