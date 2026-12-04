@@ -13,12 +13,9 @@ import {
   type AccountUser,
 } from "@/lib/account";
 import { ApiError } from "@/lib/api";
+import { localIsoDate } from "@/lib/dates";
 
 const EXPORT_FILENAME = "rinavi-account-export.json";
-
-function isoDate(value: string): string {
-  return value.slice(0, 10);
-}
 
 export function AccountPage() {
   const router = useRouter();
@@ -91,7 +88,7 @@ export function AccountPage() {
       {user ? (
         <p data-testid="account-user" className="text-sm text-neutral-600">
           Signed in as <span className="font-medium">{user.email}</span>, since{" "}
-          {isoDate(user.created_at)}.
+          {localIsoDate(user.created_at)}.
         </p>
       ) : (
         <p data-testid="account-signed-out" className="text-sm text-neutral-600">

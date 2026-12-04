@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { SiteNav } from "@/components/SiteNav";
 import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
+import { localIsoDate } from "@/lib/dates";
 import { listGrants, withdrawConsent, type ConsentRecord } from "@/lib/vault";
 
 export type PurposeInfo = {
@@ -36,10 +37,6 @@ export const PURPOSES: PurposeInfo[] = [
     description: "Recording what happened to an application you filed yourself.",
   },
 ];
-
-function isoDate(value: string): string {
-  return value.slice(0, 10);
-}
 
 function activeGrant(
   grants: ConsentRecord[],
@@ -129,9 +126,9 @@ export function ConsentPage() {
               <p className="text-xs text-neutral-500">{info.description}</p>
               <p className="text-sm">
                 {active
-                  ? `Allowed on ${isoDate(active.granted_at)} (policy ${active.policy_version})`
+                  ? `Allowed on ${localIsoDate(active.granted_at)} (policy ${active.policy_version})`
                   : latest?.withdrawn_at
-                    ? `Withdrawn on ${isoDate(latest.withdrawn_at)}`
+                    ? `Withdrawn on ${localIsoDate(latest.withdrawn_at)}`
                     : "Not allowed"}
               </p>
               {active ? (
