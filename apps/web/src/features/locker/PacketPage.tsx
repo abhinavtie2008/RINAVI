@@ -27,7 +27,7 @@ export function PacketPage({ caseId }: { caseId: string }) {
   if (record === null) {
     return (
       <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
-        <h1 className="text-xl font-semibold">Packet</h1>
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Packet</h1>
         {error ? (
           <StatusMessage testId="packet-error">{error}</StatusMessage>
         ) : (
@@ -45,7 +45,7 @@ export function PacketPage({ caseId }: { caseId: string }) {
         <SiteNav />
       </div>
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{record.service_name}</h1>
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">{record.service_name}</h1>
         <p className="text-xs text-neutral-500">
           Pack {record.pack_version} · Prepared{" "}
           {new Date(record.created_at).toLocaleDateString()}

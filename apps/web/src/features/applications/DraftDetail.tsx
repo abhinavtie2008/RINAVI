@@ -265,7 +265,7 @@ export function DraftDetail({ draftId }: { draftId: string }) {
   if (draft === null) {
     return (
       <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
-        <h1 className="text-xl font-semibold">Application</h1>
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Application</h1>
         {error ? (
           <StatusMessage testId="draft-error">{error}</StatusMessage>
         ) : (
@@ -290,7 +290,7 @@ export function DraftDetail({ draftId }: { draftId: string }) {
     >
       <header className="flex flex-col gap-2">
         <div>
-          <h1 className="text-xl font-semibold">{draft.service_name}</h1>
+          <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">{draft.service_name}</h1>
           <p className="text-xs text-neutral-500">Pack {draft.pack_version}</p>
         </div>
         <div className="flex gap-2">

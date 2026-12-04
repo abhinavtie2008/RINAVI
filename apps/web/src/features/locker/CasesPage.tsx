@@ -56,7 +56,7 @@ export function CasesPage() {
         aria-busy="true"
         className="flex w-full max-w-2xl flex-col gap-6"
       >
-        <h1 className="text-xl font-semibold">Case locker</h1>
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Case locker</h1>
         <LoadingMessage testId="locker-loading" />
       </main>
     );
@@ -69,7 +69,7 @@ export function CasesPage() {
         aria-busy={busy}
         className="flex w-full max-w-2xl flex-col gap-4"
       >
-        <h1 className="text-xl font-semibold">Case locker</h1>
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Case locker</h1>
         <SiteNav />
         <section
           data-testid="consent-gate"
@@ -102,7 +102,7 @@ export function CasesPage() {
       aria-busy={busy}
       className="flex w-full max-w-2xl flex-col gap-6"
     >
-      <h1 className="text-xl font-semibold">Case locker</h1>
+      <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Case locker</h1>
       <SiteNav />
       {cases.length === 0 ? (
         <p data-testid="locker-empty" className="text-sm text-neutral-600">

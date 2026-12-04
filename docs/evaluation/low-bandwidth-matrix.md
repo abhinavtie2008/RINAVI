@@ -1,59 +1,106 @@
 # Low-bandwidth & mobile matrix (Q5)
 
-**Status:** prepared 2026-11-29 against `main` @ `b82ff70`. **Measurements: PENDING** — Chromium/Playwright and Docker are not installed in this environment, so live Slow 3G timings and transferred page weights are marked `UNKNOWN` until executed against the stack.
+**Status:** measured 2026-12-04 against a production build of `apps/web` on `main` at
+`81a37c6` plus the changes in this branch, with the local API on `http://localhost:8000`.
+The three-journey sample is complete for **Rung 1** (local loopback). Rungs 2–4 still need a
+real off-network mobile connection; one laptop on one connection cannot answer for a village.
 
-> Per project rule 6: *never a number you did not measure*. Every unmeasured timing or byte count below stays `UNKNOWN`, with the exact procedure required to settle it.
+> Per project rule 6: *never a number you did not measure*. Values below come from
+> `apps/web/e2e/low-bandwidth.spec.ts`; the optional run is skipped unless
+> `RINAVI_LOW_BANDWIDTH=1`.
 
 ## 1. Measurement configuration
 
-- **Viewport:** `360×640` CSS px (small Android phone baseline; narrower than Q3's `390×844`).
+- **Build:** `npm run build` then `npm start` (production bundle, not the dev server).
+- **Viewport:** `360×640` CSS px.
 - **Network profile (Chromium CDP `Network.emulateNetworkConditions`):**
   - Download throughput: `500 kbps` = `62,500` bytes/s
   - Upload throughput: `500 kbps` = `62,500` bytes/s
   - Latency (RTT): `400 ms`
-  - These are the numbers every row below assumes. Chrome's Slow 3G preset has changed
-    across versions (older builds used 400 kbps / 2000 ms), so the first run must record
-    the browser build and the exact CDP values it used; a run at 2000 ms RTT is a
-    different profile and needs its own rows, not a parenthetical.
-- **Client request bounds observed in code** (`apps/web/src/lib/api.ts`):
-  - Standard JSON requests (`apiFetch`): `REQUEST_TIMEOUT_MS = 30_000` (30 s)
-  - Document uploads (`apiUpload`): `UPLOAD_TIMEOUT_MS = 120_000` (120 s)
-- **Test payload:** two in-memory synthetic PDFs (`income.pdf`, `identity.pdf` from `apps/web/e2e/helpers.ts`, ~600–900 bytes each) plus a larger multi-page synthetic PDF (e.g. 2–5 MB) to stress `apiUpload`.
+  - Cache disabled; service worker bypassed.
+- **Client request bounds** (`apps/web/src/lib/api.ts`):
+  - Standard JSON requests: `REQUEST_TIMEOUT_MS = 30_000`
+  - Document uploads: `UPLOAD_TIMEOUT_MS = 120_000`
+- **Payload:** two in-memory synthetic PDFs from `apps/web/e2e/helpers.ts` (about 0.6–0.9 KB
+  each), plus a padded 5 MB PDF for the large-upload row.
+- **Timing and bytes:** wall-clock around each step, then `Network.loadingFinished`
+  `encodedDataLength` summed for every request the step made. This is **downloaded** data:
+  the HTML document, JS chunks and API responses. Request bodies are not included by that
+  CDP counter; the upload rows name their payload sizes separately. Browser-cache hits are
+  excluded because the cache is disabled.
 
-## 2. Upload-to-packet journey timing (360×640, Slow 3G)
+## 2. Upload-to-packet journey (360×640, 500 kbps, 400 ms RTT)
 
-| # | Step | Route | Measured duration (s) | Transferred weight (KB) | Pass / Watch / Fail | What settles `UNKNOWN` |
+Median of three runs. The per-run spread was under 4% for the total.
+
+| # | Step | Route | Median duration (s) | Median bytes (KB) | Requests | Verdict |
 |---|---|---|---|---|---|---|
-| 1 | Cold load & sign-in (`dev-signin`) | `/` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Run Chromium with Slow 3G throttling against compose stack and record HAR / `performance.getEntriesByType('navigation')` |
-| 2 | Open vault & grant `documents.processing` | `/vault` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure route bundle + consent grant round-trip under 400 ms RTT |
-| 3 | Upload `income.pdf` & `identity.pdf` (inline parse) | `/vault` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure `POST /api/v1/vault/documents` round-trip vs `UPLOAD_TIMEOUT_MS` (120 s) for both ~1 KB and 5 MB PDFs |
-| 4 | Open profile, grant `profile.storage`, promote & confirm 6 fields | `/profile` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure 6 sequential `POST /confirm` requests under 400 ms RTT |
-| 5 | Open applications, grant `applications.preparation`, create draft | `/applications` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure route + `GET /catalog/services` + `POST /applications/drafts` |
-| 6 | Fill purpose, fill 3 evidence groups (2 PDFs), toggle `#declaration`, complete draft | `/applications/[id]` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure 5 sequential mutations under 400 ms RTT; check 30 s `REQUEST_TIMEOUT_MS` headroom |
-| 7 | Open case & view printable packet | `/locker/[id]/packet` | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Measure cold-cache packet render + horizontal overflow at `360×640` |
-| **Total** | **End-to-end journey (target ≤ 25–30 min pilot budget)** | — | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Sum of measured steps on 1 run + median of 3 runs |
+| 1 | Cold load and dev sign-in | `/` | 7.2 | 306 | 32 | Pass |
+| 2 | Open vault and grant `documents.processing` | `/vault` | 7.0 | 298 | 31 | Pass |
+| 3 | Upload `income.pdf` and `identity.pdf` (about 1.6 KB up) | `/vault` | 2.0 | 1.8 down | 2 | Pass |
+| 4 | Open profile, grant `profile.storage`, promote and confirm six values | `/profile` | 13.5 | 307 | 47 | Pass |
+| 5 | Open applications, grant `applications.preparation`, create draft | `/applications` | 9.4 | 317 | 42 | Pass |
+| 6 | Fill purpose, attach three evidence groups, declare, complete draft | `/applications/[id]` | 6.5 | 28.6 | 15 | Pass |
+| 7 | Grant tracking, open case and printable packet | `/locker/[id]/packet` | 4.4 | 42.5 | 14 | Pass |
+| **Total** | **End-to-end journey (pilot budget 25–30 min)** | — | **49.9** | **1,301 down** | **183** | **Pass** |
+
+The packet page had `scrollWidth === innerWidth === 360`, so the final route does not
+introduce horizontal overflow at the measured width.
+
+### 5 MB upload
+
+| Payload | Duration (s) | Transferred | Verdict |
+|---|---|---|---|
+| Padded 5 MB PDF, one upload | 87.3 | 5,120 KB up + 0.9 KB down | **Watch** |
+
+The 5 MB row is one run, not a three-run median, because its purpose is the 120 s
+`UPLOAD_TIMEOUT_MS` ceiling rather than journey variance. At 500 kbps the transfer alone is
+about 84 s, and the measured request took 87.3 s including parse and framing. That passes,
+but leaves only 33 s of headroom. At 400 kbps the same body needs about 105 s before parsing,
+which is too close to the ceiling to promise. Keep the 120 s ceiling, keep the 10 MB upload
+cap, and do not lower either without a new measurement at the pilot's actual uplink speed.
+
+The full journey with the 5 MB fixture took 138.6 s and 1,301 KB down (plus the 5 MB upload),
+still far inside the 25–30 minute pilot budget.
 
 ## 3. Known code-level bandwidth observations
 
-These facts are directly observed in the codebase (not estimated timings):
+These are observations from the codebase, separate from the measured timings:
 
-1. **Sequential mutations add RTT multiples.** On `/profile`, clicking `Confirm` sends one `POST` per value (`6` sequential clicks); on `/applications/[id]`, saving `purpose`, attaching 3 evidence groups, and checking `#declaration` are `5` separate sequential requests. At 400–2000 ms RTT, each click waits a full RTT while buttons enter `busy` state.
-2. **Inline PDF parsing shares the upload timeout.** `POST /api/v1/vault/documents` runs `process_document` inline during the upload request (`v1-checklist.md` item 33) against a 120 s client `UPLOAD_TIMEOUT_MS`. On a slow uplink with a multi-MB PDF, upload transfer time + parse time both count toward that 120 s ceiling.
-3. **No third-party CDN assets.** CSP (`apps/web/next.config.ts`) and `apps/web/src/app/layout.tsx` serve self-hosted assets only (`'self'`), avoiding external font/script stalls on restricted networks.
+1. **Sequential mutations add RTT multiples.** `/profile` sends one `POST` per confirmed
+   value, and the draft sends separate requests for purpose, three evidence attachments and
+   the declaration. At 400 ms RTT each click waits a full RTT while the control is busy.
+2. **Inline PDF parsing shares the upload timeout.** `POST /api/v1/vault/documents` parses
+   during the upload request, so transfer time and parse time both count against 120 s.
+3. **No third-party CDN assets.** CSP and the layout serve self-hosted assets only, so a
+   restricted network does not add a font or script stall to every page.
 
 ## 4. Verdict per D1 hosting rung (`ADR-0004`)
 
-| Rung | Topology | Verdict | Evidence / Condition |
+| Rung | Topology | Verdict | Evidence / condition |
 |---|---|---|---|
-| **Rung 1** | Local loopback compose stack | `UNKNOWN` | Not run with Slow 3G CDP throttling yet; establish baseline first |
-| **Rung 2** | Cloudflare Tunnel on operator machine | `UNKNOWN` | Operator residential uplink adds an asymmetric hop before participant Slow 3G; **one device on one connection cannot answer for a village** — must test from a real off-network mobile connection (also required by G4) |
-| **Rung 3** | Oracle Cloud Always Free VM (Mumbai/Hyderabad) + reverse proxy | `UNKNOWN` | Removes operator uplink bottleneck; proxy timeouts must be configured ≥ `30 s` request / `120 s` upload (`ADR-0004`) |
-| **Rung 4** | Paid VM or managed PaaS | `UNKNOWN` | Reached only post-pilot after processor review (`ADR-0004`); CDN edge caching can reduce static JS weight |
+| **Rung 1** | Local loopback compose stack | **Pass for the measured journey; Watch on 5 MB uploads** | 49.9 s and 1.3 MB downloaded end-to-end at 500 kbps / 400 ms RTT; a 5 MB upload took 87.3 s of the 120 s ceiling |
+| **Rung 2** | Cloudflare Tunnel on operator machine | `UNKNOWN` | The operator's residential uplink adds an asymmetric hop before the participant's Slow 3G. Must be measured from a real off-network phone, not this laptop. |
+| **Rung 3** | Oracle Cloud Always Free VM (Mumbai/Hyderabad) + reverse proxy | `UNKNOWN` | Proxy timeouts must be at least 30 s request / 120 s upload (`ADR-0004`); measure from the same off-network phone. |
+| **Rung 4** | Paid VM or managed PaaS | `UNKNOWN` | Reached only after the pilot and processor review; CDN edge caching may reduce static JS weight. |
 
-## 5. How to run and populate this matrix
+Rung 1 passing does **not** promote Rung 2. It establishes that the application itself is not
+the bottleneck on a constrained link; the operator uplink and the mobile radio remain
+unmeasured.
 
-Once Docker and Node 24 are available:
+## 5. How to reproduce
 
-1. Boot the compose stack: `docker compose -f infra/compose/compose.yaml up --build -d --wait`.
-2. Run Chrome DevTools / Playwright with `viewport: { width: 360, height: 640 }` and CDP `Network.emulateNetworkConditions({ offline: false, latency: 400, downloadThroughput: 62500, uploadThroughput: 62500 })` (62,500 B/s = 500 kbps; 51,200 B/s is the older 400 kbps preset and must not be mixed in).
-3. Record transferred bytes from the Network tab (disable cache for cold-load rows) and wall-clock seconds per step, then replace `UNKNOWN` cells with dated measurements (`YYYY-MM-DD`, device, location, carrier).
+```powershell
+cd apps/web
+npm run build
+npm start
+# in another terminal
+$env:RINAVI_LOW_BANDWIDTH='1'
+npx playwright test e2e/low-bandwidth.spec.ts
+# optional 5 MB row
+$env:RINAVI_LOW_BANDWIDTH_LARGE='1'
+npx playwright test e2e/low-bandwidth.spec.ts
+```
+
+The run writes `apps/web/test-results/low-bandwidth-results.json` and prints the same JSON.
+Record the date, browser build, device and network in this file when the Rung 2/3 runs happen.

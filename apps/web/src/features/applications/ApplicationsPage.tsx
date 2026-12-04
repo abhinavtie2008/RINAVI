@@ -114,7 +114,7 @@ export function ApplicationsPage() {
         aria-busy="true"
         className="flex w-full max-w-2xl flex-col gap-6"
       >
-        <h1 className="text-xl font-semibold">Applications</h1>
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Applications</h1>
         <LoadingMessage testId="applications-loading" />
       </main>
     );
@@ -127,7 +127,7 @@ export function ApplicationsPage() {
         aria-busy={busy}
         className="flex w-full max-w-2xl flex-col gap-4"
       >
-        <h1 className="text-xl font-semibold">Applications</h1>
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Applications</h1>
         <SiteNav />
         <section
           data-testid="consent-gate"
@@ -208,7 +208,7 @@ export function ApplicationsPage() {
       aria-busy={busy}
       className="flex w-full max-w-2xl flex-col gap-6"
     >
-      <h1 className="text-xl font-semibold">Applications</h1>
+      <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Applications</h1>
       <SiteNav />
       <div className="flex items-end gap-2">
         <label htmlFor="service-picker" className="text-sm">
