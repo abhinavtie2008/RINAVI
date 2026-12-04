@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
+from app.core.timestamps import UtcDatetime
 from app.modules.consent.purposes import CONSENT_PURPOSES
 
 _ACCEPTED_PURPOSES = ", ".join(CONSENT_PURPOSES)
@@ -33,5 +33,5 @@ class ConsentRecordOut(BaseModel):
     id: uuid.UUID
     purpose: str
     policy_version: str
-    granted_at: datetime
-    withdrawn_at: datetime | None
+    granted_at: UtcDatetime
+    withdrawn_at: UtcDatetime | None

@@ -1,8 +1,9 @@
 import uuid
-from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
+
+from app.core.timestamps import UtcDatetime
 
 
 class DraftValueOut(BaseModel):
@@ -28,8 +29,8 @@ class DraftOut(BaseModel):
     document_links: dict[str, list[str]]
     declaration_confirmed: bool
     validation: list[ValidationIssueOut]
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class DraftCreateIn(BaseModel):

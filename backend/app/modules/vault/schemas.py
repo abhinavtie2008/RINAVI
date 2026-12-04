@@ -1,7 +1,8 @@
 import uuid
-from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
+
+from app.core.timestamps import UtcDatetime
 
 
 class DocumentOut(BaseModel):
@@ -14,8 +15,8 @@ class DocumentOut(BaseModel):
     status: str
     classification: str | None
     note: str | None
-    created_at: datetime
-    processed_at: datetime | None
+    created_at: UtcDatetime
+    processed_at: UtcDatetime | None
 
 
 class ExtractedFieldOut(BaseModel):

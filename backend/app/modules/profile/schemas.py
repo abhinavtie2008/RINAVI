@@ -1,8 +1,9 @@
 import uuid
-from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.timestamps import UtcDatetime
 
 
 class PromoteRequest(BaseModel):
@@ -25,4 +26,4 @@ class ProfileValueOut(BaseModel):
     confidence: str | None
     stale_reason: str | None
     correction_history: list[dict[str, Any]]
-    updated_at: datetime
+    updated_at: UtcDatetime
