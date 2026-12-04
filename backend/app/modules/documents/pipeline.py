@@ -15,7 +15,7 @@ from app.modules.documents.extraction import (
 from app.modules.documents.models import ExtractedField
 from app.modules.identity.models import utcnow
 from app.modules.vault.models import Document, DocumentStatus
-from app.modules.vault.storage import StorageBackend
+from app.modules.vault.storage import StorageBackend, StorageEncryptionError
 
 logger = logging.getLogger(__name__)
 
@@ -28,9 +28,11 @@ async def process_document(
     document.status = DocumentStatus.PROCESSING
     try:
         data = storage.read(document.user_id, document.id)
-    except OSError as exc:
+    except (OSError, StorageEncryptionError) as exc:
         # A record can outlive its bytes (an interrupted delete, a lost
-        # volume). Report that state rather than failing the whole request.
+        # volume), or its bytes can no longer be opened (a rotated key, a
+        # modified file, a blob moved between documents). Report that state
+        # rather than failing the whole request with a 500.
         logger.error(
             "Document content unreadable for %s: %s",
             document.id,

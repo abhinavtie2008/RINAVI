@@ -11,6 +11,8 @@ from app.core.db import async_session_factory
 from app.main import app
 from app.modules.audit.models import AuditEvent
 from app.modules.documents.models import ExtractedField
+from app.modules.vault import routes as vault_routes
+from app.modules.vault.storage import StorageDecryptionError
 from tests.factories import make_multipage_pdf, make_text_pdf
 
 API = "/api/v1"
@@ -403,3 +405,33 @@ async def test_processed_event_is_audited() -> None:
         processed = [e for e in events if e.action == "document.processed"]
         assert len(processed) == 1
         assert processed[0].details["classification"] == "income"
+
+
+class _SealedStorage:
+    """Stands in for a vault whose blobs no longer open under the current key."""
+
+    def read(self, user_id: uuid.UUID, document_id: uuid.UUID) -> bytes:
+        raise StorageDecryptionError("document blob failed authentication")
+
+
+async def test_unreadable_blob_gives_503_on_download_and_needs_attention_on_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        await allow_documents(client)
+        uploaded = await upload(
+            client, name="income.txt", content=INCOME_TEXT.encode(), content_type="text/plain"
+        )
+        document_id = uploaded.json()["id"]
+
+        monkeypatch.setattr(vault_routes, "get_storage", lambda: _SealedStorage())
+
+        content = await client.get(f"{API}/vault/documents/{document_id}/content")
+        assert content.status_code == 503
+        assert "could not be read" in content.json()["detail"]
+
+        retried = await client.post(f"{API}/vault/documents/{document_id}/retry")
+        assert retried.status_code == 200
+        assert retried.json()["status"] == "needs_attention"
+        assert retried.json()["note"] == "content_unavailable"
