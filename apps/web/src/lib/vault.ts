@@ -25,6 +25,9 @@ export type ConsentRecord = {
   policy_version: string;
   granted_at: string;
   withdrawn_at: string | null;
+  // False once the policy version has moved on since this grant. Optional so an
+  // older API response still reads as current.
+  is_current_policy?: boolean;
 };
 
 export const DOCUMENTS_PURPOSE = "documents.processing";
@@ -65,5 +68,12 @@ export function hasActiveGrant(
   grants: ConsentRecord[],
   purpose: string
 ): boolean {
-  return grants.some((g) => g.purpose === purpose && g.withdrawn_at === null);
+  // The API only honours a grant for the current policy version, so a grant
+  // made under an older one must read as "not granted" and offer a new grant.
+  return grants.some(
+    (g) =>
+      g.purpose === purpose &&
+      g.withdrawn_at === null &&
+      g.is_current_policy !== false
+  );
 }

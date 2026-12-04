@@ -1,5 +1,7 @@
+import pytest
 from httpx import ASGITransport, AsyncClient, Cookies
 
+from app.core.config import get_settings
 from app.main import app
 from app.modules.consent.purposes import CONSENT_PURPOSES
 
@@ -35,6 +37,26 @@ async def test_grant_then_list_shows_active_record() -> None:
         listed = await client.get("/api/v1/consent/grants")
         assert listed.status_code == 200
         assert [r["id"] for r in listed.json()] == [body["id"]]
+
+
+async def test_grants_report_whether_they_are_for_the_current_policy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with make_client() as client:
+        await sign_in(client, "citizen@example.com")
+        granted = await client.post(
+            "/api/v1/consent/grants", json={"purpose": "documents.processing"}
+        )
+        assert granted.json()["is_current_policy"] is True
+
+        monkeypatch.setattr(get_settings(), "consent_policy_version", "2.0")
+        listed = await client.get("/api/v1/consent/grants")
+        assert [r["is_current_policy"] for r in listed.json()] == [False]
+
+        regranted = await client.post(
+            "/api/v1/consent/grants", json={"purpose": "documents.processing"}
+        )
+        assert regranted.json()["is_current_policy"] is True
 
 
 async def test_withdraw_marks_record_then_regrant_creates_new_record() -> None:
