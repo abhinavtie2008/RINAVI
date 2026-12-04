@@ -1,8 +1,8 @@
 import uuid
-from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.core.timestamps import UtcDatetime
 from app.modules.consent.schemas import ConsentRecordOut
 
 
@@ -16,7 +16,7 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     display_name: str
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class AccountExport(BaseModel):

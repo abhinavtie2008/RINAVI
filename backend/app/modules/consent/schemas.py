@@ -1,9 +1,16 @@
 import uuid
-from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    StringConstraints,
+    computed_field,
+    field_validator,
+)
 
+from app.core.config import get_settings
+from app.core.timestamps import UtcDatetime
 from app.modules.consent.purposes import CONSENT_PURPOSES
 
 _ACCEPTED_PURPOSES = ", ".join(CONSENT_PURPOSES)
@@ -33,5 +40,15 @@ class ConsentRecordOut(BaseModel):
     id: uuid.UUID
     purpose: str
     policy_version: str
-    granted_at: datetime
-    withdrawn_at: datetime | None
+    granted_at: UtcDatetime
+    withdrawn_at: UtcDatetime | None
+
+    @computed_field
+    @property
+    def is_current_policy(self) -> bool:
+        """Whether this grant is for the policy version in force now.
+
+        The consent guard only honours grants for the current version, so the
+        web app reads this instead of treating every unwithdrawn grant as live.
+        """
+        return self.policy_version == get_settings().consent_policy_version

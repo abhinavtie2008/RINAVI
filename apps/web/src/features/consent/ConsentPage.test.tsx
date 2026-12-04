@@ -78,6 +78,25 @@ describe("ConsentPage", () => {
     expect(screen.getAllByRole("button", { name: "Withdraw" })).toHaveLength(1);
   });
 
+  it("does not treat a grant for an older policy version as allowed", async () => {
+    mockApi([
+      [
+        "/api/v1/consent/grants",
+        () =>
+          jsonResponse([
+            { ...ACTIVE_GRANT, policy_version: "0.9", is_current_policy: false },
+          ]),
+      ],
+    ]);
+
+    render(<ConsentPage />);
+
+    expect(await screen.findByTestId("consent-documents.processing")).toHaveTextContent(
+      "Not allowed"
+    );
+    expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
+  });
+
   it("withdraws an active grant and shows the withdrawal date", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     const withdrawHandler = vi.fn(() => jsonResponse(WITHDRAWN_GRANT));
