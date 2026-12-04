@@ -81,7 +81,10 @@ async def revoke_session(db: AsyncSession, token: str) -> uuid.UUID | None:
         select(Session).where(Session.token_hash == hash_token(token))
     )
     session = result.scalar_one_or_none()
-    if session is not None:
+    # A session that is already revoked keeps its original revoked_at and
+    # reports nothing, so replaying a stale cookie cannot rewrite the time of
+    # the real sign-out or add a second "signed out" audit event.
+    if session is not None and session.revoked_at is None:
         session.revoked_at = utcnow()
         await db.flush()
         return session.user_id
