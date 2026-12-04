@@ -115,3 +115,32 @@ async def test_dev_signin_and_logout_emit_audit_events() -> None:
         assert str(signed_out[0].actor_user_id) == user_id
         assert signed_out[0].resource_type == "user"
         assert signed_out[0].resource_id == user_id
+
+
+async def test_logout_replayed_with_a_revoked_cookie_changes_nothing() -> None:
+    from sqlalchemy import select
+
+    from app.core.db import async_session_factory
+    from app.modules.audit.models import AuditEvent
+    from app.modules.identity.models import Session
+
+    async with make_client() as client:
+        signin = await client.post(
+            "/api/v1/auth/dev-signin", json={"email": "citizen@example.com"}
+        )
+        token = signin.cookies.get("rinavi_session")
+        assert token
+        await client.post("/api/v1/auth/logout")
+
+        async with async_session_factory() as db:
+            first = (await db.execute(select(Session.revoked_at))).scalar_one()
+        assert first is not None
+
+        client.cookies.set("rinavi_session", token, domain="test")
+        again = await client.post("/api/v1/auth/logout")
+        assert again.status_code == 204
+
+    async with async_session_factory() as db:
+        assert (await db.execute(select(Session.revoked_at))).scalar_one() == first
+        events = (await db.execute(select(AuditEvent))).scalars().all()
+        assert len([e for e in events if e.action == "identity.signed_out"]) == 1
