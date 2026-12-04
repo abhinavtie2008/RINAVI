@@ -59,13 +59,13 @@ Compose demo, and backend/PostgreSQL/web/Docker CI. Important remaining facts:
 
 ## Implementation and evidence index
 
-Checked 2026-12-04 against `main` @ `9318fe0`. **Owner role** names the accountable role, not a claim that a named person is currently available: `.github/CODEOWNERS` names only `@abhinavtie2008`, and names in older operational documents are historical until reconfirmed.
+Checked 2026-12-04 against `main` @ `81a37c6`. **Owner role** names the accountable role, not a claim that a named person is currently available: `.github/CODEOWNERS` names only `@abhinavtie2008`, and names in older operational documents are historical until reconfirmed.
 
 | Work package | Owner role | Depends on | Evidence location | Status |
 |---|---|---|---|---|
 | 0. Baseline and ownership | Owner + Engineering | — | This plan; `v1-checklist.md`; `wp8-pilot-readiness.md` | **DONE** — this reconciliation |
-| 1A. Browser journeys | Engineering | 0 | `apps/web/e2e/`; `.github/workflows/ci.yml` | **PARTIAL** — eight journey tests (one axe scan, one mobile journey); unsupported-file/parse-failure, owner-isolation and retry journeys are not covered |
-| 1B. Accessibility, responsive, low bandwidth | Engineering | 0 | `docs/evaluation/accessibility-audit.md`; `low-bandwidth-matrix.md`; `apps/web/e2e/accessibility.spec.ts` | **PARTIAL** — automated axe covers four primary pages; the 2026-11-28 manual audit is stale and keyboard/zoom/slow-network evidence is incomplete |
+| 1A. Browser journeys | Engineering | 0 | `apps/web/e2e/`; `.github/workflows/ci.yml` | **DONE** — full journey, consent isolation, erasure, export/rate limit, unsupported/parse-failure, owner-isolation and retry journeys |
+| 1B. Accessibility, responsive, low bandwidth | Engineering | 0 | `docs/evaluation/accessibility-audit.md`; `low-bandwidth-matrix.md`; `apps/web/e2e/accessibility.spec.ts`; `keyboard-journey.spec.ts` | **PARTIAL** — axe zero on all 11 routes, full keyboard journey except the OS picker, 320/390 reflow, and Rung 1 Slow 3G measured; manual screen reader, print, offline and long-string checks remain |
 | 1C. Feature boundaries and content | Owner + Engineering | 0 | `apps/web` copy; `docs/services/`; `portal-permission-register.md` | **PARTIAL** — "NOT a submission" is present; OCR/image limitation and official-source checks remain |
 | 2A. Case and profile erasure | Engineering | 0; owner decision on audit retention | `backend/app/modules/locker`; `backend/app/modules/profile`; `data-map.md` §8 | **PENDING** — drafts can be deleted; cases and confirmed profile values cannot |
 | 2B. Purpose-route matrix | Engineering | Owner decision on Q1–Q3 | Backend consent tests; `wp8-pilot-readiness.md` | **PARTIAL** — purpose gates tested; the disputed completion/promotion interpretation remains open |

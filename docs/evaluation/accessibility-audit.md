@@ -13,7 +13,7 @@ documents and no portal contact.
 |---|---|---|
 | axe-core | 4.14.1 through `@axe-core/playwright` | `apps/web/e2e/accessibility.spec.ts`, WCAG tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22a`, `wcag22aa` |
 | Playwright | 1.65.1 | Chromium, the running app, one worker |
-| Keyboard | Playwright keyboard events | `apps/web/e2e/keyboard.spec.ts`: Tab/Enter only for sign-in, skip link and the document-consent gate |
+| Keyboard | Playwright keyboard events | `apps/web/e2e/keyboard.spec.ts` (sign-in, skip link, consent) and `apps/web/e2e/keyboard-journey.spec.ts` (upload → profile → draft → packet), all Tab/Enter/Space |
 | Reflow / tap targets | Playwright viewports | `apps/web/e2e/citizen-flow.mobile.spec.ts` at `390x844` and `320x640` (WCAG 1.4.10 reflow) |
 
 The axe run covers every top-level route and the three object routes: `/`, `/catalog`,
@@ -33,15 +33,15 @@ zero at every impact level.
 |---|---|---|---|---|
 | `/` | 0 | yes | yes | sign-in completed with Tab/Enter |
 | `/catalog` | 0 | yes | yes | axe only |
-| `/applications` | 0 | yes | yes | axe only |
+| `/applications` | 0 | yes | yes | keyboard consent, service picker and start button |
 | `/locker` | 0 | yes | yes | axe only |
 | `/vault` | 0 | yes | yes | skip link, consent gate, upload; reflow 320 |
-| `/profile` | 0 | yes | yes | reflow 320 |
+| `/profile` | 0 | yes | yes | keyboard promote and six confirms; reflow 320 |
 | `/consent` | 0 | yes | yes | axe only |
 | `/account` | 0 | yes | yes | axe only |
-| `/applications/<draft>` | 0 | yes | yes | reflow 320, declaration checkbox inside viewport |
-| `/locker/<case>` | 0 | yes | yes | axe only |
-| `/locker/<case>/packet` | 0 | yes | yes | reflow 320 |
+| `/applications/<draft>` | 0 | yes | yes | keyboard purpose, three attachments, declaration and completion; reflow 320 |
+| `/locker/<case>` | 0 | yes | yes | keyboard tracking consent |
+| `/locker/<case>/packet` | 0 | yes | yes | reflow 320; opened with Enter |
 
 The 320 px run is the reflow check: 320 CSS px is what 400% zoom leaves in a 1280 px
 window. It also enforces the 24x24 px tap-target floor at the narrower width.
@@ -103,7 +103,7 @@ AA failure.
 
 | Item | Criterion | Why it is manual | Owner | Expiry |
 |---|---|---|---|---|
-| Full keyboard walkthrough: upload → review/promote → draft → packet → case | 2.1.1, 2.4.3, 2.4.7 | The OS file picker is outside the browser; `keyboard.spec.ts` covers sign-in, skip link and the consent gate | Owner | Before G4 |
+| Operating-system file picker | 2.1.1 | The native picker is outside the browser; the labelled input and the upload/attach buttons are keyboard-driven, but choosing the file is injected in the test | Owner | Before G4 |
 | Screen-reader pass with NVDA and VoiceOver | 1.3.1, 4.1.2 | Requires a human listening to the announcements; the DOM roles are verified, not heard | Owner | Before G4 |
 | Print preview of `/locker/<case>/packet` | print-only layout | Browser print rendering is not exercised by axe | Engineering | Before G4 |
 | Text-spacing override (1.4.12) | 1.4.12 | Not measured with a user stylesheet | Engineering | Before G4 |
@@ -122,22 +122,21 @@ The recorded bar is WCAG 2.2 AA on the primary pages plus keyboard traversal. On
 tested routes:
 
 - Automated axe: **zero violations at every impact level on all eleven routes**.
-- Keyboard: sign-in, skip link and consent gate pass; the full journey and the OS file
-  picker remain manual.
+- Keyboard: sign-in, skip link, consent, upload, profile promote/confirm, draft, packet and
+  case tracking all pass with Tab/Enter/Space. Only the native OS file picker is manual.
 - Reflow: the 390x844 and 320x640 journeys pass on vault, profile, draft and packet with no
   horizontal overflow and no undersized tap targets. The other routes were axe-scanned but
   not included in the mobile journey.
 
-This is enough to claim the automated, keyboard-control and reflow evidence above. It is
-**not** a claim of full WCAG 2.2 AA conformance: the full keyboard walkthrough, the
-screen-reader pass and the OS-picker journey remain manual, and F6 remains an improvement
-rather than a failure.
+This is enough to claim the automated, keyboard and reflow evidence above. It is **not** a
+claim of full WCAG 2.2 AA conformance: the screen-reader pass, the OS-picker journey and the
+print check remain manual, and F6 remains an improvement rather than a failure.
 
 ## Reproduce
 
 ```powershell
 cd apps/web
 npx playwright test e2e/accessibility.spec.ts
-npx playwright test e2e/keyboard.spec.ts
+npx playwright test e2e/keyboard.spec.ts e2e/keyboard-journey.spec.ts
 npx playwright test e2e/citizen-flow.mobile.spec.ts
 ```
