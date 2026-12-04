@@ -67,13 +67,18 @@ export function DraftDetail({ draftId }: { draftId: string }) {
   useEffect(() => {
     async function load() {
       try {
-        const [loadedDraft, loadedDocuments] = await Promise.all([
-          getDraft(draftId),
-          listDocuments(),
-        ]);
+        const loadedDraft = await getDraft(draftId);
         setDraft(loadedDraft);
         setSuggestedLinks(readSuggestedLinks(loadedDraft.id));
-        setDocuments(loadedDocuments);
+        try {
+          setDocuments(await listDocuments());
+        } catch {
+          // The document list is optional. A draft can exist without document
+          // processing consent, and failing to list the vault (for example a
+          // 403 because that consent was never granted) must not hide the
+          // draft itself.
+          setDocuments([]);
+        }
       } catch {
         setError("Could not load the draft.");
       }
