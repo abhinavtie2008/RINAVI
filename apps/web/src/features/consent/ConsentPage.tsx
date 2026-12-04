@@ -38,12 +38,18 @@ export const PURPOSES: PurposeInfo[] = [
   },
 ];
 
+// Mirrors hasActiveGrant() in @/lib/vault: a grant recorded under an older
+// policy version is not live consent, so it must not show as allowed here
+// either. Keep the two predicates in step.
 function activeGrant(
   grants: ConsentRecord[],
   purpose: string
 ): ConsentRecord | undefined {
   return grants.find(
-    (grant) => grant.purpose === purpose && grant.withdrawn_at === null
+    (grant) =>
+      grant.purpose === purpose &&
+      grant.withdrawn_at === null &&
+      grant.is_current_policy !== false
   );
 }
 
