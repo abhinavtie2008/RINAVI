@@ -1,9 +1,10 @@
 import uuid
-from datetime import date, datetime
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
+from app.core.timestamps import UtcDatetime
 from app.modules.applications.schemas import DraftOut
 
 
@@ -11,7 +12,7 @@ class CaseEventOut(BaseModel):
     id: uuid.UUID
     type: str
     payload: dict[str, Any]
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class CaseSummaryOut(BaseModel):
@@ -20,7 +21,7 @@ class CaseSummaryOut(BaseModel):
     service_name: str
     status: str
     reference_number: str | None
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class CaseOut(CaseSummaryOut):
@@ -29,7 +30,7 @@ class CaseOut(CaseSummaryOut):
     acknowledgement_number: str | None
     deadline_at: date | None
     outcome_notes: str | None
-    updated_at: datetime
+    updated_at: UtcDatetime
     events: list[CaseEventOut]
     packet_snapshot: dict[str, Any]
 

@@ -29,6 +29,8 @@ async def test_grant_then_list_shows_active_record() -> None:
         assert body["purpose"] == "documents.processing"
         assert body["policy_version"] == "1.0"
         assert body["withdrawn_at"] is None
+        # Stored as naive UTC, so the API must say so or a browser reads it as local time.
+        assert body["granted_at"].endswith("Z")
 
         listed = await client.get("/api/v1/consent/grants")
         assert listed.status_code == 200
