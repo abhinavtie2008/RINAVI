@@ -16,7 +16,7 @@ from app.modules.documents.pipeline import process_document
 from app.modules.profile import service as profile_service
 from app.modules.vault import schemas, service, validation
 from app.modules.vault.models import DocumentStatus
-from app.modules.vault.storage import get_storage
+from app.modules.vault.storage import StorageEncryptionError, get_storage
 
 logger = logging.getLogger(__name__)
 
@@ -196,6 +196,19 @@ async def document_content(
         data = get_storage().read(user.id, document.id)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND) from exc
+    except StorageEncryptionError as exc:
+        # Wrong or missing key, a modified file, or a blob moved to another
+        # document. Class only in the log: the message names no content, but
+        # the pattern elsewhere in this module is to keep it that way.
+        logger.error(
+            "Document content unreadable for %s: %s",
+            document.id,
+            exc.__class__.__name__,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Document content could not be read; try again later",
+        ) from exc
     return Response(
         content=data,
         media_type=document.content_type,
