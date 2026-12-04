@@ -132,6 +132,55 @@ async def test_record_event_acknowledged_and_outcome_update_columns() -> None:
         assert case.outcome_notes == "Certificate issued."
 
 
+async def test_blank_values_keep_what_is_already_recorded() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        case = await make_case(db, user)
+        await record_event(db, case, "submitted", {"reference_number": "REF-123"})
+        await record_event(db, case, "acknowledged", {"acknowledgement_number": "ACK-9"})
+        await record_event(db, case, "outcome_received", {"outcome_notes": "Issued."})
+
+        await record_event(db, case, "submitted", {"reference_number": None})
+        await record_event(db, case, "acknowledged", {"acknowledgement_number": None})
+        await record_event(db, case, "outcome_received", {"outcome_notes": None})
+
+        assert case.reference_number == "REF-123"
+        assert case.acknowledgement_number == "ACK-9"
+        assert case.outcome_notes == "Issued."
+
+        await record_event(db, case, "submitted", {"reference_number": "REF-456"})
+        assert case.reference_number == "REF-456"
+
+
+async def test_a_late_submitted_event_does_not_move_the_case_backwards() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        case = await make_case(db, user)
+        await record_event(db, case, "acknowledged", {"acknowledgement_number": "ACK-9"})
+        await record_event(db, case, "outcome_received", {"outcome_notes": "Issued."})
+
+        await record_event(db, case, "submitted", {"reference_number": "REF-1"})
+        assert case.status == "outcome_received"
+        assert case.reference_number == "REF-1"
+
+        await record_event(db, case, "acknowledged", {"acknowledgement_number": None})
+        assert case.status == "outcome_received"
+
+
+async def test_progress_resumes_from_abandoned_and_uncertain() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        case = await make_case(db, user)
+        await record_event(db, case, "abandoned", {})
+
+        await record_event(db, case, "submitted", {"reference_number": "REF-1"})
+        assert case.status == "submitted"
+
+        await record_event(db, case, "uncertain", {})
+        await record_event(db, case, "acknowledged", {"acknowledgement_number": "ACK-1"})
+        assert case.status == "acknowledged"
+
+
 async def test_record_event_abandoned_and_uncertain_update_status() -> None:
     async with async_session_factory() as db:
         user = await make_user(db)
