@@ -1,0 +1,366 @@
+# RINAVI V1 execution plan — engineering and operations
+
+**Status:** proposed execution plan. **Baseline checked:** 2026-12-04,
+`origin/main` at `9318fe0`. No open GitHub PRs or issues were reported at the
+check. Main CI had 14 successful check runs and one push-event E2E skip; the skip
+is not an E2E pass.
+
+**Scope:** finish the engineering, security, product-quality and operational
+work identified for RINAVI V1, maintaining the Assist-only, synthetic-data
+boundary. **G1 (discovery evidence) and G2 (qualified legal/privacy review) are
+intentionally excluded from this plan.** Their exclusion does not mark them
+complete, waive them, or authorize sessions. This plan is not a launch approval.
+
+**Authority:** `docs/compliance/wp8-pilot-readiness.md` remains authoritative for
+compliance decisions; the applicable runbook remains authoritative for pilot
+operations. This plan provides execution order, technical acceptance criteria,
+and evidence expectations. Historical V1 checklist entries must be verified
+before reuse.
+
+## V1 definition and constraints
+
+For this plan, “V1” means a reliable, accessible, tested **Assist-only** product
+for one Delhi income-certificate workflow, plus the technical and operational
+preparation for a controlled synthetic pilot. The citizen reviews and submits
+through official channels. The plan does not add a second service or change the
+portal-access level.
+
+Always keep these constraints:
+
+- Synthetic fixtures and SPECIMEN documents only. No real personal documents,
+  Aadhaar data, portal credentials, OTPs, CAPTCHA solutions, or participant
+  records in development, tests, the public repository, or third-party AI tools.
+- No runtime LLM for extraction, validation, consent, eligibility, or
+  submission.
+- No portal scraping, session access, browser extension, automated fill, or
+  submission by RINAVI.
+- No minors in the planned pilot; preserve the existing adults-only screen.
+- A feature or green CI run does not clear a human-owned gate.
+
+## Current starting point
+
+The main branch already has the core modules, one service pack, deterministic
+PDF/TXT extraction, consent, vault, profile, drafts, case tracking, a local
+Compose demo, and backend/PostgreSQL/web/Docker CI. Important remaining facts:
+
+- Pilot invite-only sign-in (checklist item 103) is decided but not implemented.
+- The selected host and host-specific storage/key configuration are not in
+  place.
+- The session-wipe script and its independent verifier exist in current `main`.
+  This change corrects the runbook's old "script half pending" wording; the
+  **host rehearsal and recorded verification** are still outstanding.
+- G7 remains pending: the recorded drill does not cover the encrypted blobs and
+  key, so it is not a complete restore test.
+- The planning and review documents carry older commit references and
+  statuses. The reviewer pack and the items this plan touches are re-stamped to
+  `9318fe0`; older references elsewhere still need verification before reuse.
+- Some product-quality work is present, but the recorded accessibility audit
+  and broad browser-journey coverage are not complete.
+
+## Implementation and evidence index
+
+Checked 2026-12-04 against `main` @ `9318fe0`. **Owner role** names the accountable role, not a claim that a named person is currently available: `.github/CODEOWNERS` names only `@abhinavtie2008`, and names in older operational documents are historical until reconfirmed.
+
+| Work package | Owner role | Depends on | Evidence location | Status |
+|---|---|---|---|---|
+| 0. Baseline and ownership | Owner + Engineering | — | This plan; `v1-checklist.md`; `wp8-pilot-readiness.md` | **DONE** — this reconciliation |
+| 1A. Browser journeys | Engineering | 0 | `apps/web/e2e/`; `.github/workflows/ci.yml` | **PARTIAL** — eight journey tests (one axe scan, one mobile journey); unsupported-file/parse-failure, owner-isolation and retry journeys are not covered |
+| 1B. Accessibility, responsive, low bandwidth | Engineering | 0 | `docs/evaluation/accessibility-audit.md`; `low-bandwidth-matrix.md`; `apps/web/e2e/accessibility.spec.ts` | **PARTIAL** — automated axe covers four primary pages; the 2026-11-28 manual audit is stale and keyboard/zoom/slow-network evidence is incomplete |
+| 1C. Feature boundaries and content | Owner + Engineering | 0 | `apps/web` copy; `docs/services/`; `portal-permission-register.md` | **PARTIAL** — "NOT a submission" is present; OCR/image limitation and official-source checks remain |
+| 2A. Case and profile erasure | Engineering | 0; owner decision on audit retention | `backend/app/modules/locker`; `backend/app/modules/profile`; `data-map.md` §8 | **PENDING** — drafts can be deleted; cases and confirmed profile values cannot |
+| 2B. Purpose-route matrix | Engineering | Owner decision on Q1–Q3 | Backend consent tests; `wp8-pilot-readiness.md` | **PARTIAL** — purpose gates tested; the disputed completion/promotion interpretation remains open |
+| 2C. Deletion contract | Owner + Engineering | 2A | `retention-policy.md` §3 | **PARTIAL** — account deletion documented; case/value deletion is absent |
+| 2D. Account export | Engineering | Product promise decision | `identity/routes.py`; `apps/web/e2e/citizen-flow.spec.ts` | **PARTIAL** — user and consent records only (item 102) |
+| 3. Invite-only pilot access | Engineering + Owner | Current assignment; production config decision | Item 103; `pilot-runbook.md` §2 and G4 | **PENDING** — decided, not built |
+| 4A. Host, TLS and key/storage (G3/G5) | Owner + Operator | Host selection | `pilot-runbook.md` G3/G5; ADR-0004 | **BLOCKED** — no host decision recorded |
+| 4B. Wipe rehearsal (G6) | Operator + Engineering | Host or throwaway environment | `scripts/wipe_session.py`; `verify_wipe.py`; runbook §5 | **PARTIAL** — scripts exist; host rehearsal and recorded verification are outstanding |
+| 4C. Backup and restore (G7) | Operator + Engineering | Host; key custody | `docs/evaluation/backup-restore-drill.md` | **PARTIAL** — database-only drill; encrypted blobs and key are not restored |
+| 4D. Support, forms and incident operations (G8/G9) | Owner + Operator | Owner decisions; private storage | `pilot-runbook.md` §7–§9 | **PENDING** |
+| 5. Real-data readiness | Owner + Engineering | Explicit approval and applicable reviews | `wp8-pilot-readiness.md`; `threat-model.md`; `data-map.md` | **DEFERRED** — not authorized by this plan |
+| 6. Optional post-pilot capabilities | Owner | Evidence and separate decision per feature | ADR-0004/ADR-0006; service packs | **DEFERRED** |
+
+## Workstream 0 — reconcile project state
+
+**Priority:** first, small documentation task. **Can run in parallel with:**
+initial test inventory.
+
+1. Recheck remote `main`, open PRs/issues, CI, and active contributor ownership
+   at the start of each work package.
+2. Refresh the checklist/readiness/runbook statements that are demonstrably
+   stale. Keep `v1-checklist.md` labelled historical until its detailed status
+   has been verified item by item; do not bulk-copy old checkboxes or test
+   counts.
+3. Re-stamp the reviewer pack to the current code when it is next maintained;
+   do not add any completed private review responses to Git.
+4. Make one current implementation/evidence index for the workstreams below:
+   owner role, dependency, test/evidence location, and status. Confirm assigned
+   owners from the live repo rather than assuming old names remain current.
+
+**Done when:** planning and readiness documents no longer contradict current
+code on the items this plan touches; every work package has a confirmed owner
+role and evidence location.
+
+## Workstream 1 — user-visible quality and regression coverage
+
+**Priority:** next engineering work. **Use:** local Compose and synthetic data.
+
+### 1A. Browser journeys
+
+- Inventory existing Playwright/E2E coverage and the CI trigger rules first.
+- Automate the critical journey: sign-in in the supported environment, consent,
+  synthetic supported-file upload, extraction review/provenance, profile review,
+  draft creation and validation, packet export, and case tracking where enabled.
+- Add failure/negative journeys: missing or withdrawn consent, unsupported or
+  unreadable file, parse failure, cross-account ID access, erasure after
+  withdrawal, API error/retry, and session sign-out.
+- Assert user-visible results, accessible status announcements and server state
+  where appropriate; do not use snapshots/logs that retain participant data.
+- Require relevant PR E2E checks to actually run. A skipped push-event E2E job
+  must remain labelled skipped, not green evidence.
+
+**Acceptance evidence:** stable browser tests run in CI on relevant PRs; tests
+fail on the intended regression when practical; artifacts contain synthetic
+data only.
+
+### 1B. Accessibility, responsive use and low bandwidth
+
+- Complete the recorded WCAG 2.2 AA assessment for the four primary pages:
+  landing/vault, profile, draft and packet.
+- Verify keyboard traversal through upload → review/promote → draft → packet →
+  case, including dialog focus, focus return, visible focus, labels and error
+  announcements.
+- Test phone-sized viewports, zoom/reflow, long strings, slow responses,
+  timeouts, offline/error recovery, and retry paths.
+- Record findings in the existing evaluation location. Fix covered blockers;
+  any exception names the page, criterion, reason and expiry.
+
+**Acceptance evidence:** dated audit and reproducible test notes; covered
+blockers fixed or explicitly excepted; automated accessibility checks support,
+but do not replace, manual keyboard review.
+
+### 1C. Accurate feature boundaries and content
+
+- Make image/OCR limitations explicit: uploads may be accepted but images cannot
+  yet become usable extracted evidence. Ensure UI status and help copy do not
+  suggest otherwise.
+- Keep extracted values reviewable with source/provenance and uncertainty where
+  available. Never frame extraction as an eligibility decision or guarantee.
+- Distinguish preparation/export, saving a case record, and filing on a portal.
+  Preserve the “NOT a submission” message throughout the journey.
+- Verify official-channel guidance against dated official sources. Resolve the
+  documented attestation wording conflict before presenting either version as
+  current guidance.
+
+**Acceptance evidence:** copy reviewed against actual product behavior and
+source records; regression checks for critical trust-boundary text.
+
+## Workstream 2 — privacy-preserving data controls
+
+**Priority:** implement where the technical contract is clear; do not infer a
+legal conclusion from the implementation.
+
+1. **Case and profile erasure capability:** add owner-scoped deletion for a case
+   (including its case events) and a confirmed profile value. Make the operations
+   idempotent, usable after the associated consent has been withdrawn, and
+   explicit in the UI. Preserve only the already-defined minimal redacted audit
+   behavior; do not silently add retained content.
+2. **Purpose enforcement:** write tests that map each route's reads and writes
+   to its purpose gates. Keep the disputed completion/promotion interpretation
+   as an explicit owner decision; do not claim this plan settles the legal
+   interpretation. Once the product policy is selected, enforce the same
+   behavior in API, web app and static demo, with denial and withdrawal tests.
+3. **Deletion contract:** document the data removed, any minimal audit record
+   that remains, failure/retry behavior, and effects on exports/backups. Test
+   cascade boundaries and cross-user isolation.
+4. **Account export:** before a portability promise or real-data use, design and
+   implement an export that covers the personal data in scope (at minimum the
+   account/consent history, profile values and document metadata; decide whether
+   document bytes/drafts/cases are included based on the product promise).
+   Scope it to the owner, rate-limit it, set private/no-store headers, test
+   redaction and make the contents understandable to the user.
+
+**Acceptance evidence:** route-level/API and UI tests; migration/data-copy checks
+where schema changes; an export fixture with synthetic data; updated data map and
+retention documentation. Retention duration and audit retention must have an
+accountable owner decision before automation is enabled.
+
+## Workstream 3 — invite-only pilot access
+
+**Priority:** required before participant access. **Existing decision:** item
+103 / D10. **Confirm current assignee before starting.**
+
+- Implement production posture with dev sign-in disabled and an explicit
+  pilot-invite feature flag/configuration that fails closed.
+- Issue short-lived, single-use invitation tokens; persist only a token hash and
+  the minimum session label/expiry/consumption/revocation state.
+- Provide host-side issue, revoke and controlled re-issue operations. Avoid
+  participant-entered email for this pilot mode, as already specified in the
+  recorded decision.
+- Create a synthetic identity only when a valid invite is consumed; bind every
+  read/write to that identity.
+- Test expiry, replay, revocation, wrong host/configuration, rate limiting,
+  audit redaction, owner isolation, sign-out and account wipe. Verify production
+  rejects dev sign-in even if an environment variable is accidentally enabled.
+- Document removal/retirement of the pilot-only mode at close-out; do not evolve
+  it into a permanent account system without a separate decision.
+
+**Acceptance evidence:** unit/integration tests, a production-config smoke test,
+manual browser journey from a non-facilitator device, and operational commands
+reviewed by the operator.
+
+## Workstream 4 — deployment and pilot operations (G3–G9 scope)
+
+This workstream excludes G1 and G2. Completing the engineering tasks below does
+not waive or clear them.
+
+### 4A. Host and deployment (G3/G5)
+
+- Owner selects the host and records the deployment boundary before any
+  deployment. Do not provision participant data on an unselected service.
+- Deploy the approved synthetic-pilot configuration with TLS, secrets outside
+  the repository, production guards, one backend worker while limits are
+  process-local, and documented proxy body/read timeouts.
+- Record the database URL, storage directory, encryption-key file location,
+  key backup location and operator access. Keep the key outside the vault data
+  directory and never commit it or place it in logs.
+- Verify the running build, migration path, health checks, CORS/WebAuthn origins,
+  cookie security, backup location and shutdown/restart behavior.
+- Keep public Pages/demo data isolated; do not use the static demo for
+  participant records.
+
+**Acceptance evidence:** deployment record with versions/configuration names
+(not secrets), TLS and security-header checks, production guard tests, successful
+smoke journey with synthetic data, and a documented rollback/restore path.
+
+### 4B. Wipe rehearsal (G6)
+
+- Rehearse `scripts/wipe_session.py` and the account-deletion path against a
+  throwaway synthetic account on the chosen environment.
+- Verify database rows, vault files, exported downloads, browser profile/storage,
+  and the external pilot folder separately. Confirm precisely which redacted
+  audit records remain.
+- Record command, timestamp, expected/actual results and any failure/retry. A
+  successful script invocation alone is insufficient evidence.
+- Update the stale runbook wording that says the wipe script itself is pending.
+
+**Acceptance evidence:** reproducible rehearsal record with no personal data;
+failed purge stops the next session until resolved.
+
+### 4C. Backup and restore (G7)
+
+- Complete an end-to-end drill that includes the PostgreSQL database, encrypted
+  blob files and encryption key. The existing database-only drill does not
+  satisfy this acceptance criterion.
+- Demonstrate that restored synthetic documents are readable, ownership and
+  references remain consistent, and the service returns safely after restore.
+- Define access controls, encryption, retention/expiry and deletion behavior for
+  backup copies. A restore must not quietly resurrect data after deletion.
+- If any piece cannot safely be backed up, record the data-loss consequence
+  honestly and obtain an explicit owner decision rather than marking G7 done.
+
+**Acceptance evidence:** dated drill record, inventory of what was restored,
+verification commands/results, key handling evidence without disclosing the key,
+and a documented failure/recovery path.
+
+### 4D. Support, forms and incident operations (G8/G9 + WP11)
+
+- Owner names the support person, channel, hours and escalation/stop-session
+  criteria.
+- Decide the recording tool and private storage path; use the approved forms,
+  record the retention/deletion date, and ensure a participant can take part
+  without optional recording where the study design permits.
+- Prepare a session log and incident-response runbook for wrong-file upload,
+  consent withdrawal, suspected exposure, failed deletion, unavailable service,
+  and support escalation. Record incidents without participant data in GitHub.
+- Verify the adults-only screen and stop procedure; no minor sessions in this
+  plan.
+
+**Acceptance evidence:** tabletop or rehearsal record; named operational owner;
+forms and logs stored privately; no credentials or participant material in the
+repository.
+
+## Workstream 5 — separate real-data readiness program
+
+**Not part of synthetic-pilot authorization.** Start only after an explicit
+owner decision and the separately required reviews/approvals. Technical
+preparation can be estimated now, but the gate must not be bypassed.
+
+1. **Storage and key protection:** protect the database and every data store at
+   rest; separate data and key custody; define rotation, recovery, access and
+   revocation; test backup/restore and deletion together. Existing AES-GCM blob
+   encryption is not equivalent to database encryption or host compromise
+   protection.
+2. **Retention and erasure:** implement scheduled, observable cleanup for
+   sessions, orphaned files, application data, logs and eligible audit data.
+   Make operations retryable, report failures, and cover backup/processor
+   copies. Do not choose arbitrary retention durations in code; use the
+   accountable retention schedule.
+3. **Production data portability:** finish and test the export contract before
+   promising it or accepting data that users may need to retrieve.
+4. **Data platform and host:** make the PostgreSQL production cutover, migration
+   rollback/backup procedures, host access controls, processor inventory,
+   monitoring, secret management, log retention, incident response and TLS
+   operational. CI parity is useful evidence but is not a production cutover.
+5. **Parser isolation and workload control:** the existing PDF limits and
+   between-page deadline do not provide a hard kill for a stuck parse. Before
+   real, hostile or concurrent workloads, isolate parsing in a killable process
+   or properly bounded worker; add resource limits, queue/retry semantics,
+   idempotency, monitoring and tests. Use shared rate-limit state before
+   multiple workers/instances.
+6. **Data-path review:** recheck how Aadhaar-shaped content, document bytes,
+   extracted fields, corrections, logs, audit records, exports, backups and
+   deletion interact. No real Aadhaar is authorized by this plan.
+
+**Acceptance evidence:** threat model and data map re-reviewed for the actual
+host/data; migration and restore drills; retention/deletion tests; parser stress
+and kill tests; export/deletion tests; security review of the deployed boundary;
+and explicit owner sign-off on each applicable gate.
+
+## Workstream 6 — optional post-pilot capabilities (not V1 critical path)
+
+These are candidate tracks, not promised features. Start each only with evidence
+and a separately recorded scope decision:
+
+- Hindi comprehension layer, with human language review before participant use.
+- Additional service packs, beginning with the currently proposed candidate
+  only if user evidence supports it.
+- OCR or image processing, after deciding it is needed and assessing where
+  processing occurs and how errors/data are handled.
+- DigiLocker, browser extension, portal adapter, guided fill or submission
+  automation. These need their own portal-permission and security reviews; they
+  are not authorized here.
+- Any AI/LLM or external inference integration. Runtime extraction, validation,
+  consent and submission remain non-LLM under this plan.
+
+## Recommended sequence and dependencies
+
+| Order | Work package | Depends on | Can run in parallel with |
+|---|---|---|---|
+| 0 | Reconcile baseline and confirm ownership | Current `main` | Test inventory |
+| 1 | E2E inventory/critical browser journeys | 0 | Accessibility audit |
+| 2 | Accessibility, responsive and low-bandwidth assessment | 0 | E2E work |
+| 3 | Boundary copy and official-source verification | 0 | 1–2 |
+| 4 | Case/profile erasure and purpose-route test matrix | 0; owner decision for disputed policy | 1–3 |
+| 5 | Invite-only pilot sign-in, item 103 | Current assignment and config decision | 1–4 |
+| 6 | Host and key/storage configuration, G3/G5 | Owner host decision; 5 before participant access | 7 preparation |
+| 7 | Wipe rehearsal and complete restore drill, G6/G7 | Test environment and synthetic-only data | 8 setup |
+| 8 | Support, forms, incident tabletop, G8/G9 | Owner decisions and private storage | 6–7 |
+| 9 | Real-data readiness workstream | Separate explicit decision and required approvals | Design estimates only before approval |
+| 10 | Optional post-pilot tracks | Evidence and separate decision per feature | None assumed |
+
+No calendar estimates are asserted here; assign them after confirming contributor
+availability and dependency ownership.
+
+## Definition of done for this plan's engineering work
+
+- Each code change is a small PR with tests, security/privacy impact noted, and
+  synthetic fixtures only.
+- Relevant CI checks pass. A skipped check remains labelled skipped; required
+  E2E is run on a relevant PR.
+- Migrations are tested against a copy/throwaway database; PostgreSQL parity is
+  not described as a production deployment.
+- Operational tasks have dated evidence and a named owner; a script existing is
+  not equivalent to a rehearsal passing.
+- This plan and the relevant runbook/readiness entries are updated when evidence
+  changes. Nothing is described as launched, legally approved, or real-data
+  ready without the proper human decision.

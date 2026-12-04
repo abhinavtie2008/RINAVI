@@ -99,7 +99,7 @@ reopen trigger. Status is re-checked the day before, not copied from here.
 | G3 | Host chosen and deployed, TLS terminating at the proxy, one worker | PENDING, ADR-0004 ladder | Owner + YooExE |
 | G4 | Pilot sign-in mode live (§2, D10): production posture, `dev_signin_enabled=false`, `pilot_invites_enabled=true`, and a single-use invite signs a fresh participant in from a device that is not the facilitator's, off the network | BLOCKED on #103 — decided, not built | YooExE + Owner |
 | G5 | `RINAVI_STORAGE_DIR` known and recorded, with `RINAVI_STORAGE_ENCRYPTION_KEY_FILE` beside it and a copy of the key outside the vault; one worker; rate-limit storage `memory://` documented as single-process | CLEARED in config, values PENDING with the host | YooExE |
-| G6 | The wipe in §5 rehearsed against a throwaway account on the host, with the verification command in the log | PENDING — script half is YooExE's | Owner + YooExE |
+| G6 | The wipe in §5 rehearsed against a throwaway account on the host, with the verification command in the log | PENDING — `wipe_session.py` and `verify_wipe.py` exist; the host rehearsal and recorded verification are outstanding | Owner + YooExE |
 | G7 | Backup and restore drill — YooExE's task A7 — done, **including the blob key**; until then "deleted" is final and a disk failure is total loss | PENDING | YooExE |
 | G8 | Support person, channel and hours named in §7 | PENDING | Owner |
 | G9 | Consent forms printed twice, private folder path recorded, session log created, recording tool decided | PENDING, cheap | Owner |

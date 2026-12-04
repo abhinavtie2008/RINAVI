@@ -110,7 +110,7 @@ script is built against them:
 
 | Gap | Consequence | Owner |
 |---|---|---|
-| No retention scheduler | Expired sessions, old audit rows and any orphaned blob stay forever | Item 68 (readiness ledger item 6) |
+| No retention scheduler (the between-session wipe is manual) | Expired sessions, old audit rows and any orphaned blob stay until an operator wipes or retries | Item 68 (readiness ledger item 6) |
 | A failed delete keeps file and row together | Nothing is orphaned, but nothing is reclaimed either, until someone retries | Accepted; documented behaviour, 503 + retry |
 | No delete route for cases or confirmed profile values | Cases and confirmed values only go with the account; non-confirmed values can be rejected | Part 6; accepted for the pilot |
 | The wipe script keeps key material and audit rows | Close-out still needs runbook §6 step 3 done manually, in order | Pilot operations (runbook §6) |

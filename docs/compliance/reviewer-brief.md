@@ -4,7 +4,7 @@
 **From:** the pilot owner · **Date:** 2026-11-23 · **Against:** `main` @ `7e4b87e` (re-stamped at each re-cut; this cut follows the item-101 merge, which corrected the baselines and the test counts across the eight artefacts)
 **Amended:** 2026-11-24 — the Hindi comprehension layer added to the review scope (ADR-0006).
 **Amended:** 2026-11-25 — an answer sheet added before the decision box: what a reply has to cover.
-**Amended:** 2026-12-04 — that answer sheet is also a fillable file, `reviewer-answer-sheet.md`; the brief remains the ask and the file adds no question.
+**Amended:** 2026-12-04 — that answer sheet is also a fillable file, `reviewer-answer-sheet.md`; the brief remains the ask and the file adds no question. Re-checked against `main` @ `9318fe0` for the answer-sheet re-stamp; the questions are unchanged.
 
 The reviewer's identity and engagement terms are held privately, not in this
 repository; the note in `docs/compliance/README.md` records what is public and
@@ -107,7 +107,7 @@ each names what reopens it.
 | 6.2 | No admin barrier against the facilitator | Any hosted or multi-operator deployment |
 | 6.3 | Audit rows editable and permanent | Real documents, or an incident-response requirement |
 | 6.4 | No backup, so deletion is also loss | Any real document, or a promised restore |
-| 6.5 | No retention or session sweep | Real documents (item 68) |
+| 6.5 | No automatic retention or session sweep; the between-session wipe is manual | Real documents (item 68) |
 | 6.6 | Dev sign-in creates accounts for any email | Any environment where a participant can reach it. The pilot runs invite-only instead (D10, item 103), and no session starts before that mode exists |
 | 6.7 | An Aadhaar line is still recognised, though the value is stored as `[REDACTED]` | Real documents (item 35 residual) |
 | 6.8 | Parsing inside the upload request (thread-offloaded), single worker | Concurrent users, or a job queue with a worker-level timeout |
