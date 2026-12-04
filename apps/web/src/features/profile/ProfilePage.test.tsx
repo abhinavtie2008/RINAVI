@@ -80,6 +80,25 @@ describe("ProfilePage", () => {
     expect(await screen.findByTestId("profile-consent-gate")).toBeInTheDocument();
   });
 
+  it("shows stored values when the vault cannot be listed", async () => {
+    mockApi([
+      ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+      [
+        "/api/v1/profile/values",
+        () => jsonResponse([value({ status: "confirmed" })]),
+      ],
+      [
+        "/api/v1/vault/documents",
+        () => jsonResponse({ detail: "consent required" }, 403),
+      ],
+    ]);
+
+    render(<ProfilePage />);
+
+    expect(await screen.findByText("Asha Devi")).toBeInTheDocument();
+    expect(screen.queryByTestId("profile-error")).not.toBeInTheDocument();
+  });
+
   it("confirms an unconfirmed value", async () => {
     mockApi([
       ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],

@@ -53,7 +53,10 @@ export function ProfilePage() {
         if (granted) {
           const [loadedValues, loadedDocuments] = await Promise.all([
             listProfileValues(),
-            listDocuments(),
+            // Documents are offered as promotion sources, not required to view
+            // stored values. Without document-processing consent this request
+            // is a 403; that must not hide the profile.
+            listDocuments().catch(() => []),
           ]);
           setValues(loadedValues);
           setDocuments(loadedDocuments.filter((d) => d.status === "processed"));
@@ -75,7 +78,7 @@ export function ProfilePage() {
       setConsentGranted(true);
       const [loadedValues, loadedDocuments] = await Promise.all([
         listProfileValues(),
-        listDocuments(),
+        listDocuments().catch(() => []),
       ]);
       setValues(loadedValues);
       setDocuments(loadedDocuments.filter((d) => d.status === "processed"));

@@ -54,6 +54,23 @@ describe("DraftDetail", () => {
     );
   });
 
+  it("keeps the draft visible when the vault cannot be listed", async () => {
+    mockApi([
+      ["/api/v1/applications/drafts/draft-1", () => jsonResponse(draftRecord())],
+      [
+        "/api/v1/vault/documents",
+        () => jsonResponse({ detail: "consent required" }, 403),
+      ],
+    ]);
+
+    render(<DraftDetail draftId="draft-1" />);
+
+    expect(await screen.findByTestId("submission-notice")).toHaveTextContent(
+      "review only",
+    );
+    expect(screen.queryByTestId("draft-error")).not.toBeInTheDocument();
+  });
+
   it("removes a document from the group it was clicked under only", async () => {
     mockApi([
       [
