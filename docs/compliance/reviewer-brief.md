@@ -4,6 +4,7 @@
 **From:** the pilot owner · **Date:** 2026-11-23 · **Against:** `main` @ `7e4b87e` (re-stamped at each re-cut; this cut follows the item-101 merge, which corrected the baselines and the test counts across the eight artefacts)
 **Amended:** 2026-11-24 — the Hindi comprehension layer added to the review scope (ADR-0006).
 **Amended:** 2026-11-25 — an answer sheet added before the decision box: what a reply has to cover.
+**Amended:** 2026-12-04 — that answer sheet is also a fillable file, `reviewer-answer-sheet.md`; the brief remains the ask and the file adds no question.
 
 The reviewer's identity and engagement terms are held privately, not in this
 repository; the note in `docs/compliance/README.md` records what is public and
@@ -124,7 +125,9 @@ handling, no claim of government approval or faster processing.
 ## What we need back
 
 Answer in whatever format suits you. This is the shape we can act on, and a
-reply that covers 1–6 plus the box below closes item 83. One page is enough.
+reply that covers 1–6 plus the box below closes item 83. One page is enough. A
+fillable copy is `reviewer-answer-sheet.md` — use it, or reply in prose; it
+mirrors this list and adds no question.
 
 1. **You.** Name, capacity (advocate, firm, in-house counsel, DPO), and whether
    you have any current or former relationship with the Delhi Revenue
