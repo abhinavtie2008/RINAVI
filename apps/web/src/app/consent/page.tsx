@@ -9,7 +9,7 @@ export default function ConsentRoute() {
     <main
       id="main"
       className="flex min-h-screen flex-col items-center gap-6 py-12">
-      <h1 className="text-2xl font-semibold">Consent</h1>
+      <h1 id="main-content" tabIndex={-1} className="text-2xl font-semibold">Consent</h1>
       <ConsentPage />
     </main>
   );

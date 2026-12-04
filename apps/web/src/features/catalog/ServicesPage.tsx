@@ -61,7 +61,7 @@ export function ServicesPage() {
       aria-busy={busy}
       className="flex w-full max-w-2xl flex-col gap-6"
     >
-      <h1 className="text-xl font-semibold">Services</h1>
+      <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Services</h1>
       {services.length === 0 && error === null ? (
         <LoadingMessage testId="catalog-loading" />
       ) : (

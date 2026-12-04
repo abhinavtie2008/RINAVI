@@ -90,12 +90,13 @@ async function assertNoUnbaselinedSeriousViolations(
   ).toEqual([]);
 }
 
-// Q4: the automated half of D6 — an @axe-core/playwright scan of the four
-// primary pages (vault, profile, draft, packet). D6 also asks for full keyboard
-// traversal of the citizen journey, including dialog focus and focus return;
-// that remains a manual checklist item, not something this file claims. The
-// baseline is intentionally empty, so any new serious/critical violation fails
-// the suite rather than being grandfathered in.
+// Q4: the automated half of D6 — an @axe-core/playwright scan of every
+// top-level route and the three object routes (draft, case, packet). D6 also
+// asks for full keyboard traversal of the citizen journey, including dialog
+// focus and focus return; keyboard.spec.ts covers the skip link and the
+// sign-in/consent controls, while the OS file picker and screen-reader pass
+// remain manual. The baseline is intentionally empty, so any new
+// serious/critical violation fails the suite rather than being grandfathered in.
 test("D6 primary pages pass axe WCAG 2.2 AA for serious and critical violations", async ({
   page,
 }) => {
@@ -103,6 +104,10 @@ test("D6 primary pages pass axe WCAG 2.2 AA for serious and critical violations"
   const email = `e2e-axe-${Date.now()}@example.com`;
 
   await signIn(page, email);
+  await assertNoUnbaselinedSeriousViolations(page, "/", baseline);
+
+  await page.goto("/catalog");
+  await assertNoUnbaselinedSeriousViolations(page, "/catalog", baseline);
 
   await uploadDocuments(page, [
     { name: "income.pdf", buffer: makeTextPdf(INCOME_LINES) },
@@ -110,8 +115,17 @@ test("D6 primary pages pass axe WCAG 2.2 AA for serious and critical violations"
   ]);
   await assertNoUnbaselinedSeriousViolations(page, "/vault", baseline);
 
+  await page.goto("/consent");
+  await assertNoUnbaselinedSeriousViolations(page, "/consent", baseline);
+
+  await page.goto("/account");
+  await assertNoUnbaselinedSeriousViolations(page, "/account", baseline);
+
   await promoteAndConfirmProfile(page);
   await assertNoUnbaselinedSeriousViolations(page, "/profile", baseline);
+
+  await page.goto("/applications");
+  await assertNoUnbaselinedSeriousViolations(page, "/applications", baseline);
 
   await openNewDraft(page);
   await expect(page.getByTestId("submission-notice")).toContainText(
@@ -146,6 +160,17 @@ test("D6 primary pages pass axe WCAG 2.2 AA for serious and critical violations"
     .getByRole("button", { name: "Allow application tracking" })
     .click();
   await expect(page.getByTestId("packet-link")).toBeVisible();
+  await assertNoUnbaselinedSeriousViolations(
+    page,
+    "/locker/[case]",
+    baseline,
+  );
+
+  const caseUrl = page.url();
+  await page.goto("/locker");
+  await assertNoUnbaselinedSeriousViolations(page, "/locker", baseline);
+  await page.goto(caseUrl);
+
   await page.getByTestId("packet-link").click();
   await expect(page).toHaveURL(/\/locker\/[^/]+\/packet$/);
   await expect(page.getByTestId("packet-print")).toBeVisible();

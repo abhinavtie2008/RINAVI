@@ -156,7 +156,7 @@ export function CaseDetail({ caseId }: { caseId: string }) {
         aria-busy="true"
         className="flex w-full max-w-2xl flex-col gap-6"
       >
-        <h1 className="text-xl font-semibold">Case</h1>
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Case</h1>
         <LoadingMessage testId="case-loading" />
       </main>
     );
@@ -169,7 +169,7 @@ export function CaseDetail({ caseId }: { caseId: string }) {
         aria-busy={busy}
         className="flex w-full max-w-2xl flex-col gap-4"
       >
-        <h1 className="text-xl font-semibold">Case</h1>
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Case</h1>
         <SiteNav />
         <section
           data-testid="consent-gate"
@@ -199,7 +199,7 @@ export function CaseDetail({ caseId }: { caseId: string }) {
   if (record === null) {
     return (
       <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
-        <h1 className="text-xl font-semibold">Case</h1>
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Case</h1>
         {error ? (
           <StatusMessage testId="case-error">{error}</StatusMessage>
         ) : (
@@ -222,7 +222,7 @@ export function CaseDetail({ caseId }: { caseId: string }) {
       <SiteNav />
       <header className="flex flex-col gap-1">
         <div className="flex items-center gap-3">
-          <h1 className="text-xl font-semibold">{record.service_name}</h1>
+          <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">{record.service_name}</h1>
           <span
             data-testid="case-status-chip"
             className={`rounded-full px-3 py-1 text-xs ${meta.className}`}
