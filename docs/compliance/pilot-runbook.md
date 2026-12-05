@@ -92,6 +92,26 @@ the web build must name the API in `NEXT_PUBLIC_API_URL`, and the backend's
 `RINAVI_CORS_ORIGINS` must name the web origin, or the browser will refuse the
 sign-in request before it reaches the invite route.
 
+Two more settings belong in the same file when the host is the operator's
+machine behind a Cloudflare Tunnel:
+
+- **`RINAVI_TRUST_PROXY_HEADERS=true`.** Every request reaches the app from the
+  tunnel, so without it all participants share one per-IP rate-limit budget,
+  and anyone on the internet who sends ten bad invites a minute (the
+  `RINAVI_RATE_LIMIT_PILOT_INVITE` ceiling) would stop every real participant
+  from signing in. Turn it on only while the tunnel is the sole way in; if the
+  app can also be reached directly, a client could forge the header.
+- **`RINAVI_PILOT_SESSION_TTL_HOURS`** (default 4). A session made from an
+  invite lasts one supervised call, not the usual seven days. If it lapses
+  mid-session, re-issue the invite for the same label.
+
+**A new tunnel hostname changes four values together:**
+`RINAVI_PILOT_INVITE_BASE_URL`, `RINAVI_WEBAUTHN_ORIGIN` (it is still
+validated as https in production), `RINAVI_CORS_ORIGINS` and the web build's
+`NEXT_PUBLIC_API_URL`. Change them as one step, restart, then run the closed-shape
+check below before issuing any invite; an invite issued against the old
+hostname points the participant at a dead address.
+
 ```bash
 # issue a link for one session label (letters, digits, _ or -, up to 32)
 python scripts/pilot_invite.py issue --label P07

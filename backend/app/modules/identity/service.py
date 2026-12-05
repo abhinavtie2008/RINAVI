@@ -60,14 +60,17 @@ async def get_or_create_user(db: AsyncSession, email: str) -> User:
     return user
 
 
-async def create_session(db: AsyncSession, user: User) -> str:
+async def create_session(
+    db: AsyncSession, user: User, *, ttl_hours: int | None = None
+) -> str:
     settings = get_settings()
     token = new_session_token()
+    hours = settings.session_ttl_hours if ttl_hours is None else ttl_hours
     db.add(
         Session(
             user_id=user.id,
             token_hash=hash_token(token),
-            expires_at=utcnow() + timedelta(hours=settings.session_ttl_hours),
+            expires_at=utcnow() + timedelta(hours=hours),
         )
     )
     await db.flush()

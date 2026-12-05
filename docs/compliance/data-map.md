@@ -52,7 +52,7 @@ parsed out of those documents, is still plaintext.
 | Table | Holds | Personal data | Retention |
 |---|---|---|---|
 | `users` | `email` (320), `display_name` (120), `created_at` | Email identifies the person; display name is self-declared | Until account deletion; deleted with the row |
-| `sessions` | `token_hash` (SHA-256 of the cookie token), `created_at`, `expires_at`, `revoked_at` | Pseudonymous; links to `user_id` | Rejected after `expires_at` (7 days); rows are not swept yet |
+| `sessions` | `token_hash` (SHA-256 of the cookie token), `created_at`, `expires_at`, `revoked_at` | Pseudonymous; links to `user_id` | Rejected after `expires_at` (7 days; 4 hours for a session created from a pilot invite); rows are not swept yet |
 | `credentials` | `credential_id`, `public_key`, `sign_count` | Passkey public key only; no private key ever reaches the server | Until account deletion |
 | `pilot_invites` (pilot only) | `label` (session code), `token_hash` (SHA-256), `created_at`, `expires_at`, `consumed_at`, `revoked_at`, `user_id` | Pseudonymous: the label names a session, not a person; the link to `user_id` is created only when the invite is consumed; no email is typed by the participant | 15-minute TTL; rejected after expiry, use or revocation; deleted with the synthetic user at session wipe, including any unconsumed invite for that label; the table is removed at pilot close-out |
 

@@ -114,7 +114,9 @@ async def pilot_invite_consume(
             detail="Invite is invalid or has expired",
         )
     user, invite = consumed
-    token = await service.create_session(db, user)
+    token = await service.create_session(
+        db, user, ttl_hours=settings.pilot_session_ttl_hours
+    )
     await emit_audit(
         db,
         actor_user_id=user.id,
@@ -130,7 +132,7 @@ async def pilot_invite_consume(
         httponly=True,
         samesite="lax",
         secure=settings.cookie_secure,
-        max_age=settings.session_ttl_hours * 3600,
+        max_age=settings.pilot_session_ttl_hours * 3600,
     )
     return schemas.UserOut.model_validate(user)
 

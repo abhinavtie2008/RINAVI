@@ -1,4 +1,5 @@
 import json
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -46,6 +47,28 @@ async def consume(client: AsyncClient, token: str) -> Response:
 def assert_rate_limited(response: Response) -> None:
     assert response.status_code == 429
     assert "retry-after" in response.headers
+
+
+async def test_invite_session_is_short_lived(pilot_mode: None) -> None:
+    _, token = await issue("P08")
+    before = utcnow()
+    async with make_client() as client:
+        response = await consume(client, token)
+        assert response.status_code == 200
+        ttl = get_settings().pilot_session_ttl_hours
+        assert f"Max-Age={ttl * 3600}" in response.headers["set-cookie"]
+        user_id = uuid.UUID(response.json()["id"])
+
+    async with async_session_factory() as db:
+        sessions = (
+            (await db.execute(select(Session).where(Session.user_id == user_id)))
+            .scalars()
+            .all()
+        )
+    assert len(sessions) == 1
+    lifetime = sessions[0].expires_at - before
+    assert lifetime <= timedelta(hours=ttl, minutes=1)
+    assert lifetime < timedelta(hours=get_settings().session_ttl_hours)
 
 
 async def test_invite_creates_a_synthetic_identity_and_a_session(

@@ -30,7 +30,7 @@ explicitly delete, and no sweep that catches leftovers. Those gaps are listed in
 | Store | What it holds | Retention | How it ends |
 |---|---|---|---|
 | `users` | Email, display name | Until account deletion | `DELETE /auth/account` deletes the row |
-| `sessions` | Session token hash, expiry | 7 days from issue (`session_ttl_hours = 168`) | Rejected after `expires_at`; sign-out sets `revoked_at`; rows removed with the account |
+| `sessions` | Session token hash, expiry | 7 days from issue (`session_ttl_hours = 168`); 4 hours for a session created from a pilot invite (`pilot_session_ttl_hours`) | Rejected after `expires_at`; sign-out sets `revoked_at`; rows removed with the account |
 | `pilot_invites` (pilot only) | Session label, invite token hash, expiry, consumed/revoked timestamps, synthetic user link | 15 minutes; removed with the synthetic user's account, including an unconsumed invite for the same label | Rejected after expiry, use or revocation; explicit delete by label plus cascade with the user; table removed at pilot close-out |
 | `credentials` | Passkey public key, sign counter | Until account deletion | Cascade with the user |
 | `consent_records` | Purpose, policy version, granted/withdrawn timestamps | Until account deletion | Cascade with the user; withdrawal sets `withdrawn_at` and keeps the row as proof |

@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     # The invite link is assembled on the host. The fragment (#token=...) is
     # deliberately appended by the CLI, so the token never reaches an HTTP log.
     pilot_invite_base_url: str = "http://localhost:3000"
+    # A pilot session lasts one supervised call, not a week. A participant
+    # whose session lapses early gets a re-issued invite; the wipe removes the
+    # rest. Only sessions created from an invite use this value.
+    pilot_session_ttl_hours: int = Field(default=4, gt=0)
     cors_origins: list[str] = ["http://localhost:3000"]
     consent_policy_version: str = "1.0"
 
