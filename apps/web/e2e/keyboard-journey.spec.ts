@@ -27,6 +27,16 @@ test("a keyboard-only citizen completes upload, profile, draft and packet", asyn
   test.setTimeout(180_000);
   await signIn(page, `e2e-kb-journey-${Date.now()}@example.com`);
 
+  // Completion now requires locker.tracking as well as preparation; grant it
+  // from the keyboard before the draft is finished.
+  await page.goto("/locker");
+  const trackingConsent = page.getByRole("button", {
+    name: "Allow application tracking",
+  });
+  await tabTo(page, trackingConsent);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("locker-empty")).toBeVisible();
+
   await page.goto("/vault");
   const vaultConsent = page.getByRole("button", {
     name: "Allow document processing",
@@ -141,12 +151,6 @@ test("a keyboard-only citizen completes upload, profile, draft and packet", asyn
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/locker\/[^/]+$/);
 
-  const trackingConsent = page.getByRole("button", {
-    name: "Allow application tracking",
-  });
-  await expect(trackingConsent).toBeVisible();
-  await tabTo(page, trackingConsent);
-  await page.keyboard.press("Enter");
   const packet = page.getByTestId("packet-link");
   await expect(packet).toBeVisible();
   await tabTo(page, packet);

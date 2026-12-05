@@ -211,6 +211,13 @@ export function DraftDetail({ draftId }: { draftId: string }) {
     } catch (completeError) {
       if (completeError instanceof ApiError && completeError.status === 409) {
         setError("Resolve the highlighted issues first.");
+      } else if (
+        completeError instanceof ApiError &&
+        completeError.status === 403
+      ) {
+        setError(
+          "Allow case tracking on the Consent page, then finish the draft.",
+        );
       } else {
         setError("Could not finish the draft.");
       }

@@ -28,7 +28,7 @@ in prose, that is fine: this sheet is a convenience, not a requirement.
 | # | What | Where |
 |---|---|---|
 | 1 | Name, capacity, conflicts, Hindi capability | §1 |
-| 2 | Q1–Q3: our reading, the other reading, or a third | §2 |
+| 2 | Q1–Q3: current implementation, the alternative, or a third | §2 |
 | 3 | The discovery-session question | §2 |
 | 4 | Q4–Q5, a sentence each (horizon) | §2b |
 | 5 | The eight risks 6.1–6.8: accept / condition / reject | §3 |
@@ -55,36 +55,45 @@ A reply that covers every item above plus the decision box closes item 83.
 Each question names the route, so your answer can be checked against the code.
 Strike the reading that does not hold; add a third if neither does.
 
-### Q1 — Does completing a case belong under `applications.preparation` alone?
+### Q1 — Does completing a case require `locker.tracking` as well as `applications.preparation`?
 
 `POST /applications/drafts/{id}/complete` snapshots draft values and evidence into
-`application_cases` + `case_events`, gated on `applications.preparation` alone —
-while the citizen's "apply again" path (`POST /locker/cases/{id}/apply-again`)
-requires both purposes.
+`application_cases` + `case_events`. Following the owner's interim decision
+(2026-12-05), it now requires both `applications.preparation` and
+`locker.tracking`, matching the citizen's "apply again" path
+(`POST /locker/cases/{id}/apply-again`). The question is whether that stricter
+reading is right.
 
-- **Our reading:** the snapshot is preparation; one purpose suffices.
-- **The other reading:** case history is written under a purpose the citizen may
-  think covers only drafts; completion should also require `locker.tracking`.
-- **If the other reading holds:** one dependency in
-  `backend/app/modules/applications/routes.py` plus a test.
+- **Current implementation:** both purposes; a case snapshot is tracking as well
+  as preparation.
+- **The single-purpose reading:** preparation alone is enough until the citizen
+  opens the case.
+- **If the single-purpose reading is right:** remove the `locker.tracking`
+  dependency in `backend/app/modules/applications/routes.py` and its test.
 
-**Your answer:** ☐ our reading ☐ the other reading ☐ a third (below)
+**Your answer:** ☐ both (current) ☐ preparation alone ☐ a third (below)
 
 **Reasoning, and any condition:**
 
 > 
 
-### Q2 — Is `profile.storage` enough to promote a document into the profile?
+### Q2 — Does promotion require `documents.processing` as well as `profile.storage`?
 
-The promote route reads `documents` and writes `profile_values`, gated on
-`profile.storage` alone. The citizen normally holds `documents.processing`
-already, because that is how the document arrived.
+The promote route reads `documents` and writes `profile_values`. Following the
+owner's interim decision (2026-12-05), it now requires both `profile.storage`
+and `documents.processing`. The citizen normally holds `documents.processing`
+already, because that is how the document arrived, but the read of document
+fields is the point in question.
 
-- **Our reading:** promotion is a profile write; one purpose suffices.
-- **The other reading:** it also reads document fields, so both purposes are
-  needed; requiring both changes the consent prompt participants see.
+- **Current implementation:** both purposes; promotion reads document fields
+  and writes profile values.
+- **The single-purpose reading:** promotion is a profile write, so
+  `profile.storage` alone is enough.
+- **If the single-purpose reading is right:** remove the
+  `documents.processing` dependency in `backend/app/modules/profile/routes.py`
+  and its test.
 
-**Your answer:** ☐ our reading ☐ the other reading ☐ a third (below)
+**Your answer:** ☐ both (current) ☐ profile storage alone ☐ a third (below)
 
 **Reasoning, and any condition:**
 

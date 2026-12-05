@@ -721,8 +721,8 @@ returns 403 rather than deciding for the citizen.</p>
 <table>
   <tr><th style="width:24%">Purpose</th><th style="width:38%">What it gates</th><th>What stops without it</th></tr>
   <tr><td><code>documents.processing</code></td><td>The vault: upload, list, read, download content, read extracted fields, retry.</td><td>No upload and no reading of documents.</td></tr>
-  <tr><td><code>profile.storage</code></td><td>The profile: read, promote, confirm, correct. Rejection is deliberately ungated.</td><td>No saving or reviewing profile values.</td></tr>
-  <tr><td><code>applications.preparation</code></td><td>Drafts: values, evidence links, validation, export, packet. The two draft-erasure routes are ungated.</td><td>No draft can be created, edited, exported or completed.</td></tr>
+  <tr><td><code>profile.storage</code></td><td>The profile: read, promote, confirm, correct. Promotion also needs <code>documents.processing</code> because it reads document fields. Rejection is deliberately ungated.</td><td>No saving or reviewing profile values.</td></tr>
+  <tr><td><code>applications.preparation</code></td><td>Drafts: values, evidence links, validation, export, packet. Completion also needs <code>locker.tracking</code> because it writes a case. The two draft-erasure routes are ungated.</td><td>No draft can be created, edited or exported; completion needs both purposes.</td></tr>
   <tr><td><code>locker.tracking</code></td><td>Cases and their events: recording what happened after filing.</td><td>No case can be recorded or updated.</td></tr>
 </table>
 

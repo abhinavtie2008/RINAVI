@@ -31,8 +31,9 @@ The demo copies or ports three things. `scripts/check_demo_sync.mjs` runs in CI 
 | `assets/js/core.js` (consent, drafts, locker) | the backend modules, mirrored by hand and **not** checked by the script |
 
 When the check fails, update the demo file it names. When you change `core.js`, read the
-matching backend route first: for example, completing a draft is gated on
-`applications.preparation` alone, and the demo does the same.
+matching backend route first: for example, completing a draft requires both
+`applications.preparation` and `locker.tracking`, and promoting a document requires
+both `profile.storage` and `documents.processing`; the demo does the same.
 
 ## Publishing with GitHub Pages
 

@@ -46,15 +46,16 @@ or a CAPTCHA answer.
 
 ### 4. Why we use it — four permissions
 
-We ask for each of these separately, and you can say no to any of them. If you
-say no, the matching part of the app stops working, and nothing else does.
+We ask for each of these separately, and you can say no to any of them. Some
+actions need two permissions; if you say no to one, only the actions that rely on
+it stop, and everything else keeps working.
 
 | Permission | What it allows | What stops without it |
 |---|---|---|
 | **Document processing** | Reading a document you upload so its fields can be pulled out | You cannot upload or read documents |
-| **Profile storage** | Keeping those values in your profile so you can check them | You cannot save or review profile values |
-| **Application preparation** | Filling a draft from your profile and documents | You cannot create or export a draft |
-| **Application tracking** | Recording what happened to an application you filed yourself | You cannot record a case |
+| **Profile storage** | Keeping those values in your profile so you can check them. Adding a document's values also needs document processing, because the values are read from it | You cannot save or review profile values |
+| **Application preparation** | Filling a draft from your profile and documents | You cannot create or export a draft. Finishing a draft also needs application tracking, because finishing writes a case |
+| **Application tracking** | Recording what happened to an application you filed yourself | You cannot record a case, including finishing a draft into one |
 
 You can withdraw any permission on the **Consent** page. Withdrawing stops
 the next use; it does not delete what is already stored. Delete the item, or

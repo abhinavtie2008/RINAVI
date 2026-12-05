@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   IDENTITY_LINES,
   INCOME_LINES,
+  allowTracking,
   attachEvidence,
   makeTextPdf,
   openNewDraft,
@@ -103,6 +104,9 @@ for (const viewport of VIEWPORTS) {
     await promoteAndConfirmProfile(page);
     await assertMobileLayout(page, "/profile");
 
+    // Completion now requires locker.tracking as well as preparation, so grant
+    // tracking before finishing the draft rather than on the case page after it.
+    await allowTracking(page);
     await openNewDraft(page);
     await expect(page.getByTestId("submission-notice")).toContainText(
       "RINAVI prepares this draft for your review only",
@@ -134,12 +138,6 @@ for (const viewport of VIEWPORTS) {
 
     await page.getByTestId("complete-draft").click();
     await expect(page).toHaveURL(/\/locker\/[^/]+$/);
-    // Finishing a draft lands on the case page, which is consent-gated like
-    // /locker itself: the citizen allows tracking here and the case loads in
-    // place, without a detour through another route.
-    await page
-      .getByRole("button", { name: "Allow application tracking" })
-      .click();
     await expect(page.getByTestId("packet-link")).toBeVisible();
     await page.getByTestId("packet-link").click();
     await expect(page).toHaveURL(/\/locker\/[^/]+\/packet$/);
