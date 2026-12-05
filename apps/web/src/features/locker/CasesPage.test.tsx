@@ -50,6 +50,30 @@ describe("CasesPage", () => {
     expect(await screen.findByTestId("consent-gate")).toBeInTheDocument();
   });
 
+  it("deletes all stored cases from the consent gate", async () => {
+    let method: string | undefined;
+    mockApi([
+      ["/api/v1/consent/grants", () => jsonResponse([])],
+      [
+        "/api/v1/locker/cases",
+        (init) => {
+          method = init?.method;
+          return new Response(null, { status: 204 });
+        },
+      ],
+    ]);
+
+    render(<CasesPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete all stored cases" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete all" }));
+
+    expect(await screen.findByTestId("cases-deleted")).toBeInTheDocument();
+    expect(method).toBe("DELETE");
+  });
+
   it("grants consent and shows an empty locker", async () => {
     mockApi([
       [

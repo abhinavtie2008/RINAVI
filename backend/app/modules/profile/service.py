@@ -1,6 +1,7 @@
 import uuid
+from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import CursorResult, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +40,23 @@ async def get_own_value(
             ProfileValue.id == value_id,
             ProfileValue.user_id == user.id,
             ProfileValue.field_key.not_in(RESTRICTED_PROFILE_FIELD_KEYS),
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def get_owned_value_for_deletion(
+    db: AsyncSession, user: User, value_id: uuid.UUID
+) -> ProfileValue | None:
+    """Owner-scoped lookup for erasure, including restricted field keys.
+
+    The read routes hide restricted keys, but a citizen must still be able to
+    erase a legacy value that was stored before the restriction existed.
+    """
+    result = await db.execute(
+        select(ProfileValue).where(
+            ProfileValue.id == value_id,
+            ProfileValue.user_id == user.id,
         )
     )
     return result.scalar_one_or_none()
@@ -152,6 +170,21 @@ async def correct_value(db: AsyncSession, value: ProfileValue, new_value: str) -
 async def reject_value(db: AsyncSession, value: ProfileValue) -> None:
     if value.status == ProfileStatus.CONFIRMED:
         raise TransitionError("Confirmed values cannot be rejected")
+    await db.delete(value)
+    await db.flush()
+
+
+async def delete_all_values(db: AsyncSession, user: User) -> int:
+    """Delete every profile value the user owns, restricted keys included."""
+    result = await db.execute(
+        delete(ProfileValue).where(ProfileValue.user_id == user.id)
+    )
+    await db.flush()
+    return cast(CursorResult[Any], result).rowcount or 0
+
+
+async def delete_value(db: AsyncSession, value: ProfileValue) -> None:
+    """Delete one owned profile value, including a confirmed one."""
     await db.delete(value)
     await db.flush()
 

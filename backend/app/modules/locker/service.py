@@ -1,8 +1,8 @@
 import uuid
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import CursorResult, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.ids import parse_uuids
@@ -83,6 +83,30 @@ async def get_case_for_user(
         )
     )
     return result.scalar_one_or_none()
+
+
+async def delete_all_cases(db: AsyncSession, user: User) -> int:
+    """Delete every case the user owns and return how many were removed.
+
+    Used by the consent gate, which cannot list cases after withdrawal. The
+    events cascade in the database, so no partial case remains.
+    """
+    result = await db.execute(
+        delete(ApplicationCase).where(ApplicationCase.user_id == user.id)
+    )
+    await db.flush()
+    return cast(CursorResult[Any], result).rowcount or 0
+
+
+async def delete_case(db: AsyncSession, case: ApplicationCase) -> None:
+    """Delete one owned case; case events cascade with it.
+
+    The caller has already checked ownership. This is a hard delete: the case
+    and its events are the stored packet and journal, and nothing in them is
+    retained in the audit row except the service slug.
+    """
+    await db.delete(case)
+    await db.flush()
 
 
 async def list_events(db: AsyncSession, case: ApplicationCase) -> list[CaseEvent]:

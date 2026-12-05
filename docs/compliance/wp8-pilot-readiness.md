@@ -186,11 +186,11 @@ What the mapping surfaced, for the reviewer rather than for a code change:
    recorded in `data-map.md` §4 as questions to confirm, not as findings.
 3. **Deletion is hard and immediate, but nothing expires by itself.** Expired
    sessions, old audit rows and orphaned blobs have no sweep (item 68). Cases
-   and confirmed profile values have no delete route — only account deletion
-   removes them; non-confirmed values can be rejected. `retention-policy.md` §5
-   lists each gap with its owner. The one deletion inconsistency the map found —
-   draft deletion gated while document deletion was not — is fixed in PR #71, so
-   erasure no longer depends on a withdrawn grant.
+   and profile values now have owner-scoped per-record and collection delete
+   routes, all ungated, so erasure no longer depends on a withdrawn grant;
+   `retention-policy.md` §3 records what each removes and what the audit keeps.
+   The remaining gaps are audit retention duration and the absence of a
+   scheduler, listed in §5 with their owners.
 
 The WP2 artefact set is now drafted: the **portal-permission register** and the
 **threat model** were added on 2026-11-19, leaving the **qualified legal

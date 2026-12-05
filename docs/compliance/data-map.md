@@ -2,7 +2,8 @@
 
 **Status:** draft for the WP2 legal/privacy review. **Date:** 2026-11-19, against
 `main` @ `fee4e9f`. **Amended:** 2026-11-25 — blob encryption (item 101, PR #110),
-against `main` @ `f541019`. **Scope:** the single RINAVI deployment used for the
+against `main` @ `f541019`; 2026-12-05 — case and profile erasure (2A), against
+`main` @ `a58d582`. **Scope:** the single RINAVI deployment used for the
 phase A pilot described in `pilot-plan.md`.
 **Authority:** `wp8-pilot-readiness.md` stays authoritative for compliance
 decisions; this file records *where data actually lives*. Neither is legal
@@ -89,16 +90,16 @@ the encryption-at-rest decision; the extracted-value half of that gap is closed.
 
 | Table | Holds | Personal data | Retention |
 |---|---|---|---|
-| `profile_values` | `field_key`, `value`, `status`, `source_document_id`, `source_locator`, `confidence`, `stale_reason`, `correction_history` (JSON), `created_at`, `updated_at` | The citizen's name, address, income, date of birth, gender, father's name | Until account deletion; a non-confirmed value can be rejected (hard-deleted), a confirmed value has no delete route |
+| `profile_values` | `field_key`, `value`, `status`, `source_document_id`, `source_locator`, `confidence`, `stale_reason`, `correction_history` (JSON), `created_at`, `updated_at` | The citizen's name, address, income, date of birth, gender, father's name | Until the value is deleted or the account is deleted; `DELETE /profile/values/{id}` hard-deletes any status, and `DELETE /profile/values` erases every value |
 
 Deleting a source document sets `source_document_id` to NULL and marks the
 value `stale`; it does not delete the value. The statuses are `unconfirmed`,
-`confirmed` and `stale`. `POST /profile/values/{id}/reject` hard-deletes a
-value unless it is `confirmed`, and is deliberately not consent-gated, so a
-participant can reject a value extracted under a purpose they have withdrawn.
-A `confirmed` value has no per-value delete route of its own; deleting its
-source document marks it `stale` (after which reject removes it), and account
-deletion removes it regardless.
+`confirmed` and `stale`. `DELETE /profile/values/{id}` hard-deletes a value in
+any status, and `DELETE /profile/values` erases every value the user holds;
+neither is consent-gated, so a participant can erase a value extracted under a
+purpose they have withdrawn. The older `POST /profile/values/{id}/reject`
+remains for non-confirmed values. Deleting a confirmed value removes the
+correction history with it; the audit event keeps only the field key.
 
 A correction makes the value the citizen's own rather than the document's:
 `POST /profile/values/{id}/correct` clears `source_document_id`,
@@ -116,7 +117,7 @@ field key, so the link back to the source document is gone by design.
 | Table | Holds | Personal data | Retention |
 |---|---|---|---|
 | `application_drafts` | `service_slug`, `service_name`, `pack_version`, `template_snapshot`, `values` (JSON), `document_links` (JSON), `declaration_confirmed`, timestamps | Field values copied into the draft; links to document IDs | Until the draft is deleted or the account is deleted |
-| `application_cases` | `service_slug`, `pack_version`, `packet_snapshot` (JSON), `packet_text` (text), `status`, `reference_number`, `acknowledgement_number`, `deadline_at`, `outcome_notes`, timestamps | A frozen copy of the packet text plus any portal reference number the citizen records | Until account deletion; **no delete route exists** |
+| `application_cases` | `service_slug`, `pack_version`, `packet_snapshot` (JSON), `packet_text` (text), `status`, `reference_number`, `acknowledgement_number`, `deadline_at`, `outcome_notes`, timestamps | A frozen copy of the packet text plus any portal reference number the citizen records | Until the case is deleted or the account is deleted; `DELETE /locker/cases/{id}` and `DELETE /locker/cases` |
 | `case_events` | `type`, `payload` (JSON), `created_at` | Portal reference numbers and outcome notes | Cascade-deleted with the case |
 
 `application_cases.packet_text` is the largest concentration of personal data
@@ -172,7 +173,7 @@ Three review points, stated as questions rather than conclusions:
    reads document fields, but the promote route is gated on `profile.storage`;
    the citizen will normally hold `documents.processing` already, and the review
    should confirm one purpose is enough.
-3. **Deletion is gated inconsistently — resolved for drafts.**
+3. **Deletion is gated inconsistently — resolved.**
    `DELETE /vault/documents/{id}` and `DELETE /auth/account` carry **no**
    consent dependency, and that is the right default: erasure must never be
    conditional on a grant the citizen may have just withdrawn.
@@ -186,10 +187,15 @@ Three review points, stated as questions rather than conclusions:
    route `DELETE /applications/drafts` (PR #72), because the draft list itself
    returns 403 in that state — a bulk erase was chosen over a metadata listing
    so that erasure introduces no read of data whose purpose has been withdrawn.
-   Cases still have no delete route at all (§8), and confirmed profile values
-   only go with the account; non-confirmed values can be rejected. Erasure
-   coverage therefore remains incomplete for cases and confirmed profile
-   values — that is the question left for the reviewer, not the gate.
+   Cases and profile values follow the same rule now: `DELETE /locker/cases`
+   and `DELETE /profile/values` are ungated collection routes reached from
+   their consent gates, and the per-record `DELETE /locker/cases/{id}` and
+   `DELETE /profile/values/{id}` delete an individual row in any status. Each
+   keeps only a redacted audit event. Neither collection route reads the
+   records first, so erasure after withdrawal does not reintroduce a read.
+   The missing-route question is closed; whether this coverage is acceptable
+   remains the reviewer's answer (Q3), and audit retention duration remains an
+   owner decision (§8).
 
 ## 5. Flows
 
@@ -250,7 +256,7 @@ surprise found here for the first time.
 | An Aadhaar line is still recognisable, and the number is still in the blob | The fact and the location of the line survive; the digits survive in the uploaded bytes | Item 35 residual; the extracted value itself is `[REDACTED]` |
 | Export returns only `user` + `consent_records` | A citizen cannot take documents or profile values with them | Item 65, accepted for the pilot |
 | No automatic retention sweep, session sweep, or audit sweep (the between-session wipe is manual) | Expired sessions, old audit rows and orphaned files accumulate until an operator wipes or retries | Item 68 |
-| Cases have no delete route | A recorded case can only be removed by deleting the account | Part 6, accepted |
+| Case and profile erasure is per record or all-at-once | Clearing a subset means deleting records one at a time; there is no filtered bulk delete beyond each collection route | 2A, accepted for the pilot |
 | No backup or restore drill | A disk failure loses everything; "deleted" also means gone | Item 85 |
 | Log retention depends on the host | Undefined today | Decide with hosting |
 | `consent_records.purpose` is constrained to the four documented purposes | A fifth purpose needs a migration in the same change, or `alembic check` fails in CI; the API refuses anything outside the four with 422 | PR #117 (API guarantee), #129 (parity test), #134 (DB constraint) |

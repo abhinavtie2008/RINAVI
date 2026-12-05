@@ -9,6 +9,7 @@ import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import {
   LOCKER_PURPOSE,
   applyAgain,
+  deleteCase,
   getCase,
   recordCaseEvent,
   type CaseEvent,
@@ -67,6 +68,7 @@ export function CaseDetail({ caseId }: { caseId: string }) {
   const [outcomeNotes, setOutcomeNotes] = useState("");
   const [deadline, setDeadline] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [ready, setReady] = useState(false);
   const [trackingGranted, setTrackingGranted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +122,21 @@ export function CaseDetail({ caseId }: { caseId: string }) {
     } catch {
       setError("Could not record the update.");
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (record === null) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteCase(record.id);
+      router.push("/locker");
+    } catch {
+      setError("Could not delete the case.");
       setBusy(false);
     }
   }
@@ -188,6 +205,15 @@ export function CaseDetail({ caseId }: { caseId: string }) {
           >
             Allow application tracking
           </button>
+          <div className="flex flex-col gap-2 border-t border-neutral-200 pt-3">
+            <p className="text-sm">
+              Deleting your stored cases is always available, with or without
+              this permission.
+            </p>
+            <Link href="/locker" className="text-sm underline">
+              Go to the case locker to delete stored cases
+            </Link>
+          </div>
           {error ? (
             <StatusMessage testId="case-error">{error}</StatusMessage>
           ) : null}
@@ -455,7 +481,51 @@ export function CaseDetail({ caseId }: { caseId: string }) {
         >
           Apply again
         </button>
+        <button
+          type="button"
+          data-testid="start-delete"
+          onClick={() => setConfirmingDelete(true)}
+          disabled={busy || confirmingDelete}
+          className="rounded border border-neutral-300 px-3 py-1 text-sm"
+        >
+          Delete this case
+        </button>
       </div>
+
+      {confirmingDelete ? (
+        <section
+          data-testid="delete-confirmation"
+          aria-labelledby="delete-heading"
+          className="flex flex-col gap-3 rounded border border-neutral-300 px-4 py-3"
+        >
+          <h2 id="delete-heading" className="text-sm font-medium">
+            Delete this case?
+          </h2>
+          <p className="text-sm">
+            This permanently deletes the stored packet and journal for this
+            case. It does not change anything on the portal.
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              data-testid="confirm-delete"
+              onClick={() => void handleDelete()}
+              disabled={busy}
+              className="rounded border border-neutral-300 px-3 py-1 text-sm"
+            >
+              Delete permanently
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(false)}
+              disabled={busy}
+              className="rounded border border-neutral-300 px-3 py-1 text-sm"
+            >
+              Cancel
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       <p className="text-sm text-neutral-600">{snapshot.not_a_submission_notice}</p>
     </main>

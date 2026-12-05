@@ -51,8 +51,12 @@ export function correctValue(id: string, value: string): Promise<ProfileValue> {
   });
 }
 
-export function rejectValue(id: string): Promise<void> {
-  return apiFetch<void>(`/api/v1/profile/values/${id}/reject`, {
-    method: "POST",
+export function deleteAllProfileValues(): Promise<void> {
+  return apiFetch<void>("/api/v1/profile/values", { method: "DELETE" });
+}
+
+export function deleteProfileValue(id: string): Promise<void> {
+  return apiFetch<void>(`/api/v1/profile/values/${id}`, {
+    method: "DELETE",
   });
 }

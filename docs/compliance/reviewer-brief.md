@@ -50,12 +50,12 @@ one purpose suffices; requiring both changes the consent prompt participants see
 
 **Q3 — Is our erasure coverage acceptable for phase A?**
 Deletion is never gated on consent: `DELETE /vault/documents/{id}`,
-`DELETE /auth/account` and (since #71) both draft-erasure routes are ungated, so a
-citizen who withdraws a purpose can still erase, and the web app reaches it from
-the consent gate without reading withdrawn data. Two gaps remain: **cases have no
-delete route at all**, and **confirmed profile values leave only with the account**
-(non-confirmed values can be rejected) — see `data-map.md` §4, §8. Must they close
-before the pilot, or are they acceptable while every document is fake?
+`DELETE /auth/account`, both draft-erasure routes, and now both per-record and
+collection routes for cases and profile values are ungated, so a citizen who
+withdraws a purpose can still erase. The web app reaches each consent gate's
+collection route without reading withdrawn data. Cases and confirmed values no
+longer leave only with the account — see `data-map.md` §4, §8. Is that coverage
+acceptable for phase A, and should audit retention have a fixed duration?
 
 **Q4 — What must a processor agreement establish before hosting leaves this machine?**
 The pilot has no host. D1 fixes a ladder: a Cloudflare Tunnel for supervised

@@ -113,6 +113,125 @@ async def test_get_case_returns_events_and_404s_for_others() -> None:
         assert foreign.json()["detail"] == "Case not found"
 
 
+async def test_case_delete_routes_require_auth() -> None:
+    async with make_client() as client:
+        assert (
+            await client.delete(f"{API}/locker/cases")
+        ).status_code == 401
+        assert (
+            await client.delete(f"{API}/locker/cases/{uuid.uuid4()}")
+        ).status_code == 401
+
+
+async def test_delete_case_removes_events_without_tracking_consent() -> None:
+    async with make_client() as client:
+        user_id = await sign_in(client)
+        case_id = await create_case_row(user_id)
+
+        # No locker.tracking grant was ever recorded: erasure must not depend
+        # on the consent that authorized the storage.
+        response = await client.delete(f"{API}/locker/cases/{case_id}")
+        assert response.status_code == 204
+        assert (
+            await client.delete(f"{API}/locker/cases/{case_id}")
+        ).status_code == 204
+
+    async with async_session_factory() as db:
+        cases = (
+            await db.execute(
+                select(ApplicationCase).where(
+                    ApplicationCase.id == uuid.UUID(case_id)
+                )
+            )
+        ).scalars().all()
+        events = (
+            await db.execute(
+                select(CaseEvent).where(CaseEvent.case_id == uuid.UUID(case_id))
+            )
+        ).scalars().all()
+        assert cases == []
+        assert events == []
+
+        audit = (
+            await db.execute(
+                select(AuditEvent).where(AuditEvent.action == "locker.case_deleted")
+            )
+        ).scalars().all()
+        assert len(audit) == 1
+        assert audit[0].resource_id == case_id
+        assert audit[0].details == {"service_slug": "delhi-income-certificate"}
+        assert "RINAVI" not in str(audit[0].details)
+
+
+async def test_delete_case_is_owner_scoped() -> None:
+    async with make_client() as owner:
+        owner_id = await sign_in(owner)
+        await allow(owner, "locker.tracking")
+        case_id = await create_case_row(owner_id)
+
+        async with make_client() as other:
+            await sign_in(other, email="other@example.com")
+            # Same answer as an absent id so the endpoint cannot be used to
+            # probe whether someone else's case exists.
+            assert (
+                await other.delete(f"{API}/locker/cases/{case_id}")
+            ).status_code == 204
+
+        assert (
+            await owner.get(f"{API}/locker/cases/{case_id}")
+        ).status_code == 200
+        assert (
+            await owner.delete(f"{API}/locker/cases/{case_id}")
+        ).status_code == 204
+
+
+async def test_delete_all_cases_works_without_tracking_consent() -> None:
+    async with make_client() as client:
+        user_id = await sign_in(client)
+        await create_case_row(user_id)
+        await create_case_row(user_id, service_name="Second case")
+
+        assert (
+            await client.delete(f"{API}/locker/cases")
+        ).status_code == 204
+        assert (
+            await client.delete(f"{API}/locker/cases")
+        ).status_code == 204
+
+    async with async_session_factory() as db:
+        assert (
+            await db.execute(select(ApplicationCase))
+        ).scalars().all() == []
+        assert (await db.execute(select(CaseEvent))).scalars().all() == []
+        audit = (
+            await db.execute(
+                select(AuditEvent).where(
+                    AuditEvent.action == "locker.cases_deleted"
+                )
+            )
+        ).scalars().all()
+        assert len(audit) == 1
+        assert audit[0].details == {"count": 2}
+
+
+async def test_delete_all_cases_leaves_other_users_alone() -> None:
+    async with make_client() as owner:
+        owner_id = await sign_in(owner)
+        case_id = await create_case_row(owner_id)
+
+        async with make_client() as other:
+            await sign_in(other, email="other@example.com")
+            assert (
+                await other.delete(f"{API}/locker/cases")
+            ).status_code == 204
+
+        async with async_session_factory() as db:
+            remaining = (
+                await db.execute(select(ApplicationCase))
+            ).scalars().all()
+            assert [item.id for item in remaining] == [uuid.UUID(case_id)]
+
+
 async def test_record_event_updates_status_and_journal() -> None:
     async with make_client() as client:
         user_id = await sign_in(client)
