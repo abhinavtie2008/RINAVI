@@ -127,8 +127,8 @@ export function ApplicationsPage() {
         aria-busy={busy}
         className="flex w-full max-w-2xl flex-col gap-4"
       >
-        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Applications</h1>
         <SiteNav />
+        <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Applications</h1>
         <section
           data-testid="consent-gate"
           className="flex w-full max-w-md flex-col gap-3 rounded border border-neutral-200 px-4 py-6"
@@ -208,8 +208,8 @@ export function ApplicationsPage() {
       aria-busy={busy}
       className="flex w-full max-w-2xl flex-col gap-6"
     >
-      <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Applications</h1>
       <SiteNav />
+      <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Applications</h1>
       <div className="flex items-end gap-2">
         <label htmlFor="service-picker" className="text-sm">
           Service

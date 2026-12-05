@@ -8,7 +8,7 @@ import {
   uploadDocuments,
 } from "./helpers";
 
-const API_URL = "http://localhost:8000";
+const API_URL = process.env.RINAVI_API_URL ?? "http://localhost:8000";
 
 // Q3/1A: a draft id is a capability in the URL, not proof of ownership. The
 // second account must get a not-found response and no draft content.
