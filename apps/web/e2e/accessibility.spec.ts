@@ -100,6 +100,9 @@ test("D6 primary pages pass axe WCAG 2.2 AA", async ({
   const baseline = loadUnexpiredBaseline();
   const email = `e2e-axe-${Date.now()}@example.com`;
 
+  await page.goto("/invite");
+  await assertNoUnbaselinedViolations(page, "/invite", baseline);
+
   await signIn(page, email);
   await assertNoUnbaselinedViolations(page, "/", baseline);
 

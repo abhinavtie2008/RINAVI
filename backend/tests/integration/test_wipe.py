@@ -5,7 +5,8 @@ The retention policy (docs/compliance/retention-policy.md §3) says the wipe
 rows survive severed — including the `account.deleted` row the wipe writes
 itself. These tests seed one participant with a document, its
 extracted field, a profile value, a draft, a completed case with an event, a
-consent, a session and a credential, then read the result back.
+consent, a session, a credential, a consumed pilot invite and an unconsumed
+re-issue for the same label, then read the result back.
 """
 
 import importlib.util
@@ -21,15 +22,20 @@ from app.modules.applications.models import ApplicationDraft
 from app.modules.audit.models import AuditEvent
 from app.modules.consent.models import ConsentRecord
 from app.modules.documents.models import ExtractedField
-from app.modules.identity.models import Credential, Session, User, utcnow
+from app.modules.identity.models import Credential, PilotInvite, Session, User, utcnow
 from app.modules.identity.wipe import WipeReport, wipe_all, wipe_participant
 from app.modules.locker.models import ApplicationCase, CaseEvent
 from app.modules.profile.models import ProfileValue
 from app.modules.vault.models import Document
 
 
-async def _seed(db, storage_root: Path, email: str = "citizen@example.com"):
-    """One participant, every user-scoped table populated."""
+async def _seed(
+    db,
+    storage_root: Path,
+    email: str = "pilot+p07@rinavi.test",
+    label: str = "P07",
+):
+    """One synthetic participant, every user-scoped table populated."""
     user = User(email=email, display_name=email.split("@")[0])
     db.add(user)
     await db.flush()
@@ -105,6 +111,25 @@ async def _seed(db, storage_root: Path, email: str = "citizen@example.com"):
             public_key="public-key",
         )
     )
+    label = label.upper()
+    db.add(
+        PilotInvite(
+            label=label,
+            token_hash=uuid.uuid4().hex,
+            expires_at=utcnow() + timedelta(minutes=15),
+            consumed_at=utcnow(),
+            user_id=user.id,
+        )
+    )
+    # A re-issued but not yet consumed invite has no user_id. It must still go
+    # with the account it was issued for, or it could create a new one.
+    db.add(
+        PilotInvite(
+            label=label,
+            token_hash=uuid.uuid4().hex,
+            expires_at=utcnow() + timedelta(minutes=15),
+        )
+    )
     db.add(
         AuditEvent(
             actor_user_id=user.id,
@@ -144,6 +169,7 @@ async def test_wipe_deletes_every_user_scoped_row_and_blob(tmp_path: Path) -> No
             User,
             Session,
             Credential,
+            PilotInvite,
             Document,
             ExtractedField,
             ProfileValue,
@@ -193,8 +219,12 @@ async def test_wipe_all_removes_each_participant_and_stray_blobs(
 ) -> None:
     storage_root = tmp_path / "vault"
     async with async_session_factory() as db:
-        first = await _seed(db, storage_root, "alice@example.com")
-        second = await _seed(db, storage_root, "bob@example.com")
+        first = await _seed(
+            db, storage_root, "pilot+alice@rinavi.test", label="ALICE"
+        )
+        second = await _seed(
+            db, storage_root, "pilot+bob@rinavi.test", label="BOB"
+        )
         first_id, second_id = first.id, second.id
         # A directory with no user row is still a participant's documents,
         # for example after a crash mid-wipe.
@@ -214,8 +244,10 @@ async def test_wipe_of_one_participant_leaves_the_other_untouched(
 ) -> None:
     storage_root = tmp_path / "vault"
     async with async_session_factory() as db:
-        alice = await _seed(db, storage_root, "alice@example.com")
-        bob = await _seed(db, storage_root, "bob@example.com")
+        alice = await _seed(
+            db, storage_root, "pilot+alice@rinavi.test", label="ALICE"
+        )
+        bob = await _seed(db, storage_root, "pilot+bob@rinavi.test", label="BOB")
         bob_id = bob.id
 
         await wipe_participant(db, alice.id, storage_root)

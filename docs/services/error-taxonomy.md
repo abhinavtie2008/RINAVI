@@ -175,6 +175,7 @@ These are the defaults in `backend/app/core/config.py`; deployment may change th
 | Global per IP | 1200/hour | Every request except `/health` |
 | Per session | 200/hour | Requests carrying the session cookie |
 | Dev sign-in | 5/minute | `/auth/dev-signin`, development only |
+| Pilot invite | 10/minute | `/auth/pilot-invite/consume`, pilot mode only |
 | Passkey begin | 10/minute | Registration and login begin |
 | Passkey finish | 20/minute | Registration and login finish |
 | Upload | 30/hour | Upload and retry |
@@ -190,6 +191,7 @@ This is what the citizen sees today. The last column is a future recommendation;
 | Surface | API calls | Current behaviour | Recommendation |
 |---|---|---|---|
 | Sign-in | `/auth/dev-signin`, passkey begin/finish | "Sign-in failed. Is the backend running?", "Passkey sign-in failed.", "Passkey registration failed." | "Is the backend running?" is developer language. Replace with "Could not sign in. Try again." and keep passkey steps separate. |
+| Pilot invite | `/auth/pilot-invite/consume`, `/auth/mode` | Invalid, expired or used invite shows "This invite is invalid or has expired"; other failures say to ask for a re-issue; no token is echoed. | Keep the two invite sentences. A 429 or offline error must not be shown as "expired", because a re-issue will not fix connectivity. |
 | Account | `/auth/export`, `DELETE /auth/account` | Shows the raw `ApiError.message` for export/delete, so 429 and 503 details appear; unexpected errors fall back to `API request failed: N`. | Map 429 and 503 explicitly; never show `API request failed: N`. |
 | Vault | `/vault/documents` | 403 reopens the consent gate; 413 and 415 are specific; everything else is "Upload failed." or "Could not delete the document." | Add 429, 503, 500, and network sentences. Keep the 10 MB and type messages. |
 | Applications | `/applications/drafts`, `/catalog/services` | Load failure is generic; 403 on create reopens the consent gate; other create errors are generic. | Keep the re-gate; add 429/500/network and a 404 service message. |
@@ -205,7 +207,7 @@ This is what the citizen sees today. The last column is a future recommendation;
 
 ### 8.1 Signed out or session ended
 
-- **AUTH-01**: no cookie. Sign in; the draft/application state is server-side and is not cleared by signing in.
+- **AUTH-01**: no cookie. Sign in; the draft/application state is server-side and is not cleared by signing in. During the synthetic pilot, sign-in is a host-issued single-use invite: ask the facilitator for a new link rather than trying the dev form.
 - **AUTH-02**: an expired or revoked cookie. Sign in again; do not keep retrying the same tab.
 - If the citizen says "it keeps asking me to sign in", check whether cookies are blocked, whether they are in a private window, and whether the API origin is reachable. Do not ask for a password or OTP.
 

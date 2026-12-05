@@ -11,6 +11,9 @@ Three consequences shape the code:
   recovery path. Ciphertext whose row is gone would be invisible garbage.
 - **Audit rows survive, severed.** They are the only evidence a session ran, so
   they are kept with `actor_user_id` NULL. `details` never held content.
+- **Invites go with the label, not just the user row.** An unconsumed invite
+  has no `user_id`, so it is deleted by label; otherwise the link would create
+  a fresh account after the wipe.
 - **The wipe records itself.** It writes the same `account.deleted` event
   `DELETE /auth/account` writes, so the database holds the deletion and not
   only the sessions it ended.
@@ -27,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, Delete, Select, delete, func, select, update
+from sqlalchemy import CursorResult, Delete, Select, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.applications.models import ApplicationDraft
@@ -35,7 +38,8 @@ from app.modules.audit.models import AuditEvent
 from app.modules.audit.service import emit_audit
 from app.modules.consent.models import ConsentRecord
 from app.modules.documents.models import ExtractedField
-from app.modules.identity.models import Credential, Session, User
+from app.modules.identity.models import Credential, PilotInvite, Session, User
+from app.modules.identity.service import pilot_label_from_email
 from app.modules.locker.models import ApplicationCase, CaseEvent
 from app.modules.profile.models import ProfileValue
 from app.modules.vault.models import Document
@@ -127,6 +131,7 @@ async def wipe_participant(
     Safe to run twice: the second run removes nothing and raises nothing.
     """
     root = Path(storage_root)
+    user = await db.get(User, user_id)
 
     # 1. Blobs first. If this fails, the exception aborts before any row is
     #    deleted, which is the policy's recovery path (retry).
@@ -209,11 +214,24 @@ async def wipe_participant(
     await _delete(
         db, removed, "credentials", delete(Credential).where(Credential.user_id == user_id)
     )
+    pilot_label = pilot_label_from_email(user.email) if user is not None else None
+    invite_filters = [PilotInvite.user_id == user_id]
+    if pilot_label is not None:
+        # An invite issued but not yet consumed has no user_id. It is still
+        # scoped to this label, so the wipe must remove it too; otherwise the
+        # link would create a fresh account after the wipe.
+        invite_filters.append(PilotInvite.label == pilot_label)
+    await _delete(
+        db,
+        removed,
+        "pilot_invites",
+        delete(PilotInvite).where(or_(*invite_filters)),
+    )
 
     # 3. The person has to exist for the rows below to name them: an actor
     # FK cannot be written once the user row is gone, and the wipe is safe to
     # run twice, so a second run finds no such row and records nothing.
-    exists = await db.get(User, user_id) is not None
+    exists = user is not None
 
     # Audit rows are kept; only the link to the person is severed. The
     # deletion itself is recorded first, the way DELETE /auth/account records
@@ -289,6 +307,10 @@ async def wipe_participant(
             .select_from(Credential)
             .where(Credential.user_id == user_id),
         ),
+        "pilot_invites": await _count_where(
+            db,
+            select(func.count()).select_from(PilotInvite).where(or_(*invite_filters)),
+        ),
         "users": await _count_where(
             db, select(func.count()).select_from(User).where(User.id == user_id)
         ),
@@ -334,4 +356,8 @@ async def wipe_all(db: AsyncSession, storage_root: Path) -> list[WipeReport]:
                 await asyncio.to_thread(shutil.rmtree, entry)
             else:
                 await asyncio.to_thread(entry.unlink)
+    # Close-out removes every invite, including an unconsumed one with no user
+    # row. The table itself is dropped at retirement.
+    await db.execute(delete(PilotInvite))
+    await db.commit()
     return reports

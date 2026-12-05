@@ -14,6 +14,7 @@ from app.core.config import get_settings
 settings = get_settings()
 
 DEV_SIGNIN_LIMIT = settings.rate_limit_dev_signin
+PILOT_INVITE_LIMIT = settings.rate_limit_pilot_invite
 PASSKEY_BEGIN_LIMIT = settings.rate_limit_passkey_begin
 PASSKEY_FINISH_LIMIT = settings.rate_limit_passkey_finish
 UPLOAD_LIMIT = settings.rate_limit_upload

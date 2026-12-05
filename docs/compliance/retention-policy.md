@@ -31,6 +31,7 @@ explicitly delete, and no sweep that catches leftovers. Those gaps are listed in
 |---|---|---|---|
 | `users` | Email, display name | Until account deletion | `DELETE /auth/account` deletes the row |
 | `sessions` | Session token hash, expiry | 7 days from issue (`session_ttl_hours = 168`) | Rejected after `expires_at`; sign-out sets `revoked_at`; rows removed with the account |
+| `pilot_invites` (pilot only) | Session label, invite token hash, expiry, consumed/revoked timestamps, synthetic user link | 15 minutes; removed with the synthetic user's account, including an unconsumed invite for the same label | Rejected after expiry, use or revocation; explicit delete by label plus cascade with the user; table removed at pilot close-out |
 | `credentials` | Passkey public key, sign counter | Until account deletion | Cascade with the user |
 | `consent_records` | Purpose, policy version, granted/withdrawn timestamps | Until account deletion | Cascade with the user; withdrawal sets `withdrawn_at` and keeps the row as proof |
 | `documents` | Filename, type, size, status, classification | Until the document or the account is deleted | `DELETE /vault/documents/{id}`; cascade with the user |
@@ -79,15 +80,16 @@ marked stale, because the citizen may have corrected them by hand.
 
 **Account deletion.** The route purges `<storage_dir>/<user_id>/` first and
 returns 503 if that fails, then deletes the user row. Every table with a
-`user_id` or `document_id` foreign key cascades: sessions, credentials, consent
-records, documents, extracted fields, profile values, drafts, cases and case
-events. The response also clears the session cookie, and an `account.deleted`
+`user_id` or `document_id` foreign key cascades or is deleted explicitly:
+sessions, pilot invites (including an unconsumed invite for the same label),
+credentials, consent records, documents, extracted fields, profile values,
+drafts, cases and case events. The response also clears the session cookie, and an `account.deleted`
 audit event is written.
 
 **What survives an account deletion, and why.** Only `audit_events`, with the
 actor link severed. Its `details` never contains document content, field values
 or PII — only classification, content type, size, purpose, method, field key,
-service slug and counts — and
+service slug, the pilot session label and counts — and
 resource identifiers are UUIDs that no longer resolve to a row. This is a
 deliberate choice: without it there is no evidence of how the system was used,
 and no way to investigate an incident.

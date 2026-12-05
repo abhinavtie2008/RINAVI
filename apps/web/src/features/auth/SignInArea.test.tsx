@@ -19,6 +19,15 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function modeResponse(overrides: Record<string, boolean> = {}): Response {
+  return jsonResponse({
+    dev_signin_enabled: true,
+    pilot_invites_enabled: false,
+    passkeys_enabled: true,
+    ...overrides,
+  });
+}
+
 function meResponse(email: string): Response {
   return jsonResponse({
     id: "00000000-0000-0000-0000-000000000001",
@@ -39,15 +48,47 @@ describe("SignInArea", () => {
   });
 
   it("shows the sign-in form when there is no session", async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse({}, 401));
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({}, 401))
+      .mockResolvedValueOnce(modeResponse());
 
     render(<SignInArea />);
 
     expect(await screen.findByTestId("signin-form")).toBeInTheDocument();
   });
 
+  it("shows the invite-only message instead of the dev form", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({}, 401))
+      .mockResolvedValueOnce(
+        modeResponse({ pilot_invites_enabled: true, passkeys_enabled: false })
+      );
+
+    render(<SignInArea />);
+
+    expect(await screen.findByTestId("invite-only-signin")).toHaveTextContent(
+      "single-use link"
+    );
+    expect(screen.queryByTestId("signin-form")).not.toBeInTheDocument();
+  });
+
+  it("shows only the passkey control when dev sign-in is disabled", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({}, 401))
+      .mockResolvedValueOnce(modeResponse({ dev_signin_enabled: false }));
+
+    render(<SignInArea />);
+
+    expect(
+      await screen.findByRole("button", { name: "Use passkey" })
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("signin-form")).not.toBeInTheDocument();
+  });
+
   it("shows the signed-in state when a session exists", async () => {
-    vi.mocked(fetch).mockResolvedValue(meResponse("citizen@example.com"));
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(meResponse("citizen@example.com"))
+      .mockResolvedValueOnce(modeResponse());
 
     render(<SignInArea />);
 
@@ -55,9 +96,25 @@ describe("SignInArea", () => {
     expect(screen.getByText("Signed in as citizen@example.com")).toBeInTheDocument();
   });
 
+  it("does not offer passkey registration to a signed-in pilot participant", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(meResponse("pilot+p07@rinavi.test"))
+      .mockResolvedValueOnce(
+        modeResponse({ pilot_invites_enabled: true, passkeys_enabled: false })
+      );
+
+    render(<SignInArea />);
+
+    expect(await screen.findByTestId("signed-in")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add passkey" })
+    ).not.toBeInTheDocument();
+  });
+
   it("submits dev sign-in and updates the view", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonResponse({}, 401))
+      .mockResolvedValueOnce(modeResponse())
       .mockResolvedValueOnce(meResponse("citizen@example.com"));
 
     render(<SignInArea />);
@@ -80,8 +137,8 @@ describe("SignInArea", () => {
   it("signs out and returns to the form", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(meResponse("citizen@example.com"))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }))
-      .mockResolvedValueOnce(jsonResponse({}, 401));
+      .mockResolvedValueOnce(modeResponse())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
 
     render(<SignInArea />);
 
@@ -93,6 +150,7 @@ describe("SignInArea", () => {
   it("stays signed in and shows an error when sign-out fails", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(meResponse("citizen@example.com"))
+      .mockResolvedValueOnce(modeResponse())
       .mockResolvedValueOnce(jsonResponse({ detail: "boom" }, 500));
 
     render(<SignInArea />);
@@ -109,6 +167,7 @@ describe("SignInArea", () => {
   it("logs in with a passkey", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonResponse({}, 401))
+      .mockResolvedValueOnce(modeResponse())
       .mockResolvedValueOnce(
         jsonResponse({ challenge_id: "ch-1", options: { challenge: "abc" } })
       )

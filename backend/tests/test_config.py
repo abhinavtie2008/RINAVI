@@ -36,6 +36,42 @@ def test_dev_signin_defaults_to_disabled() -> None:
     assert Settings.model_fields["dev_signin_enabled"].default is False
 
 
+def test_pilot_invites_default_to_disabled() -> None:
+    assert Settings.model_fields["pilot_invites_enabled"].default is False
+
+
+def test_pilot_invites_and_dev_signin_cannot_both_be_enabled() -> None:
+    with pytest.raises(ValidationError, match="cannot both be enabled"):
+        Settings(
+            environment="development",
+            dev_signin_enabled=True,
+            pilot_invites_enabled=True,
+        )
+
+
+def test_production_pilot_invites_require_https_base_url() -> None:
+    with pytest.raises(ValidationError, match="pilot_invite_base_url"):
+        Settings(
+            **{
+                **_SAFE_PRODUCTION,
+                "pilot_invites_enabled": True,
+                "pilot_invite_base_url": "http://rinavi.example",
+            }
+        )
+
+
+def test_safe_production_pilot_invites_are_accepted() -> None:
+    settings = Settings(
+        **{
+            **_SAFE_PRODUCTION,
+            "pilot_invites_enabled": True,
+            "pilot_invite_base_url": "https://rinavi.example",
+        }
+    )
+    assert settings.pilot_invites_enabled is True
+    assert settings.pilot_invite_base_url == "https://rinavi.example"
+
+
 @pytest.mark.parametrize(
     ("override", "message"),
     [

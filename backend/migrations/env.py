@@ -23,7 +23,7 @@ target_metadata = Base.metadata
 # Every model module must be imported here. Alembic only sees the metadata of
 # modules this process imports, so a missing import makes `--autogenerate`
 # propose dropping that model's table. `tests/test_migrations.py` guards this.
-from app.modules.identity.models import Credential, Session, User  # noqa: F401
+from app.modules.identity.models import Credential, PilotInvite, Session, User  # noqa: F401
 from app.modules.consent.models import ConsentRecord  # noqa: F401
 from app.modules.audit.models import AuditEvent  # noqa: F401
 from app.modules.vault.models import Document  # noqa: F401
