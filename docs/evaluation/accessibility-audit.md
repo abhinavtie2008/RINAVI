@@ -75,10 +75,12 @@ flight. The shared component is covered by `StatusMessage.test.tsx`.
 
 `SiteNav` now renders a "Skip to main content" link that targets `#main-content`. The
 earlier link targeted `#main`, which contains the nav itself, so it did not actually
-bypass the repeated block; `keyboard.spec.ts` now proves that Tab after the skip lands on
-the document-consent button, not back in the nav. `/vault` and `/profile` now render
+bypass the repeated block; `keyboard.spec.ts` proves that Tab after the skip lands on
+the document-consent button, not back in the nav. `/vault` and `/profile` render
 `SiteNav` too, so the inner pages have the same navigation and skip link as the rest of
-the signed-in shell.
+the signed-in shell. On `/applications` and `/locker` the h1 had been rendered before
+the nav, so the skip link pointed backwards and the next Tab returned to it; the nav
+now precedes the h1 there, and the keyboard test covers both routes.
 
 ### F6 — Focus indicator is still the browser default (open, not an AA failure)
 
