@@ -223,7 +223,10 @@ describe("ProfilePage", () => {
     render(<ProfilePage />);
 
     expect(await screen.findByText(/Needs re-check/)).toBeInTheDocument();
-    expect(screen.getByText(/source_document_deleted/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/the source document was deleted/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/source_document_deleted/)).not.toBeInTheDocument();
   });
 
   it("shows gender capitalised but keeps the stored value lowercase", async () => {
@@ -267,5 +270,24 @@ describe("ProfilePage", () => {
 
     expect(await screen.findByText("Asha Devi")).toBeInTheDocument();
     expect(screen.getByText(/Needs review/)).toBeInTheDocument();
+    expect(screen.getByText(/from income.txt, line 1/)).toBeInTheDocument();
+  });
+
+  it("explains low confidence and names the source document", async () => {
+    mockApi([
+      ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+      [
+        "/api/v1/profile/values",
+        () => jsonResponse([value({ confidence: "low" })]),
+      ],
+      ["/api/v1/vault/documents", () => jsonResponse([PROCESSED_DOCUMENT])],
+    ]);
+
+    render(<ProfilePage />);
+
+    expect(
+      await screen.findByText(/low confidence, check it against the document/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/from income.txt, line 1/)).toBeInTheDocument();
   });
 });

@@ -78,3 +78,16 @@ def test_pack_declaration_and_guidance_are_present() -> None:
     assert pack["guidance"]["what_it_is"]
     assert len(pack["guidance"]["official_channel_steps"]) >= 1
     assert pack["guidance"]["not_a_submission_notice"]
+    steps = " ".join(pack["guidance"]["official_channel_steps"]).lower()
+    assert "attestation" in steps
+    assert "confirm the current requirement" in steps
+    assert "upload limit" in steps
+    assert "100 kb" in steps
+    assert "upload self-attested" not in steps
+
+
+def test_pack_records_the_date_guidance_was_verified() -> None:
+    pack = load_pack("1.0.0")
+    verified = pack["last_verified"]
+    assert verified["date"] == "2026-12-04"
+    assert verified["source"].startswith("https://")

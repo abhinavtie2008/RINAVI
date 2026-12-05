@@ -1,9 +1,9 @@
 # RINAVI V1 execution plan — engineering and operations
 
 **Status:** proposed execution plan. **Baseline checked:** 2026-12-04,
-`origin/main` at `9318fe0`. No open GitHub PRs or issues were reported at the
-check. Main CI had 14 successful check runs and one push-event E2E skip; the skip
-is not an E2E pass.
+`origin/main` at `a58d582`. The original 9318fe0 check reported no open GitHub PRs
+or issues, 14 successful check runs and one push-event E2E skip; that skip is not
+an E2E pass.
 
 **Scope:** finish the engineering, security, product-quality and operational
 work identified for RINAVI V1, maintaining the Assist-only, synthetic-data
@@ -59,14 +59,14 @@ Compose demo, and backend/PostgreSQL/web/Docker CI. Important remaining facts:
 
 ## Implementation and evidence index
 
-Checked 2026-12-04 against `main` @ `81a37c6`. **Owner role** names the accountable role, not a claim that a named person is currently available: `.github/CODEOWNERS` names only `@abhinavtie2008`, and names in older operational documents are historical until reconfirmed.
+Checked 2026-12-04 against `main` @ `a58d582`. **Owner role** names the accountable role, not a claim that a named person is currently available: `.github/CODEOWNERS` names only `@abhinavtie2008`, and names in older operational documents are historical until reconfirmed.
 
 | Work package | Owner role | Depends on | Evidence location | Status |
 |---|---|---|---|---|
 | 0. Baseline and ownership | Owner + Engineering | — | This plan; `v1-checklist.md`; `wp8-pilot-readiness.md` | **DONE** — this reconciliation |
 | 1A. Browser journeys | Engineering | 0 | `apps/web/e2e/`; `.github/workflows/ci.yml` | **DONE** — full journey, consent isolation, erasure, export/rate limit, unsupported/parse-failure, owner-isolation and retry journeys |
 | 1B. Accessibility, responsive, low bandwidth | Engineering | 0 | `docs/evaluation/accessibility-audit.md`; `low-bandwidth-matrix.md`; `apps/web/e2e/accessibility.spec.ts`; `keyboard-journey.spec.ts` | **PARTIAL** — axe gates every violation and is zero at every impact on all 11 routes; skip link verified on the consent-gated routes; full keyboard journey except the OS picker; 320/390 reflow; Rung 1 Slow 3G measured. Manual screen reader, print, offline and long-string checks remain |
-| 1C. Feature boundaries and content | Owner + Engineering | 0 | `apps/web` copy; `docs/services/`; `portal-permission-register.md` | **PARTIAL** — "NOT a submission" is present; OCR/image limitation and official-source checks remain |
+| 1C. Feature boundaries and content | Owner + Engineering | 0 | `apps/web` copy; `docs/services/`; `portal-permission-register.md` | **AWAITING SIGN-OFF** — engineering items done: image/OCR limitation, provenance, "NOT a submission", neutral dated attestation wording, FAQ upload-limit note. The owner must accept the neutral wording and settle the still-unobserved upload screen (G2 adjacent) |
 | 2A. Case and profile erasure | Engineering | 0; owner decision on audit retention | `backend/app/modules/locker`; `backend/app/modules/profile`; `data-map.md` §8 | **DONE (engineering)** — owner-scoped single and collection deletion for cases and profile values, ungated and reachable from the consent gates; tests cover cascade, idempotency, withdrawn consent and cross-user isolation. Audit retention duration stays open |
 | 2B. Purpose-route matrix | Engineering | Owner decision on Q1–Q3 | Backend consent tests; `wp8-pilot-readiness.md` | **PARTIAL** — purpose gates tested; the disputed completion/promotion interpretation remains open |
 | 2C. Deletion contract | Owner + Engineering | 2A | `retention-policy.md` §3 | **DONE (engineering)** — per-record and collection case/value deletion documented with audit, retry, export/backup effects; audit retention duration remains the owner decision |
