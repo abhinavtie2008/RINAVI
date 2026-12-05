@@ -107,7 +107,6 @@ export function VaultPage() {
     try {
       const document = await uploadDocument(file);
       setDocuments((current) => [document, ...current]);
-      setFile(null);
       setNotice(
         document.status === "processed"
           ? `Uploaded ${document.original_filename}. Ready to use.`
@@ -124,10 +123,13 @@ export function VaultPage() {
         setError("Upload failed.");
       }
     } finally {
-      // Reset the picker so the same file can be chosen again after a retry.
+      // Reset the picker so the same file can be chosen again after a retry,
+      // and drop the staged file with it so the button never re-sends a file
+      // the picker no longer shows.
       if (fileInputRef.current !== null) {
         fileInputRef.current.value = "";
       }
+      setFile(null);
       setBusy(false);
     }
   }
