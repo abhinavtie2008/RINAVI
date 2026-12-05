@@ -62,7 +62,7 @@ async def _run(args: argparse.Namespace) -> int:
     print(f"storage root: {storage_root}")
     print(
         "deleting: blobs, documents, extracted fields, profile values, drafts, "
-        "cases, case events, consents, sessions, credentials, the user row"
+        "cases, case events, consents, sessions, credentials, pilot invites, the user row"
     )
     print("keeping: audit events, with actor_user_id set to NULL")
 

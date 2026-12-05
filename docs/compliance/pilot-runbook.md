@@ -79,13 +79,79 @@ the only way in is a single-use invite the facilitator issues on the host:
   rather than left as a second sign-in.
 
 **One identity per participant, always.** The invite now creates the identity,
-so the rule is structural rather than procedural: one invite, one session, one
-account. It still depends on the wipe in §5 — a reused label reuses the
+so the rule is structural rather than procedural: one invite, one session label,
+one account. It still depends on the wipe in §5 — a reused label reuses the
 account, which is why the wipe is not optional.
 
-**G4 clears only when the mode is built and used from a device that is not the
-facilitator's, off the network, with cookies cleared.** An invite working on the
-facilitator's laptop proves nothing.
+**Operating commands.** Run these from the repository root on the host, with the
+production environment loaded. The four sign-in settings are
+`RINAVI_ENVIRONMENT=production`, `RINAVI_DEV_SIGNIN_ENABLED=false`,
+`RINAVI_PILOT_INVITES_ENABLED=true` and an https
+`RINAVI_PILOT_INVITE_BASE_URL`. They are not the whole production config:
+the web build must name the API in `NEXT_PUBLIC_API_URL`, and the backend's
+`RINAVI_CORS_ORIGINS` must name the web origin, or the browser will refuse the
+sign-in request before it reaches the invite route.
+
+Two more settings belong in the same file when the host is the operator's
+machine behind a Cloudflare Tunnel:
+
+- **`RINAVI_TRUST_PROXY_HEADERS=true`.** Every request reaches the app from the
+  tunnel, so without it all participants share one per-IP rate-limit budget,
+  and anyone on the internet who sends ten bad invites a minute (the
+  `RINAVI_RATE_LIMIT_PILOT_INVITE` ceiling) would stop every real participant
+  from signing in. Turn it on only while the tunnel is the sole way in; if the
+  app can also be reached directly, a client could forge the header.
+- **`RINAVI_PILOT_SESSION_TTL_HOURS`** (default 4). A session made from an
+  invite lasts one supervised call, not the usual seven days. If it lapses
+  mid-session, re-issue the invite for the same label.
+
+**A new tunnel hostname changes four values together:**
+`RINAVI_PILOT_INVITE_BASE_URL`, `RINAVI_WEBAUTHN_ORIGIN` (it is still
+validated as https in production), `RINAVI_CORS_ORIGINS` and the web build's
+`NEXT_PUBLIC_API_URL`. Change them as one step, restart, then run the closed-shape
+check below before issuing any invite; an invite issued against the old
+hostname points the participant at a dead address.
+
+```bash
+# issue a link for one session label (letters, digits, _ or -, up to 32)
+python scripts/pilot_invite.py issue --label P07
+
+# replace a lost or reloaded link; the previous active invite dies
+python scripts/pilot_invite.py reissue --label P07
+
+# end invite access and every live session for that label
+python scripts/pilot_invite.py revoke --label P07
+```
+
+The issue/re-issue command prints the URL exactly once:
+`https://<host>/invite#token=...`. Copy it to the private session channel; do
+not paste it into a ticket, chat log or note. The token is in the fragment, so
+the browser does not send it to the server or a proxy access log; the web page
+reads it, clears the address bar and posts it in a JSON body. If the terminal
+output is lost, re-issue rather than trying to recover the token: only its hash
+is stored. The command refuses to run when the feature flag is off or when dev
+sign-in is still on. `revoke` also ends the participant's live session, so it is
+the incident response for "this link or session must stop now"; it does not
+delete the account or its data.
+
+Before exposing the tunnel, start the production configuration and check the
+closed shape:
+
+```bash
+curl -s "$BASE/api/v1/auth/mode"
+# {"dev_signin_enabled":false,"pilot_invites_enabled":true,"passkeys_enabled":false}
+curl -s -o /dev/null -w '%{http_code}\n' "$BASE/docs"     # 404
+curl -s -o /dev/null -w '%{http_code}\n' "$BASE/openapi.json"  # 404
+curl -s -o /dev/null -w '%{http_code}\n' -X POST \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"citizen@example.com"}' \
+  "$BASE/api/v1/auth/dev-signin"   # 404: not a production path
+```
+
+**G4 clears only when the mode is used from a device that is not the
+facilitator's, off the network, with cookies cleared; the config smoke above and
+the operator's review of these commands belong in the same record.** An invite
+working on the facilitator's laptop proves nothing.
 
 ## 3. Before the first session — the gate
 
@@ -96,8 +162,8 @@ reopen trigger. Status is re-checked the day before, not copied from here.
 |---|---|---|---|
 | G1 | Item 82 evidence exists — the problem is understood before the product is tested | BLOCKED, no sessions run | Owner (`../discovery/`) |
 | G2 | Item 83 qualified review has signed off | BLOCKED, external | Owner → reviewer |
-| G3 | Host chosen and deployed, TLS terminating at the proxy, one worker | PENDING, ADR-0004 ladder | Owner + YooExE |
-| G4 | Pilot sign-in mode live (§2, D10): production posture, `dev_signin_enabled=false`, `pilot_invites_enabled=true`, and a single-use invite signs a fresh participant in from a device that is not the facilitator's, off the network | BLOCKED on #103 — decided, not built | YooExE + Owner |
+| G3 | Host chosen and deployed, TLS terminating at the edge, one worker | **HOST DECIDED** — operator machine + Cloudflare Tunnel at rung 2 (ADR-0004); deployment and config smoke PENDING until item 83 clears | Owner + YooExE |
+| G4 | Pilot sign-in mode live (§2, D10): production posture, `dev_signin_enabled=false`, `pilot_invites_enabled=true`, and a single-use invite signs a fresh participant in from a device that is not the facilitator's, off the network | **BUILT (#103), VERIFICATION PENDING** — local production-config smoke passed 2026-12-05 (health 200, mode closed, docs and OpenAPI 404, dev-sign-in 404); host smoke, non-facilitator/off-network browser check and operator command review outstanding | YooExE + Owner |
 | G5 | `RINAVI_STORAGE_DIR` known and recorded, with `RINAVI_STORAGE_ENCRYPTION_KEY_FILE` beside it and a copy of the key outside the vault; one worker; rate-limit storage `memory://` documented as single-process | CLEARED in config, values PENDING with the host | YooExE |
 | G6 | The wipe in §5 rehearsed against a throwaway account on the host, with the verification command in the log | PENDING — `wipe_session.py` and `verify_wipe.py` exist; the host rehearsal and recorded verification are outstanding | Owner + YooExE |
 | G7 | Backup and restore drill — YooExE's task A7 — done, **including the blob key**; until then "deleted" is final and a disk failure is total loss | PENDING | YooExE |
@@ -157,14 +223,15 @@ form, and that is the one the wipe log records:
 
 ```
 scripts/wipe_session.py --user <participant-uuid>
-scripts/verify_wipe.py --user <participant-uuid>
+scripts/verify_wipe.py --user <participant-uuid> --label P07
 ```
 
 `wipe_session.py` takes `--user` (or `--all` at close-out) and an optional
 `--storage-dir`; both default their storage root to `RINAVI_STORAGE_DIR`, and
 the database URL comes from `RINAVI_DATABASE_URL`. `verify_wipe.py` takes the
-same `--user` and `--storage-dir` and reads the database and the storage root
-with its own queries, not the wipe's: it is what makes the deletion provable by
+same `--user` and `--storage-dir`, plus `--label`, and reads the database and
+the storage root with its own queries, not the wipe's: it is what makes the
+deletion provable by
 someone who did not run it. It prints every count it checked, and exits
 non-zero naming the surviving rows or files. Paste that whole output — not a
 verdict — into the wipe line for step 6. If the verifier exits non-zero, the
@@ -172,11 +239,11 @@ session's account did not fully go: stop, do not admit the next participant,
 and treat it as the step 2 failure above.
 
 Do the deletion **before** signing out. Signing out first ends the session, and
-the account screen then asks you to sign in again — which the invite-only pilot
-(`#103`) may not allow, and which leaves the account undeleted while the
-participant is still in the room. If someone has signed out already and cannot
-sign back in, stop and escalate: do not delete the directory by hand, because the
-row and the blob would then disagree.
+the account screen then asks you to sign in again. In invite-only mode that means
+the facilitator issues a fresh invite for the same label (old link dead); the
+account is still there and the deletion is still owed. If that is not possible,
+stop and escalate: do not delete the directory by hand, because the row and the
+blob would then disagree.
 
 *Changed 29 November 2026:* steps 1 and 5 used to be one line, "sign out, then
 delete the account" — an order that made the deletion step unreachable. The steps

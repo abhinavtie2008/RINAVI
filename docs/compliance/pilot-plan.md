@@ -73,7 +73,8 @@ before helping — the stall is the finding.
 - Two **SPECIMEN — SYNTHETIC** PDFs supplied by RINAVI (income and identity),
   generated for the pilot; a clearly fake 12-digit Aadhaar number may appear on
   the identity specimen and must never be a real one.
-- A pilot account created with an email address they are willing to use.
+- No email of their own. The single-use invite creates a synthetic pilot
+  identity (`pilot+<label>@rinavi.test`); the participant never types an address.
 
 They must not upload, type or dictate a real name, address, income or Aadhaar
 number. If a participant brings a real document, the session stops (see §8).

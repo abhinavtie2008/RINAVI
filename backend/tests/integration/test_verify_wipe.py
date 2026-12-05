@@ -17,7 +17,7 @@ from app.modules.applications.models import ApplicationDraft
 from app.modules.audit.models import AuditEvent
 from app.modules.consent.models import ConsentRecord
 from app.modules.documents.models import ExtractedField
-from app.modules.identity.models import Credential, Session, User, utcnow
+from app.modules.identity.models import Credential, PilotInvite, Session, User, utcnow
 from app.modules.identity.wipe import wipe_participant
 from app.modules.identity.wipe_verify import verify_participant
 from app.modules.locker.models import ApplicationCase, CaseEvent
@@ -25,8 +25,13 @@ from app.modules.profile.models import ProfileValue
 from app.modules.vault.models import Document
 
 
-async def _seed(db, storage_root: Path, email: str = "verify@example.com") -> User:
-    """One participant with a row in every user-scoped table, plus a blob."""
+async def _seed(
+    db,
+    storage_root: Path,
+    email: str = "pilot+p07@rinavi.test",
+    label: str = "P07",
+) -> User:
+    """One synthetic participant with a row in every user-scoped table, plus a blob."""
     user = User(email=email, display_name=email.split("@")[0])
     db.add(user)
     await db.flush()
@@ -100,6 +105,24 @@ async def _seed(db, storage_root: Path, email: str = "verify@example.com") -> Us
             public_key="public-key",
         )
     )
+    label = label.upper()
+    db.add(
+        PilotInvite(
+            label=label,
+            token_hash=uuid.uuid4().hex,
+            expires_at=utcnow() + timedelta(minutes=15),
+            consumed_at=utcnow(),
+            user_id=user.id,
+        )
+    )
+    # The label-scoped invite a re-issue leaves behind has no user_id.
+    db.add(
+        PilotInvite(
+            label=label,
+            token_hash=uuid.uuid4().hex,
+            expires_at=utcnow() + timedelta(minutes=15),
+        )
+    )
     db.add(
         AuditEvent(
             actor_user_id=user.id,
@@ -132,6 +155,31 @@ async def test_verifier_passes_after_the_wipe(tmp_path: Path) -> None:
     lines = "\n".join(report.lines())
     assert "counts:" in lines
     assert "verdict: clean" in lines
+
+
+async def test_verifier_names_an_unconsumed_invite_for_the_label(
+    tmp_path: Path,
+) -> None:
+    storage_root = tmp_path / "vault"
+    async with async_session_factory() as db:
+        user = await _seed(db, storage_root)
+        user_id = user.id
+        await wipe_participant(db, user_id, storage_root)
+
+        db.add(
+            PilotInvite(
+                label="P07",
+                token_hash=uuid.uuid4().hex,
+                expires_at=utcnow() + timedelta(minutes=15),
+            )
+        )
+        await db.commit()
+
+        report = await verify_participant(db, user_id, storage_root, label="p07")
+
+    assert not report.ok
+    assert report.counts["pilot_invites"] == 1
+    assert any("pilot_invites=1" in line for line in report.lines())
 
 
 async def test_verifier_names_a_row_that_survives(tmp_path: Path) -> None:

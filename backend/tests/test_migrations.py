@@ -120,6 +120,7 @@ def test_alembic_upgrade_head_on_clean_database(tmp_path: Path) -> None:
             "alembic_version",
             "users",
             "sessions",
+            "pilot_invites",
             "consent_records",
             "audit_events",
             "credentials",
@@ -173,6 +174,19 @@ def test_alembic_upgrade_head_on_clean_database(tmp_path: Path) -> None:
         assert {"id", "email", "display_name", "created_at"} <= user_columns
         session_columns = {row[1] for row in conn.execute("PRAGMA table_info(sessions)")}
         assert {"id", "user_id", "token_hash", "expires_at", "revoked_at"} <= session_columns
+        invite_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(pilot_invites)")
+        }
+        assert {
+            "id",
+            "label",
+            "token_hash",
+            "created_at",
+            "expires_at",
+            "consumed_at",
+            "revoked_at",
+            "user_id",
+        } <= invite_columns
         case_columns = {
             row[1] for row in conn.execute("PRAGMA table_info(application_cases)")
         }

@@ -12,6 +12,7 @@ from app.core.rate_limit import (
     EXPORT_LIMIT,
     PASSKEY_BEGIN_LIMIT,
     PASSKEY_FINISH_LIMIT,
+    PILOT_INVITE_LIMIT,
     limiter,
     session_or_ip,
 )
@@ -25,6 +26,16 @@ from app.modules.vault.storage import get_storage
 router = APIRouter(prefix="/auth", tags=["identity"])
 
 
+def _require_passkeys_allowed() -> None:
+    """Pilot invite mode is the only way in, so passkeys are off in it.
+
+    Registration is included: a passkey added during a session would otherwise
+    become a second sign-in path that bypasses the next invite.
+    """
+    if get_settings().pilot_invites_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+
+
 @router.post("/dev-signin", response_model=schemas.UserOut)
 @limiter.limit(DEV_SIGNIN_LIMIT)
 async def dev_signin(
@@ -34,7 +45,12 @@ async def dev_signin(
     db: DbSession,
 ) -> schemas.UserOut:
     settings = get_settings()
-    if not settings.dev_signin_enabled:
+    # Belt and braces: Settings refuses this combination outside development
+    # already, but a route reached through a stale app object must still close.
+    if (
+        settings.environment not in {"development", "test"}
+        or not settings.dev_signin_enabled
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     user = await service.get_or_create_user(db, payload.email)
     token = await service.create_session(db, user)
@@ -54,6 +70,69 @@ async def dev_signin(
         samesite="lax",
         secure=settings.cookie_secure,
         max_age=settings.session_ttl_hours * 3600,
+    )
+    return schemas.UserOut.model_validate(user)
+
+
+@router.get("/mode", response_model=schemas.AuthModeOut)
+async def auth_mode() -> schemas.AuthModeOut:
+    """Say which sign-in paths this deployment is allowed to offer.
+
+    It exposes no secret and no participant data; the web app uses it to hide
+    the dev form and passkeys when the pilot invite flag is on.
+    """
+    settings = get_settings()
+    return schemas.AuthModeOut(
+        dev_signin_enabled=settings.dev_signin_enabled
+        and settings.environment in {"development", "test"},
+        pilot_invites_enabled=settings.pilot_invites_enabled,
+        passkeys_enabled=not settings.pilot_invites_enabled,
+    )
+
+
+@router.post("/pilot-invite/consume", response_model=schemas.UserOut)
+@limiter.limit(PILOT_INVITE_LIMIT)
+async def pilot_invite_consume(
+    request: Request,
+    response: Response,
+    payload: schemas.PilotInviteConsumeRequest,
+    db: DbSession,
+) -> schemas.UserOut:
+    """Exchange a single-use invite for a session.
+
+    The token arrives in a JSON body, never a URL path or query string, so it
+    does not reach the reverse proxy's request log. Every invalid state gets
+    the same 401; a caller cannot tell expired from used from unknown.
+    """
+    settings = get_settings()
+    if not settings.pilot_invites_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    consumed = await service.consume_pilot_invite(db, payload.token)
+    if consumed is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invite is invalid or has expired",
+        )
+    user, invite = consumed
+    token = await service.create_session(
+        db, user, ttl_hours=settings.pilot_session_ttl_hours
+    )
+    await emit_audit(
+        db,
+        actor_user_id=user.id,
+        action="identity.signed_in",
+        resource_type="user",
+        resource_id=str(user.id),
+        details={"method": "pilot_invite", "label": invite.label},
+    )
+    await db.commit()
+    response.set_cookie(
+        key=settings.cookie_name,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        max_age=settings.pilot_session_ttl_hours * 3600,
     )
     return schemas.UserOut.model_validate(user)
 
@@ -126,6 +205,7 @@ async def export_account(
 async def passkey_register_begin(
     request: Request, response: Response, user: CurrentUser, db: DbSession
 ) -> dict:
+    _require_passkeys_allowed()
     result = await db.execute(select(Credential).where(Credential.user_id == user.id))
     existing_ids = [c.credential_id for c in result.scalars()]
     challenge_id, options_json = webauthn.registration_options(user, existing_ids)
@@ -141,6 +221,7 @@ async def passkey_register_finish(
     user: CurrentUser,
     db: DbSession,
 ) -> dict:
+    _require_passkeys_allowed()
     try:
         verification = webauthn.verify_registration(payload.challenge_id, payload.credential)
     except webauthn.PasskeyChallengeError as exc:
@@ -181,6 +262,7 @@ async def passkey_register_finish(
 @router.post("/passkey/login/begin")
 @limiter.limit(PASSKEY_BEGIN_LIMIT)
 async def passkey_login_begin(request: Request, response: Response) -> dict:
+    _require_passkeys_allowed()
     challenge_id, options_json = webauthn.authentication_options()
     return {"challenge_id": challenge_id, "options": json.loads(options_json)}
 
@@ -193,6 +275,7 @@ async def passkey_login_finish(
     response: Response,
     db: DbSession,
 ) -> schemas.UserOut:
+    _require_passkeys_allowed()
     settings = get_settings()
     try:
         credential = parse_authentication_credential_json(

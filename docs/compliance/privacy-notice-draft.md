@@ -36,9 +36,11 @@ or a CAPTCHA answer.
 
 ### 3. What we ask you for
 
-- **An email address**, so you can sign in.
-- **A passkey**, if you choose to set one up. Only the public half is stored;
-  the private half stays on your device.
+- **A single-use invite link** from the facilitator, so you can sign in. It
+  creates a temporary pilot account for your session (`pilot+<label>@rinavi.test`).
+  You do not give us your own email address, and there is no password.
+- **No passkey** during the pilot: passkey sign-in is switched off for these
+  sessions.
 - **Two practice documents** that we give you. They are marked
   **SPECIMEN — SYNTHETIC**. They are not real documents and they are not yours.
 - **What you do in the app**: the drafts you create and the case details you

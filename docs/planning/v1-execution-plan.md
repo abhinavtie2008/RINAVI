@@ -43,9 +43,12 @@ The main branch already has the core modules, one service pack, deterministic
 PDF/TXT extraction, consent, vault, profile, drafts, case tracking, a local
 Compose demo, and backend/PostgreSQL/web/Docker CI. Important remaining facts:
 
-- Pilot invite-only sign-in (checklist item 103) is decided but not implemented.
-- The selected host and host-specific storage/key configuration are not in
-  place.
+- Pilot invite-only sign-in (checklist item 103) is built; the local
+  production-config smoke passed, while manual non-facilitator/off-network
+  verification and the host smoke are still outstanding.
+- The pilot host is decided — the operator machine plus a Cloudflare Tunnel at
+  ADR-0004 rung 2. Host-specific storage/key configuration and provisioning are
+  not in place, and stay gated by item 83 and G4.
 - The session-wipe script and its independent verifier exist in current `main`.
   This change corrects the runbook's old "script half pending" wording; the
   **host rehearsal and recorded verification** are still outstanding.
@@ -71,8 +74,8 @@ Checked 2026-12-04 against `main` @ `a58d582`. **Owner role** names the accounta
 | 2B. Purpose-route matrix | Engineering | Owner decision on Q1–Q3 | Backend consent tests; `wp8-pilot-readiness.md` | **IMPLEMENTED** — owner adopted the stricter Q1/Q2 reading on 2026-12-05; completion and promotion require both purposes. Reviewer can still choose the single-purpose reading, in which case the extra dependency is removed |
 | 2C. Deletion contract | Owner + Engineering | 2A | `retention-policy.md` §3 | **DONE (engineering)** — per-record and collection case/value deletion documented with audit, retry, export/backup effects; audit retention duration remains the owner decision |
 | 2D. Account export | Engineering | Product promise decision | `identity/routes.py`; `apps/web/e2e/citizen-flow.spec.ts` | **PARTIAL** — user and consent records only (item 102) |
-| 3. Invite-only pilot access | Engineering + Owner | Current assignment; production config decision | Item 103; `pilot-runbook.md` §2 and G4 | **PENDING** — decided, not built |
-| 4A. Host, TLS and key/storage (G3/G5) | Owner + Operator | Host selection | `pilot-runbook.md` G3/G5; ADR-0004 | **SELECTED** — rung 2, local machine + Cloudflare Tunnel (2026-12-05); provisioning is blocked on item 83 and the invite-only sign-in (#103). SaaS production hosting remains deferred |
+| 3. Invite-only pilot access | Engineering + Owner | Production config smoke; non-facilitator device | Item 103; `pilot-runbook.md` §2 and G4 | **BUILT** — backend, CLI and `/invite` page; G4 verification and operator command review pending |
+| 4A. Host, TLS and key/storage (G3/G5) | Owner + Operator | Host selection | `pilot-runbook.md` G3/G5; ADR-0004 | **SELECTED** — rung 2, local machine + Cloudflare Tunnel (2026-12-05); provisioning is blocked on item 83; the invite-only sign-in is built (#103) and G4 verification is pending. SaaS production hosting remains deferred |
 | 4B. Wipe rehearsal (G6) | Operator + Engineering | Host or throwaway environment | `scripts/wipe_session.py`; `verify_wipe.py`; runbook §5 | **PARTIAL** — scripts exist; host rehearsal and recorded verification are outstanding |
 | 4C. Backup and restore (G7) | Operator + Engineering | Host; key custody | `docs/evaluation/backup-restore-drill.md` | **PARTIAL** — database-only drill; encrypted blobs and key are not restored |
 | 4D. Support, forms and incident operations (G8/G9) | Owner + Operator | Owner decisions; private storage | `pilot-runbook.md` §7–§9 | **PENDING** |
@@ -208,6 +211,18 @@ accountable owner decision before automation is enabled.
 **Acceptance evidence:** unit/integration tests, a production-config smoke test,
 manual browser journey from a non-facilitator device, and operational commands
 reviewed by the operator.
+
+**Status (2026-12-05):** the code path is built — backend model/migration,
+issue/consume/re-issue/revoke service, `/auth/mode`, rate-limited JSON consume,
+host CLI, and the web `/invite` fragment exchange. Tests cover expiry, replay,
+revocation, forced dev sign-in, wrong config, rate limit, audit redaction,
+owner isolation, sign-out, account wipe and migration drift; a local
+production-config smoke passed 2026-12-05 (health 200, mode closed, docs and
+OpenAPI 404, dev-sign-in 404), while the host smoke, a browser journey from a
+non-facilitator device off the network, and the operator's command review
+remain. Item 103 stays unticked and G4 open
+until those three are recorded. Retirement is a close-out task, not a follow-up
+feature: delete the flag, routes, CLI, page and table together.
 
 ## Workstream 4 — deployment and pilot operations (G3–G9 scope)
 

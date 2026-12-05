@@ -52,11 +52,14 @@ parsed out of those documents, is still plaintext.
 | Table | Holds | Personal data | Retention |
 |---|---|---|---|
 | `users` | `email` (320), `display_name` (120), `created_at` | Email identifies the person; display name is self-declared | Until account deletion; deleted with the row |
-| `sessions` | `token_hash` (SHA-256 of the cookie token), `created_at`, `expires_at`, `revoked_at` | Pseudonymous; links to `user_id` | Rejected after `expires_at` (7 days); rows are not swept yet |
+| `sessions` | `token_hash` (SHA-256 of the cookie token), `created_at`, `expires_at`, `revoked_at` | Pseudonymous; links to `user_id` | Rejected after `expires_at` (7 days; 4 hours for a session created from a pilot invite); rows are not swept yet |
 | `credentials` | `credential_id`, `public_key`, `sign_count` | Passkey public key only; no private key ever reaches the server | Until account deletion |
+| `pilot_invites` (pilot only) | `label` (session code), `token_hash` (SHA-256), `created_at`, `expires_at`, `consumed_at`, `revoked_at`, `user_id` | Pseudonymous: the label names a session, not a person; the link to `user_id` is created only when the invite is consumed; no email is typed by the participant | 15-minute TTL; rejected after expiry, use or revocation; deleted with the synthetic user at session wipe, including any unconsumed invite for that label; the table is removed at pilot close-out |
 
-The cookie's value is never stored — only its SHA-256. A leaked database does
-not yield a usable session token.
+The cookie's value is never stored — only its SHA-256. The invite token is the
+same: only its SHA-256 is stored, so a leaked database does not yield a usable
+session or invite. A leaked invite URL yields one short-lived session, which is
+why `revoke` exists and why the token is not written to an audit or access log.
 
 ### 3.2 Consent
 
@@ -129,10 +132,12 @@ does not shrink afterwards — editing the draft does not rewrite a case.
 
 | Table | Holds | Personal data | Retention |
 |---|---|---|---|
-| `audit_events` | `action`, `resource_type`, `resource_id`, `details` (JSON, redacted), `actor_user_id`, `created_at` | Pseudonymous: actor UUID and resource UUID; `details` carries non-PII context — classification, content type, size, purpose and method, plus field keys/ids, service slug, group/document/case/draft ids, event type and confirmation flags; an email on `account.deleted` is redacted before storage | Indefinite; **survives account deletion** with `actor_user_id` set to NULL |
+| `audit_events` | `action`, `resource_type`, `resource_id`, `details` (JSON, redacted), `actor_user_id`, `created_at` | Pseudonymous: actor UUID and resource UUID; `details` carries non-PII context — classification, content type, size, purpose and method, the pilot session label (no invite token), plus field keys/ids, service slug, group/document/case/draft ids, event type and confirmation flags; an email on `account.deleted` is redacted before storage | Indefinite; **survives account deletion** with `actor_user_id` set to NULL |
 
 Actions recorded: `identity.signed_in`, `identity.signed_out`,
-`identity.passkey_registered`, `consent.granted`, `consent.withdrawn`,
+`identity.passkey_registered`, `identity.pilot_invite_issued`,
+`identity.pilot_invite_reissued`, `identity.pilot_invite_revoked`,
+`identity.sessions_revoked`, `consent.granted`, `consent.withdrawn`,
 `document.uploaded`, `document.processed`, `document.deleted`,
 `profile.values_promoted`, `profile.value_confirmed`, `profile.value_corrected`,
 `profile.value_rejected`, `application.draft_created`,
@@ -204,8 +209,8 @@ left as a silent difference.
 ## 5. Flows
 
 ```
-sign-in (dev or passkey)
-  └─ users, sessions, credentials, audit(identity.*)
+sign-in (pilot invite, dev or passkey)
+  └─ users, sessions, credentials, pilot_invites (pilot), audit(identity.*)
 consent grant
   └─ consent_records, audit(consent.granted)
 upload

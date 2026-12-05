@@ -10,6 +10,19 @@ class DevSigninRequest(BaseModel):
     email: EmailStr
 
 
+class PilotInviteConsumeRequest(BaseModel):
+    # Full token from the invite fragment. Deliberately no schema constraints:
+    # an empty, malformed or oversized token must reach the same generic 401,
+    # not a 422 whose validation body echoes the credential back.
+    token: str
+
+
+class AuthModeOut(BaseModel):
+    dev_signin_enabled: bool
+    pilot_invites_enabled: bool
+    passkeys_enabled: bool
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

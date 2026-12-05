@@ -19,14 +19,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.applications.models import ApplicationDraft
 from app.modules.audit.models import AuditEvent
 from app.modules.consent.models import ConsentRecord
 from app.modules.documents.models import ExtractedField
-from app.modules.identity.models import Credential, Session, User
+from app.modules.identity.models import Credential, PilotInvite, Session, User
+from app.modules.identity.service import normalize_pilot_label
 from app.modules.locker.models import ApplicationCase, CaseEvent
 from app.modules.profile.models import ProfileValue
 from app.modules.vault.models import Document
@@ -98,11 +99,23 @@ def _user_blobs(root: Path, user_id: uuid.UUID) -> list[str]:
 
 
 async def verify_participant(
-    db: AsyncSession, user_id: uuid.UUID, storage_root: Path
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    storage_root: Path,
+    *,
+    label: str | None = None,
 ) -> VerifyReport:
-    """Count what the wipe should have removed for one participant."""
+    """Count what the wipe should have removed for one participant.
+
+    Pass the session label as well when it is known: an unconsumed invite has
+    no user_id and is scoped only by label, so a user-only read-back would miss
+    it.
+    """
     root = Path(storage_root)
     blobs = _user_blobs(root, user_id)
+    invite_filters = [PilotInvite.user_id == user_id]
+    if label is not None:
+        invite_filters.append(PilotInvite.label == normalize_pilot_label(label))
 
     document_ids = select(Document.id).where(Document.user_id == user_id)
     case_ids = select(ApplicationCase.id).where(ApplicationCase.user_id == user_id)
@@ -119,6 +132,10 @@ async def verify_participant(
             select(func.count())
             .select_from(Credential)
             .where(Credential.user_id == user_id),
+        ),
+        "pilot_invites": await _count(
+            db,
+            select(func.count()).select_from(PilotInvite).where(or_(*invite_filters)),
         ),
         "consent_records": await _count(
             db,

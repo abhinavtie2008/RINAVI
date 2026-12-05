@@ -4,10 +4,11 @@
 The wipe in #126 prints what it removed; this command reads what is left. It
 takes the same `--user` and storage root as `scripts/wipe_session.py`, counts
 every user-scoped table and the participant's blob directory, and prints every
-count so the operator can paste the output into the session log.
+count so the operator can paste the output into the session log. Pass
+`--label` to include an unconsumed invite, which has no user_id of its own.
 
-    scripts/verify_wipe.py --user <uuid>
-    scripts/verify_wipe.py --user <uuid> --storage-dir /srv/rinavi/vault
+    scripts/verify_wipe.py --user <uuid> --label P07
+    scripts/verify_wipe.py --user <uuid> --label P07 --storage-dir /srv/rinavi/vault
 
 Configuration comes from the same environment the app reads
 (`RINAVI_DATABASE_URL`, `RINAVI_STORAGE_DIR`); no secret is accepted on the
@@ -31,6 +32,10 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--user", required=True, help="the participant's user UUID")
     parser.add_argument(
+        "--label",
+        help="pilot session label (for example P07); also checks unconsumed invites",
+    )
+    parser.add_argument(
         "--storage-dir",
         help="vault directory; defaults to RINAVI_STORAGE_DIR from settings",
     )
@@ -51,7 +56,9 @@ async def _run(args: argparse.Namespace) -> int:
     storage_root = Path(args.storage_dir or settings.storage_dir)
 
     async with async_session_factory() as db:
-        report = await verify_participant(db, args.user, storage_root)
+        report = await verify_participant(
+            db, args.user, storage_root, label=args.label
+        )
 
     await engine.dispose()
     for line in report.lines():
@@ -61,7 +68,11 @@ async def _run(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    return asyncio.run(_run(args))
+    try:
+        return asyncio.run(_run(args))
+    except ValueError as exc:
+        print(f"verify failed: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

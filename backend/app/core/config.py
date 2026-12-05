@@ -61,6 +61,17 @@ class Settings(BaseSettings):
     # Dev sign-in is a sign-in bypass, so it is opt-in even in development:
     # a forgotten env file must not quietly enable it.
     dev_signin_enabled: bool = False
+    # D10/#103: the pilot's only sign-in is a host-issued, single-use invite.
+    # It is a separate switch from dev sign-in and the two cannot be on
+    # together; defaulting to false keeps an unconfigured deployment closed.
+    pilot_invites_enabled: bool = False
+    # The invite link is assembled on the host. The fragment (#token=...) is
+    # deliberately appended by the CLI, so the token never reaches an HTTP log.
+    pilot_invite_base_url: str = "http://localhost:3000"
+    # A pilot session lasts one supervised call, not a week. A participant
+    # whose session lapses early gets a re-issued invite; the wipe removes the
+    # rest. Only sessions created from an invite use this value.
+    pilot_session_ttl_hours: int = Field(default=4, gt=0)
     cors_origins: list[str] = ["http://localhost:3000"]
     consent_policy_version: str = "1.0"
 
@@ -78,6 +89,7 @@ class Settings(BaseSettings):
     rate_limit_default: str = "1200/hour"
     rate_limit_session: str = "200/hour"
     rate_limit_dev_signin: str = "5/minute"
+    rate_limit_pilot_invite: str = "10/minute"
     rate_limit_passkey_begin: str = "10/minute"
     rate_limit_passkey_finish: str = "20/minute"
     rate_limit_upload: str = "30/hour"
@@ -123,10 +135,23 @@ class Settings(BaseSettings):
                 "development, test or production; it no longer defaults to "
                 "development."
             )
+        # Both are sign-in bypasses. Running them together would leave the
+        # invite gate optional, which is exactly the failure D10 closes.
+        if self.dev_signin_enabled and self.pilot_invites_enabled:
+            raise ValueError(
+                "dev sign-in and pilot invites cannot both be enabled; "
+                "the pilot's only sign-in is a host-issued invite"
+            )
         if self.environment in {"development", "test"}:
             return self
         if self.dev_signin_enabled:
             raise ValueError("dev sign-in must be disabled outside development")
+        if self.pilot_invites_enabled and not self.pilot_invite_base_url.startswith(
+            "https://"
+        ):
+            raise ValueError(
+                "pilot_invite_base_url must use https outside development"
+            )
         if not self.cookie_secure:
             raise ValueError("cookie_secure must be true outside development")
         if not self.webauthn_origin.startswith("https://"):
