@@ -89,6 +89,33 @@ describe("CaseDetail", () => {
     await waitFor(() => expect(caseCalls()).toHaveLength(1));
   });
 
+  it("deletes a case only after confirmation and returns to the locker", async () => {
+    let method: string | undefined;
+    mockApi([
+      [
+        "/api/v1/locker/cases/case-1",
+        (init) => {
+          if (init?.method === "DELETE") {
+            method = init.method;
+            return new Response(null, { status: 204 });
+          }
+          return jsonResponse(caseRecord());
+        },
+      ],
+    ]);
+
+    render(<CaseDetail caseId="case-1" />);
+
+    fireEvent.click(await screen.findByTestId("start-delete"));
+    expect(await screen.findByTestId("delete-confirmation")).toBeInTheDocument();
+    expect(method).toBeUndefined();
+
+    fireEvent.click(screen.getByTestId("confirm-delete"));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/locker"));
+    expect(method).toBe("DELETE");
+  });
+
   it("renders the status chip, numbers, and journal newest first", async () => {
     const record = caseRecord({
       status: "acknowledged",

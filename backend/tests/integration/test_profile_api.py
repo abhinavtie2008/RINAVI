@@ -1,8 +1,11 @@
+import uuid
+
 from httpx import ASGITransport, AsyncClient, Cookies
 from sqlalchemy import select
 
 from app.core.db import async_session_factory
 from app.main import app
+from app.modules.audit.models import AuditEvent
 from app.modules.identity.models import User
 from app.modules.profile.models import ProfileStatus, ProfileValue
 
@@ -67,6 +70,153 @@ async def seed_legacy_aadhaar(email: str = "citizen@example.com") -> str:
         session.add(value)
         await session.commit()
         return str(value.id)
+
+
+async def seed_value(
+    email: str = "citizen@example.com",
+    field_key: str = "full_name",
+    value: str = "Asha Devi",
+) -> str:
+    async with async_session_factory() as session:
+        user = (
+            await session.execute(select(User).where(User.email == email))
+        ).scalar_one()
+        record = ProfileValue(
+            user_id=user.id,
+            field_key=field_key,
+            value=value,
+            status=ProfileStatus.CONFIRMED,
+        )
+        session.add(record)
+        await session.commit()
+        return str(record.id)
+
+
+async def withdraw(client: AsyncClient, purpose: str) -> None:
+    grants = await client.get(f"{API}/consent/grants")
+    assert grants.status_code == 200
+    consent_id = next(
+        grant["id"] for grant in grants.json() if grant["purpose"] == purpose
+    )
+    response = await client.post(f"{API}/consent/grants/{consent_id}/withdraw")
+    assert response.status_code == 200
+
+
+async def test_value_delete_routes_require_auth() -> None:
+    async with make_client() as client:
+        assert (
+            await client.delete(f"{API}/profile/values")
+        ).status_code == 401
+        assert (
+            await client.delete(f"{API}/profile/values/{uuid.uuid4()}")
+        ).status_code == 401
+
+
+async def test_delete_confirmed_value_works_after_consent_withdrawn() -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        await allow(client, "profile.storage")
+        value_id = await seed_value()
+        await withdraw(client, "profile.storage")
+
+        response = await client.delete(f"{API}/profile/values/{value_id}")
+        assert response.status_code == 204
+        assert (
+            await client.delete(f"{API}/profile/values/{value_id}")
+        ).status_code == 204
+
+    async with async_session_factory() as db:
+        values = (
+            await db.execute(
+                select(ProfileValue).where(
+                    ProfileValue.id == uuid.UUID(value_id)
+                )
+            )
+        ).scalars().all()
+        assert values == []
+        audit = (
+            await db.execute(
+                select(AuditEvent).where(
+                    AuditEvent.action == "profile.value_deleted"
+                )
+            )
+        ).scalars().all()
+        assert len(audit) == 1
+        assert audit[0].resource_id == value_id
+        assert audit[0].details == {"field_key": "full_name"}
+        assert "Asha Devi" not in str(audit[0].details)
+
+
+async def test_delete_value_removes_a_legacy_restricted_field() -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        value_id = await seed_legacy_aadhaar()
+
+        assert (
+            await client.delete(f"{API}/profile/values/{value_id}")
+        ).status_code == 204
+
+    async with async_session_factory() as db:
+        value = (
+            await db.execute(
+                select(ProfileValue).where(
+                    ProfileValue.id == uuid.UUID(value_id)
+                )
+            )
+        ).scalar_one_or_none()
+        assert value is None
+
+
+async def test_delete_value_is_owner_scoped() -> None:
+    async with make_client() as owner:
+        await sign_in(owner)
+        value_id = await seed_value()
+
+        async with make_client() as other:
+            await sign_in(other, email="other@example.com")
+            assert (
+                await other.delete(f"{API}/profile/values/{value_id}")
+            ).status_code == 204
+
+        async with async_session_factory() as db:
+            value = (
+                await db.execute(
+                    select(ProfileValue).where(
+                        ProfileValue.id == uuid.UUID(value_id)
+                    )
+                )
+            ).scalar_one_or_none()
+            assert value is not None
+
+        assert (
+            await owner.delete(f"{API}/profile/values/{value_id}")
+        ).status_code == 204
+
+
+async def test_delete_all_values_works_without_profile_consent() -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        await seed_value(field_key="full_name")
+        await seed_value(field_key="address", value="14, Nehru Colony")
+
+        assert (
+            await client.delete(f"{API}/profile/values")
+        ).status_code == 204
+        assert (
+            await client.delete(f"{API}/profile/values")
+        ).status_code == 204
+
+    async with async_session_factory() as db:
+        assert (await db.execute(select(ProfileValue))).scalars().all() == []
+        audit = (
+            await db.execute(
+                select(AuditEvent).where(
+                    AuditEvent.action == "profile.values_deleted"
+                )
+            )
+        ).scalars().all()
+        assert len(audit) == 1
+        assert audit[0].details == {"count": 2}
 
 
 async def test_promote_requires_profile_consent() -> None:

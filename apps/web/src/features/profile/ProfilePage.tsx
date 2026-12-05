@@ -7,10 +7,11 @@ import {
   PROFILE_PURPOSE,
   confirmValue,
   correctValue,
+  deleteAllProfileValues,
+  deleteProfileValue,
   formatProfileValue,
   listProfileValues,
   promoteDocument,
-  rejectValue,
   type ProfileValue,
 } from "@/lib/profile";
 import {
@@ -42,6 +43,8 @@ export function ProfilePage() {
   const [correctingId, setCorrectingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [valuesDeleted, setValuesDeleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -84,6 +87,21 @@ export function ProfilePage() {
       setDocuments(loadedDocuments.filter((d) => d.status === "processed"));
     } catch {
       setError("Could not record consent.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteSavedValues() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAllProfileValues();
+      setValues([]);
+      setValuesDeleted(true);
+      setConfirmingDelete(false);
+    } catch {
+      setError("Could not delete your profile values.");
     } finally {
       setBusy(false);
     }
@@ -138,11 +156,11 @@ export function ProfilePage() {
     }
   }
 
-  async function handleReject(id: string) {
+  async function handleDelete(id: string) {
     setBusy(true);
     setError(null);
     try {
-      await rejectValue(id);
+      await deleteProfileValue(id);
       setValues((current) => current.filter((value) => value.id !== id));
     } catch {
       setError("Could not remove the value.");
@@ -174,6 +192,55 @@ export function ProfilePage() {
         >
           Allow profile storage
         </button>
+        <div className="flex flex-col gap-2 border-t border-neutral-200 pt-3">
+          <p className="text-sm">
+            Deleting your profile values is always available, with or without
+            this permission.
+          </p>
+          {confirmingDelete ? (
+            <div
+              data-testid="delete-values-confirm"
+              className="flex flex-col gap-2 rounded border border-neutral-300 p-3"
+            >
+              <p className="text-sm">
+                This deletes every stored profile value, including corrections.
+                It cannot be undone.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteSavedValues()}
+                  disabled={busy}
+                  className="rounded border border-neutral-300 px-3 py-1"
+                >
+                  Confirm delete all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDelete(false)}
+                  disabled={busy}
+                  className="rounded border border-neutral-300 px-3 py-1"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              disabled={busy}
+              className="rounded border border-neutral-300 px-3 py-1"
+            >
+              Delete all stored profile values
+            </button>
+          )}
+          {valuesDeleted ? (
+            <StatusMessage testId="values-deleted" tone="notice">
+              Stored profile values deleted.
+            </StatusMessage>
+          ) : null}
+        </div>
         {error ? (
           <StatusMessage testId="profile-error">{error}</StatusMessage>
         ) : null}
@@ -254,16 +321,14 @@ export function ProfilePage() {
                 >
                   Correct
                 </button>
-                {value.status !== "confirmed" ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleReject(value.id)}
-                    disabled={busy}
-                    className="rounded border border-neutral-300 px-3 py-1"
-                  >
-                    Remove
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void handleDelete(value.id)}
+                  disabled={busy}
+                  className="rounded border border-neutral-300 px-3 py-1"
+                >
+                  Remove
+                </button>
               </div>
               {correctingId === value.id ? (
                 <form

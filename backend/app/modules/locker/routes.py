@@ -52,6 +52,24 @@ async def list_cases(
     ]
 
 
+@router.delete("/cases", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_all_cases(user: CurrentUser, db: DbSession) -> None:
+    # The consent gate offers this when listing is refused, mirroring the draft
+    # collection route. It is the only erase path that works without reading
+    # any case content first.
+    count = await service.delete_all_cases(db, user)
+    if count:
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="locker.cases_deleted",
+            resource_type="user",
+            resource_id=str(user.id),
+            details={"count": count},
+        )
+    await db.commit()
+
+
 @router.get(
     "/cases/{case_id}", response_model=schemas.CaseOut, dependencies=[CONSENT]
 )
@@ -60,6 +78,30 @@ async def get_case(
 ) -> schemas.CaseOut:
     case = await _get_case_or_404(db, user, case_id)
     return await service.case_out(db, case)
+
+
+@router.delete("/cases/{case_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_case(
+    case_id: uuid.UUID, user: CurrentUser, db: DbSession
+) -> None:
+    # Deliberately no consent dependency: withdrawing tracking consent must not
+    # trap the record it was granted for. Ownership still gates the delete, and
+    # an id that is absent or someone else's is answered with the same 204 so a
+    # retry stays idempotent without confirming that the id exists.
+    case = await service.get_case_for_user(db, user, case_id)
+    if case is None:
+        return
+    service_slug = case.service_slug
+    await service.delete_case(db, case)
+    await emit_audit(
+        db,
+        actor_user_id=user.id,
+        action="locker.case_deleted",
+        resource_type="application_case",
+        resource_id=str(case_id),
+        details={"service_slug": service_slug},
+    )
+    await db.commit()
 
 
 @router.post(

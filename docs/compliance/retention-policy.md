@@ -4,7 +4,8 @@
 against `main` @ `fee4e9f`. **Amended:** 2026-11-25 — blob encryption (item 101,
 PR #110) and key deletion at close-out, against `main` @ `f541019`;
 2026-11-26 — the between-session wipe is account deletion, against `main` @
-`7c1cc01` (#126).
+`7c1cc01` (#126); 2026-12-05 — case and profile erasure (2A), against `main` @
+`a58d582`.
 **Companion to:** `data-map.md` (where the data is), `privacy-notice-draft.md`
 (what participants are told). Not legal advice.
 
@@ -35,16 +36,41 @@ explicitly delete, and no sweep that catches leftovers. Those gaps are listed in
 | `documents` | Filename, type, size, status, classification | Until the document or the account is deleted | `DELETE /vault/documents/{id}`; cascade with the user |
 | document blob | The uploaded bytes, as AES-GCM ciphertext while a key is configured | Same as its `documents` row | File removed **before** the row; a failed unlink returns 503 and keeps both, so the citizen can retry |
 | `extracted_fields` | Field values read from a document | Same as the document | Cascade on document delete |
-| `profile_values` | Name, address, income, date of birth, gender, father's name | Until the account is deleted; a non-confirmed value can be rejected | Cascade with the user; `POST /profile/values/{id}/reject` hard-deletes a non-confirmed value without a consent check; a confirmed value has no per-value delete route (deleting its source document makes it `stale`, and reject then removes it) |
+| `profile_values` | Name, address, income, date of birth, gender, father's name | Until the value or the account is deleted | Cascade with the user; `DELETE /profile/values/{id}` hard-deletes a value in any status, and `DELETE /profile/values` erases every value; neither is consent-gated. `POST /profile/values/{id}/reject` remains for non-confirmed values |
 | `application_drafts` | Draft values, evidence links, declaration flag | Until the draft or the account is deleted | `DELETE /applications/drafts/{id}`, or `DELETE /applications/drafts` for all of them; both are ungated, so they also work after `applications.preparation` is withdrawn; cascade with the user |
-| `application_cases` | Packet snapshot and text, reference numbers, outcome notes | Until account deletion | **No delete route**; cascade with the user |
-| `case_events` | Case timeline entries | Same as the case | Cascade on case delete (account deletion today) |
+| `application_cases` | Packet snapshot and text, reference numbers, outcome notes | Until the case or the account is deleted | `DELETE /locker/cases/{id}` or `DELETE /locker/cases` for all; both are ungated; cascade with the user |
+| `case_events` | Case timeline entries | Same as the case | Cascade on case delete (single, collection or account deletion) |
 | `audit_events` | Action, resource id, redacted details | Kept as the security record; no expiry | Survives account deletion; `actor_user_id` becomes NULL |
 | rate-limit counters | IP and session keys | Minutes (sliding window) | In-process memory; lost on restart |
 | logs | Request lines and errors | Host-dependent, undefined | Decided with hosting |
 | pilot folder (notes, recordings) | Interview material | 90 days after the session, or at pilot close if sooner | Manual deletion by the facilitator, recorded in the folder index |
 
 ## 3. Deletion mechanics
+
+**Case deletion.** `DELETE /locker/cases/{id}` hard-deletes one owned
+case; `DELETE /locker/cases` erases every case the signed-in citizen owns and
+returns how many were removed in the audit event. Both are idempotent and
+carry no consent dependency; the single route answers a missing or foreign id
+with the same 204, so it cannot be used to probe for someone else's case.
+`case_events`
+cascade from the case. The transaction commits as a unit: if it fails, nothing
+is deleted and the citizen can retry. The audit event (`locker.case_deleted`,
+`locker.cases_deleted`) keeps the service slug or a count, never the packet,
+the reference number or the outcome notes.
+
+**Profile value deletion.** `DELETE /profile/values/{id}` hard-deletes one
+owned value in any status, including `confirmed`, and `DELETE
+/profile/values` erases every value the user holds. Both are idempotent and
+ungated; the single route answers a missing or foreign id with the same 204.
+The value, its source link and its correction history are removed;
+the source document is untouched. The audit event (`profile.value_deleted`,
+`profile.values_deleted`) keeps only the field key or a count, never the
+value. A failed commit keeps the value, so retrying is safe.
+
+**Exports and backups.** A deleted record is absent from any later export;
+this does not reach into a file the citizen already downloaded. The pilot has
+no backup, so deletion is final and a restore cannot bring the record back
+(§5). A future backup would need the same deletion rule applied before restore.
 
 **Document deletion.** The route reads the row, erases the blob, then deletes
 the row. If the erase fails, the request returns 503 and nothing is deleted —
@@ -60,7 +86,8 @@ audit event is written.
 
 **What survives an account deletion, and why.** Only `audit_events`, with the
 actor link severed. Its `details` never contains document content, field values
-or PII — only classification, content type, size, purpose and method — and
+or PII — only classification, content type, size, purpose, method, field key,
+service slug and counts — and
 resource identifiers are UUIDs that no longer resolve to a row. This is a
 deliberate choice: without it there is no evidence of how the system was used,
 and no way to investigate an incident.
@@ -85,8 +112,8 @@ Three consequences follow from §2, and they are written here because the wipe
 script is built against them:
 
 - **Cases go with the session.** `application_cases` and `case_events` cascade
-  with the account and have no delete route of their own. Nothing writes a case
-  after its session closes.
+  with the account, and can also be erased one at a time or all at once while
+  signed in. Nothing writes a case after its session closes.
 - **Audit rows stay, severed and redacted.** `account.deleted` and
   `consent.withdrawn` survive with `actor_user_id` NULL and `details` that never
   held content (see above). They are what ties a wipe to a session label; the
@@ -112,7 +139,7 @@ script is built against them:
 |---|---|---|
 | No retention scheduler (the between-session wipe is manual) | Expired sessions, old audit rows and any orphaned blob stay until an operator wipes or retries | Item 68 (readiness ledger item 6) |
 | A failed delete keeps file and row together | Nothing is orphaned, but nothing is reclaimed either, until someone retries | Accepted; documented behaviour, 503 + retry |
-| No delete route for cases or confirmed profile values | Cases and confirmed values only go with the account; non-confirmed values can be rejected | Part 6; accepted for the pilot |
+| No bulk delete for a subset of cases or profile values | Per-record deletion exists, and each collection route clears all of them; clearing a subset means repeating the per-record request | 2A; accepted for the pilot |
 | The wipe script keeps key material and audit rows | Close-out still needs runbook §6 step 3 done manually, in order | Pilot operations (runbook §6) |
 | Audit rows never expire | Grows without bound; must not become a shadow profile | Item 68 when real documents are in scope |
 | Log retention undefined | Depends on the host chosen | Decide with hosting (item 58) |

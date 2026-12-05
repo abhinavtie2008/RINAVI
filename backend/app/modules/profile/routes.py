@@ -22,6 +22,45 @@ async def list_values(
     return [schemas.ProfileValueOut.model_validate(v) for v in values]
 
 
+@router.delete("/values", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_all_values(user: CurrentUser, db: DbSession) -> None:
+    # Reachable from the profile consent gate, which cannot list values after
+    # profile-storage consent is withdrawn.
+    count = await service.delete_all_values(db, user)
+    if count:
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="profile.values_deleted",
+            resource_type="user",
+            resource_id=str(user.id),
+            details={"count": count},
+        )
+    await db.commit()
+
+
+@router.delete("/values/{value_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_value(
+    value_id: uuid.UUID, user: CurrentUser, db: DbSession
+) -> None:
+    # No consent dependency, for the same reason as case deletion: a withdrawn
+    # profile-storage consent must not leave the stored value undeletable.
+    value = await service.get_owned_value_for_deletion(db, user, value_id)
+    if value is None:
+        return
+    field_key = value.field_key
+    await service.delete_value(db, value)
+    await emit_audit(
+        db,
+        actor_user_id=user.id,
+        action="profile.value_deleted",
+        resource_type="profile_value",
+        resource_id=str(value_id),
+        details={"field_key": field_key},
+    )
+    await db.commit()
+
+
 @router.post(
     "/values/promote",
     response_model=list[schemas.ProfileValueOut],

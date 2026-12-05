@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProfileValue } from "@/lib/profile";
@@ -80,6 +80,32 @@ describe("ProfilePage", () => {
     expect(await screen.findByTestId("profile-consent-gate")).toBeInTheDocument();
   });
 
+  it("deletes all stored values from the consent gate", async () => {
+    let method: string | undefined;
+    mockApi([
+      ["/api/v1/consent/grants", () => jsonResponse([])],
+      [
+        "/api/v1/profile/values",
+        (init) => {
+          method = init?.method;
+          return new Response(null, { status: 204 });
+        },
+      ],
+    ]);
+
+    render(<ProfilePage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Delete all stored profile values",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete all" }));
+
+    expect(await screen.findByTestId("values-deleted")).toBeInTheDocument();
+    expect(method).toBe("DELETE");
+  });
+
   it("shows stored values when the vault cannot be listed", async () => {
     mockApi([
       ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
@@ -116,6 +142,34 @@ describe("ProfilePage", () => {
 
     expect(await screen.findByText(/Confirmed/)).toBeInTheDocument();
     expect(screen.queryByText(/Needs review/)).not.toBeInTheDocument();
+  });
+
+  it("removes a confirmed value", async () => {
+    let method: string | undefined;
+    mockApi([
+      ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+      [
+        "/api/v1/profile/values/v1",
+        (init) => {
+          method = init?.method;
+          return new Response(null, { status: 204 });
+        },
+      ],
+      [
+        "/api/v1/profile/values",
+        () => jsonResponse([value({ status: "confirmed" })]),
+      ],
+      ["/api/v1/vault/documents", () => jsonResponse([])],
+    ]);
+
+    render(<ProfilePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId("profile-value")).not.toBeInTheDocument()
+    );
+    expect(method).toBe("DELETE");
   });
 
   it("corrects a value and shows the corrected text", async () => {

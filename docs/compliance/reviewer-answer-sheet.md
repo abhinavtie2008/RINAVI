@@ -93,19 +93,19 @@ already, because that is how the document arrived.
 ### Q3 — Is our erasure coverage acceptable for phase A?
 
 Deletion is never gated on consent: `DELETE /vault/documents/{id}`,
-`DELETE /auth/account` and both draft-erasure routes
-(`DELETE /applications/drafts/{id}`, `DELETE /applications/drafts`) are ungated,
-so a citizen who withdraws a purpose can still erase, and the web app reaches it
-from the consent gate without reading withdrawn data. Two gaps remain: **cases
-have no delete route at all**, and **confirmed profile values leave only with the
-account** (non-confirmed values can be rejected) — `data-map.md` §4, §8.
+`DELETE /auth/account`, both draft-erasure routes, and now the case and profile
+routes (`DELETE /locker/cases/{id}`, `DELETE /locker/cases`,
+`DELETE /profile/values/{id}`, `DELETE /profile/values`) are ungated. A citizen
+who withdraws a purpose can still erase, and the web app reaches each consent
+gate's collection route without reading withdrawn data. Cases and confirmed
+values are no longer only removed with the account — `data-map.md` §4, §8.
 
-- **Our reading:** acceptable while every document is fake; both gaps close before
-  real documents.
-- **The other reading:** an erasure path must exist for cases and confirmed values
-  before the pilot, fake or not.
-- **If the other reading holds:** a case delete route and a confirmed-value delete
-  route, each with its own test.
+- **Our reading:** coverage is now adequate for phase A: per-record and
+  collection erasure exist, each with tests, and only redacted audit rows remain.
+- **The other reading:** erasure must also cover every store in one operation
+  before the pilot.
+- **If the other reading holds:** extend account deletion or add a single
+  "erase everything" route, and decide audit retention at the same time.
 
 **Your answer:** ☐ acceptable for synthetic ☐ must close before the pilot ☐ a third (below)
 

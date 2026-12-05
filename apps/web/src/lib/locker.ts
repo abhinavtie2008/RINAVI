@@ -83,6 +83,14 @@ export function recordCaseEvent(
   });
 }
 
+export function deleteAllCases(): Promise<void> {
+  return apiFetch<void>("/api/v1/locker/cases", { method: "DELETE" });
+}
+
+export function deleteCase(id: string): Promise<void> {
+  return apiFetch<void>(`/api/v1/locker/cases/${id}`, { method: "DELETE" });
+}
+
 export function applyAgain(id: string): Promise<ApplyAgainResult> {
   return apiFetch<ApplyAgainResult>(`/api/v1/locker/cases/${id}/apply-again`, {
     method: "POST",
