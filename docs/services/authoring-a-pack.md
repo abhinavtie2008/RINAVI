@@ -240,9 +240,11 @@ the group label or guidance.
 
 ## 6. Unknowns, conflicts, and `last_verified`
 
-- Do not add `last_verified`. ADR-0005 (D5) makes it an optional additive key
-  for a later loader change; until that lands, the session log's pack-in-use
-  column is the record.
+- `last_verified` is optional and additive; the loader supports it. Add it to
+  a **published** pack only when the guidance was checked against the cited
+  official source, and use the date of that check. Do not add it to a
+  candidate: a candidate is not authoritative. The session log's pack-in-use
+  column remains the operational record.
 - Do not hide an unknown by leaving a required field blank. Either make the
   limitation visible in guidance and the PR, or leave the field optional.
 - Do not average conflicting processing times or fees. Record both and state
@@ -352,7 +354,8 @@ Before opening the PR:
 - [ ] The declaration is exact and marked required.
 - [ ] No `aadhaar_number`/`aadhaar` field unless the official form and privacy
       review require it.
-- [ ] No `last_verified`, no real citizen data, no portal credentials.
+- [ ] No `last_verified` on a candidate pack; no real citizen data, no
+      portal credentials.
 - [ ] No change to `catalog/services/**`, `docs/assets/js/pack.js`, or
       `docs/compliance/**`.
 - [ ] The tests above were run, and the PR body says what was not run.

@@ -1,6 +1,10 @@
 {
   "pack_version": "1.0.0",
   "service_slug": "delhi-income-certificate",
+  "last_verified": {
+    "date": "2026-12-04",
+    "source": "https://revenue.delhi.gov.in/revenue/income-certificate"
+  },
   "guidance": {
     "what_it_is": "An income certificate is issued by the Revenue Department, Government of NCT of Delhi, certifying income from all sources. It is commonly requested for scholarships, fee concessions, and welfare schemes.",
     "eligibility_notes": [
@@ -10,7 +14,7 @@
     "official_channel_steps": [
       "Register on edistrict.delhigovt.nic.in with your mobile number.",
       "Select the Revenue Department and the Income Certificate service.",
-      "Fill the online form and upload self-attested supporting documents.",
+      "Fill the online form and attach supporting documents with the attestation the portal asks for. The Revenue Department page says a Gazetted Officer must attest them; e-District help says self-attested copies. Confirm the current requirement on the portal before uploading. Also check the portal's current upload limit: the e-District FAQ says the file size should not be more than 100 KB.",
       "Review, make the official declaration, and submit the application yourself.",
       "Save the application number and use the official portal to track status."
     ],

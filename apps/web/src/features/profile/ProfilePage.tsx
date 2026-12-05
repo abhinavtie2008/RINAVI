@@ -35,6 +35,15 @@ function fieldLabel(fieldKey: string): string {
   return FIELD_LABELS[fieldKey] ?? fieldKey;
 }
 
+const STALE_REASON_LABELS: Record<string, string> = {
+  source_document_deleted: "the source document was deleted",
+  source_changed: "the source document changed",
+};
+
+function staleReasonLabel(reason: string | null): string {
+  return reason ? STALE_REASON_LABELS[reason] ?? "the source changed" : "the source changed";
+}
+
 export function ProfilePage() {
   const [ready, setReady] = useState(false);
   const [consentGranted, setConsentGranted] = useState(false);
@@ -105,6 +114,24 @@ export function ProfilePage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function sourceContext(value: ProfileValue): string | null {
+    if (!value.source_document_id) {
+      return null;
+    }
+    const name = documents.find(
+      (document) => document.id === value.source_document_id
+    )?.original_filename;
+    if (name && value.source_locator) {
+      return ` · from ${name}, ${value.source_locator}`;
+    }
+    if (name) {
+      return ` · from ${name}`;
+    }
+    return value.source_locator
+      ? ` · from a document, ${value.source_locator}`
+      : " · from a document";
   }
 
   function replaceValue(updated: ProfileValue) {
@@ -294,13 +321,17 @@ export function ProfilePage() {
               </p>
               <p className="text-xs text-neutral-500">
                 {value.status === "unconfirmed"
-                  ? `Needs review${value.confidence === "low" ? " (low confidence)" : ""}`
+                  ? `Needs review${
+                      value.confidence === "low"
+                        ? " — low confidence, check it against the document"
+                        : ""
+                    }`
                   : null}
                 {value.status === "confirmed" ? "Confirmed" : null}
                 {value.status === "stale"
-                  ? `Needs re-check — ${value.stale_reason ?? "source changed"}`
+                  ? `Needs re-check — ${staleReasonLabel(value.stale_reason)}`
                   : null}
-                {value.source_locator ? ` · from ${value.source_locator}` : null}
+                {sourceContext(value)}
               </p>
               <div className="flex gap-2">
                 {value.status === "unconfirmed" ? (

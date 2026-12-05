@@ -2,7 +2,7 @@
 
 **Status:** draft for the WP2 legal/privacy review, and the precondition WP10
 (checklist item 87) names before any browser extension or portal adapter is
-built. **Date:** 2026-11-19, against `main` @ `fee4e9f`.
+built. **Date:** 2026-12-04, against `main` @ `a58d582`.
 **Companion to:** `data-map.md` (what RINAVI stores), `threat-model.md` (what
 can go wrong), `pilot-plan.md` §6 (what the pilot does not collect).
 **Authority:** `wp8-pilot-readiness.md` stays authoritative for compliance
@@ -63,8 +63,10 @@ can be short because the product is narrow.
 For R-01, in the order the citizen experiences it:
 
 1. RINAVI shows the pack's `official_channel_steps` — register on the portal,
-   choose the department and service, fill the form, upload self-attested
-   documents, review and submit, save the application number.
+   choose the department and service, fill the form, attach documents with the
+   attestation the portal asks for, review and submit, save the application
+   number. The current wording asks the citizen to confirm the attestation
+   requirement because the official pages disagree (see below).
 2. The citizen builds a draft and exports it. The export carries a
    `not_a_submission_notice` and a "NOT a submission" line in the text.
 3. The citizen opens the portal in their own browser, signs in with their own
@@ -76,13 +78,27 @@ Steps 1 and 2 are offline. Step 3 involves no RINAVI component: there is no
 extension, no injected script, no bookmarklet, no proxy. Step 4 stores what the
 citizen tells us, typed by hand.
 
-**Open source question — attestation wording.** Step 1 says "self-attested".
-The Revenue Department information page (R-02) instead says "All documents needs
-to be attested by Gazetted Officer", while some 2018 e-District material
-describes online self-attestation. The pack is deliberately unchanged until the
-current portal instructions are checked: whichever answer holds must land in the
-pack, the demo copy and this register together, and the pilot script must not
-quote either wording until then.
+**Attestation wording — product copy made neutral; observation gap stays open.**
+The Revenue Department information page (R-02, checked 2026-12-04) says "All
+documents needs to be attested by Gazetted Officer". The general e-District FAQ
+linked from the portal home page (checked 2026-12-04) supports no universal
+rule. At Q9 it describes "the original affidavit (wherever required) and
+self-attested copies of other supporting documents" at the counter. At Q2 it
+says only "The file size should not be more than 100 KB". That FAQ is general to
+the portal, not specific to the income certificate, and neither question
+addresses the online upload screen. The upload screen itself has not been
+observed: reaching it needs a citizen account and OTP, which the pilot rules
+forbid the team to use. An earlier note here mentioned 2018 e-District material
+on online self-attestation; it carries no citation, so this revision no longer
+relies on it.
+
+The pack, the demo copy and this register now tell the citizen to confirm the
+current requirement on the portal and assert neither version. That closes the
+action "do not present either version as current guidance". It does not settle
+which rule the portal applies; the pilot script must still avoid quoting one,
+and the pack's `last_verified` date records only that R-02 was re-checked on
+that date. The pack also repeats the FAQ's 100 KB upload limit without
+presenting it as the current rule for this service.
 
 **Reference numbers are citizen-entered data, never fetched.** `application_cases.reference_number`
 and `acknowledgement_number` come from a request body the citizen fills
@@ -189,3 +205,4 @@ qualified review:
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-11-19 | First draft: seven portal rows, all A0; prohibitions P1–P8 with their structural evidence; six open items for the reviewer |
+| 0.2 | 2026-12-04 | Neutral attestation wording; record the FAQ's counter/self-attestation and 100 KB statements; add the same review date as the pack |
