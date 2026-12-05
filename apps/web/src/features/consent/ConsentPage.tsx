@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { SiteNav } from "@/components/SiteNav";
 import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { localIsoDate } from "@/lib/dates";
 import { listGrants, withdrawConsent, type ConsentRecord } from "@/lib/vault";
@@ -111,7 +110,6 @@ export function ConsentPage() {
       aria-busy={busyPurpose !== null}
       className="flex w-full max-w-2xl flex-col gap-6"
     >
-      <SiteNav />
       <p className="text-sm text-neutral-600">
         RINAVI only touches your data while the matching permission is allowed.
         Withdrawing one takes effect immediately, and nothing already saved is

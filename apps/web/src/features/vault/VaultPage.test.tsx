@@ -125,6 +125,34 @@ describe("VaultPage", () => {
     expect(uploadCall?.[1]?.headers).toBeUndefined();
   });
 
+  it("clears the staged file after a failed upload so the picker and button agree", async () => {
+    mockApi([
+      ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+      [
+        "/api/v1/vault/documents",
+        (init) =>
+          init?.method === "POST"
+            ? jsonResponse({ detail: "boom" }, 500)
+            : jsonResponse([]),
+      ],
+    ]);
+
+    render(<VaultPage />);
+
+    const input = await screen.findByLabelText("Document file");
+    fireEvent.change(input, {
+      target: {
+        files: [new File(["x"], "certificate.txt", { type: "text/plain" })],
+      },
+    });
+    const button = screen.getByRole("button", { name: "Upload document" });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+
+    expect(await screen.findByText("Upload failed.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload document" })).toBeDisabled();
+  });
+
   it("explains an image that needs OCR without showing the internal note", async () => {
     const uploaded = documentRecord({
       id: "d2",

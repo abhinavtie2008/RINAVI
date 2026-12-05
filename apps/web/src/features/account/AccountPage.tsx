@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { SiteNav } from "@/components/SiteNav";
 import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import {
   deleteAccount,
@@ -84,7 +83,6 @@ export function AccountPage() {
       aria-busy={busy !== null}
       className="flex w-full max-w-2xl flex-col gap-6"
     >
-      <SiteNav />
       {user ? (
         <p data-testid="account-user" className="text-sm text-neutral-600">
           Signed in as <span className="font-medium">{user.email}</span>, since{" "}

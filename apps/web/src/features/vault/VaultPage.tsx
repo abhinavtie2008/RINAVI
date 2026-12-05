@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 
 import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { ApiError } from "@/lib/api";
@@ -49,6 +55,7 @@ export function VaultPage() {
   const [consentGranted, setConsentGranted] = useState(false);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -100,7 +107,6 @@ export function VaultPage() {
     try {
       const document = await uploadDocument(file);
       setDocuments((current) => [document, ...current]);
-      setFile(null);
       setNotice(
         document.status === "processed"
           ? `Uploaded ${document.original_filename}. Ready to use.`
@@ -117,6 +123,13 @@ export function VaultPage() {
         setError("Upload failed.");
       }
     } finally {
+      // Reset the picker so the same file can be chosen again after a retry,
+      // and drop the staged file with it so the button never re-sends a file
+      // the picker no longer shows.
+      if (fileInputRef.current !== null) {
+        fileInputRef.current.value = "";
+      }
+      setFile(null);
       setBusy(false);
     }
   }
@@ -186,6 +199,7 @@ export function VaultPage() {
             a 24x24px tap target (WCAG 2.2 SC 2.5.8). */}
         <input
           id="document-file"
+          ref={fileInputRef}
           type="file"
           accept=".pdf,.png,.jpg,.jpeg,.txt"
           aria-describedby="document-guidance"

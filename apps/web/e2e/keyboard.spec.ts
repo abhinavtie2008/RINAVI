@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+import { signIn } from "./helpers";
+
 // Q4: the keyboard half of D6. The OS file picker and a screen-reader pass
-// stay manual; everything before the picker is exercised with Tab/Enter only.
+// stay manual; the sign-in, skip-link, nav and consent controls are exercised
+// with Tab/Enter only.
 test("keyboard users can sign in, skip the nav, and grant document consent", async ({
   page,
 }) => {
@@ -50,4 +53,47 @@ test("keyboard users can sign in, skip the nav, and grant document consent", asy
   ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Document file")).toBeVisible();
+});
+
+// Regression for the 1B follow-up: on these two routes the h1 used to come
+// before the nav, so the skip link pointed backwards and the next Tab landed
+// on the skip link again. The next Tab must move into the consent gate.
+test("the skip link lands after the nav on the other consent-gated pages", async ({
+  page,
+}) => {
+  await signIn(page, `e2e-skip-${Date.now()}@example.com`);
+
+  for (const route of [
+    {
+      path: "/applications",
+      heading: "Applications",
+      action: "Allow application preparation",
+    },
+    {
+      path: "/locker",
+      heading: "Case locker",
+      action: "Allow application tracking",
+    },
+  ]) {
+    await page.goto(route.path);
+    await expect(page.getByTestId("consent-gate")).toBeVisible();
+
+    const skip = page.getByRole("link", { name: "Skip to main content" });
+    for (let i = 0; i < 5; i += 1) {
+      await page.keyboard.press("Tab");
+      if (await skip.evaluate((el) => el === document.activeElement)) {
+        break;
+      }
+    }
+    await expect(skip).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { name: route.heading }),
+    ).toBeFocused();
+
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("button", { name: route.action }),
+    ).toBeFocused();
+  }
 });
