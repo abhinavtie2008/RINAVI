@@ -156,23 +156,27 @@ data — a table can be touched under more than one purpose.
 | Purpose | Gates | Data read or written |
 |---|---|---|
 | `documents.processing` | `/vault`: upload, list, get, content, fields, retry | `documents`, `extracted_fields`, blob store |
-| `profile.storage` | Every `/profile` route except reject: read, promote, confirm, correct. Reject is deliberately ungated so erasure survives withdrawal | `profile_values`, reads `documents` to promote |
-| `applications.preparation` | Every `/applications` route except the two draft-erasure routes (`DELETE /drafts/{id}` and `DELETE /drafts`): drafts, values, links, validation, export, packet | `application_drafts`, reads `profile_values` and `documents` |
+| `profile.storage` | Every `/profile` route except reject: read, promote, confirm, correct. Reject is deliberately ungated so erasure survives withdrawal. Promote also requires `documents.processing` | `profile_values`, reads `documents` to promote |
+| `applications.preparation` | Every `/applications` route except the two draft-erasure routes (`DELETE /drafts/{id}` and `DELETE /drafts`): drafts, values, links, validation, export, packet. Completion also requires `locker.tracking` | `application_drafts`, reads `profile_values` and `documents` |
 | `locker.tracking` | `/locker` routes: cases, events | `application_cases`, `case_events` |
 
-Three review points, stated as questions rather than conclusions:
+Two consent-scope questions remain open for the reviewer; the third point below
+concerns deletion. The owner adopted the stricter reading on 2026-12-05 as an
+interim implementation, so the code now enforces both purposes. If the reviewer
+chooses the single-purpose reading, the extra dependency is removed rather than
+left as a silent difference.
 
-1. **Case creation under `applications.preparation`.** The route
+1. **Case creation requires both purposes.** The route
    `POST /applications/drafts/{id}/complete` snapshots draft values and
-   evidence and writes `application_cases` + `case_events`; it is gated on
-   `applications.preparation` alone. `POST /locker/cases/{id}/apply-again`
-   requires both `locker.tracking` and `applications.preparation`. Confirm that
-   preparing a packet under `applications.preparation` covers the case
-   snapshot, or whether completion should also require `locker.tracking`.
-2. **Promotion under `profile.storage`.** Promoting a document into the profile
-   reads document fields, but the promote route is gated on `profile.storage`;
-   the citizen will normally hold `documents.processing` already, and the review
-   should confirm one purpose is enough.
+   evidence and writes `application_cases` + `case_events`; it now requires
+   both `applications.preparation` and `locker.tracking`, matching
+   `POST /locker/cases/{id}/apply-again`. The question for the reviewer is
+   whether the case snapshot is tracking as well as preparation, or whether
+   preparation alone should suffice.
+2. **Promotion requires both purposes.** Promoting a document into the profile
+   reads document fields and writes `profile_values`; the route now requires
+   both `profile.storage` and `documents.processing`. The question is whether
+   the read of document fields can be covered by `profile.storage` alone.
 3. **Deletion is gated inconsistently — resolved.**
    `DELETE /vault/documents/{id}` and `DELETE /auth/account` carry **no**
    consent dependency, and that is the right default: erasure must never be
@@ -181,8 +185,8 @@ Three review points, stated as questions rather than conclusions:
    `applications.preparation`, so a citizen who withdrew that purpose could
    delete a document but could only remove a draft by deleting the whole
    account. It is now ungated the same way (PR #71, with tests for the
-   withdrawn-consent path and for cross-account isolation); reading, editing,
-   exporting and completing a draft stay behind the purpose.
+   withdrawn-consent path and for cross-account isolation); reading, editing
+   and exporting stay behind preparation, while completion also needs tracking.
    The web app reaches erasure from the consent gate through the collection
    route `DELETE /applications/drafts` (PR #72), because the draft list itself
    returns 403 in that state — a bulk erase was chosen over a metadata listing
@@ -284,7 +288,7 @@ URL is a surface a reviewer will ask about.
 | Third-party requests? | None. The two typefaces are bundled in `docs/assets/fonts/` under the SIL OFL 1.1, and there are no analytics, cookies or external scripts. |
 | What does the host see? | GitHub, as the host, receives ordinary request metadata (IP address, user agent, path) for each visit, as any web host does. RINAVI has no say in those logs and has not treated this as a processor relationship because no pilot data is involved; the reviewer may see it differently. |
 | Aadhaar? | An Aadhaar line in an uploaded text file is replaced with `[not kept by RINAVI]` before anything is stored or shown. |
-| Where does it differ from the backend? | It reads `.txt` only; sign-in is a display name, not a passkey. Completing a draft needs `applications.preparation` alone, as the API does (§4, question 1), and opening the resulting case then asks for `locker.tracking`. |
+| Where does it differ from the backend? | It reads `.txt` only; sign-in is a display name, not a passkey. Completing a draft now needs both `applications.preparation` and `locker.tracking`, as the API does (§4, question 1); the case itself is then behind `locker.tracking`. |
 | What else does the published site serve? | GitHub Pages publishes the whole `docs/` folder, not only the demo: the handbook and the documents in `docs/compliance/` and `docs/planning/` are public at the same origin. None of them contains pilot data, but publication of anything under `docs/` is publication to the internet, and dated snapshots should say so on their face. |
 | What is it? | **An illustration, not a twin.** It shows the citizen journey and must keep the promises the trust page makes; everything else about it may differ from the app. The contract is five promises, quoted from that page: consent is off until granted and withdrawable at any time; a value you corrected yourself is kept when its source document is deleted (an untouched one is marked for a re-check); erasure works after withdrawal; the activity log is redacted; Aadhaar never enters profile, draft, packet or log. A behaviour outside those five is not promised and is not guarded. |
 | How is it kept in step with the code? | `scripts/check_demo_sync.mjs`, run by `scripts/check.sh` and by CI, compares the demo's service pack and extraction rules with `catalog/` and `extraction.py`, and runs the same fixtures through both extractors. **It does not yet check the five trust-page promises** — that guard extension is requested from YooExE; until it lands, a regression on one of them reaches the public site silently, which is what #85 was (corrected values were dropped when their source document was deleted). Recording the gap here is deliberate: the demo's consent, provenance, erasure, audit and Aadhaar logic are in `docs/assets/js/core.js`, and nothing currently runs it. |

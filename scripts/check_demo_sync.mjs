@@ -303,6 +303,33 @@ check("trust page 1: consent is required, the four purposes are listed, withdraw
   refused(() => store.addDocument({ name: "note.txt", size: 4 }, "Name: A\n"));
 });
 
+check("completion and promotion require both purposes", () => {
+  store.eraseAll();
+  const refused = (fn) =>
+    assert.throws(
+      fn,
+      (error) => error.status === 403 && error.code === "consent_required",
+    );
+
+  store.grant(store.PURPOSE.profile);
+  refused(() => store.promote("missing-document"));
+  store.grant(store.PURPOSE.documents);
+  assert.throws(
+    () => store.promote("missing-document"),
+    (error) => error.status === 422,
+    "with both grants, promotion must get past consent to the document lookup",
+  );
+
+  store.grant(store.PURPOSE.applications);
+  refused(() => store.completeDraft("missing-draft"));
+  store.grant(store.PURPOSE.locker);
+  assert.throws(
+    () => store.completeDraft("missing-draft"),
+    (error) => error.status === 404,
+    "with both grants, completion must get past consent to the draft lookup",
+  );
+});
+
 check("trust page 2: a corrected value survives its source document, an untouched one is re-checked", () => {
   store.eraseAll();
   store.grant(store.PURPOSE.documents);

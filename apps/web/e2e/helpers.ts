@@ -116,6 +116,12 @@ export async function promoteAndConfirmProfile(page: Page): Promise<void> {
   await expect(confirm).toHaveCount(0);
 }
 
+export async function allowTracking(page: Page): Promise<void> {
+  await page.goto("/locker");
+  await page.getByRole("button", { name: "Allow application tracking" }).click();
+  await expect(page.getByTestId("locker-empty")).toBeVisible();
+}
+
 export async function openNewDraft(page: Page): Promise<void> {
   await page.goto("/applications");
   await page

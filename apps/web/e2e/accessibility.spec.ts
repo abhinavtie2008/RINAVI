@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   IDENTITY_LINES,
   INCOME_LINES,
+  allowTracking,
   attachEvidence,
   makeTextPdf,
   openNewDraft,
@@ -123,6 +124,9 @@ test("D6 primary pages pass axe WCAG 2.2 AA", async ({
   await page.goto("/applications");
   await assertNoUnbaselinedViolations(page, "/applications", baseline);
 
+  // Completion now requires locker.tracking as well as preparation, so grant
+  // tracking before finishing the draft rather than on the case page after it.
+  await allowTracking(page);
   await openNewDraft(page);
   await expect(page.getByTestId("submission-notice")).toContainText(
     "RINAVI prepares this draft for your review only",
@@ -150,11 +154,6 @@ test("D6 primary pages pass axe WCAG 2.2 AA", async ({
 
   await page.getByTestId("complete-draft").click();
   await expect(page).toHaveURL(/\/locker\/[^/]+$/);
-  // The case page carries the same lock/tracking consent gate as /locker, so
-  // the first visit after finishing a draft has to grant it here.
-  await page
-    .getByRole("button", { name: "Allow application tracking" })
-    .click();
   await expect(page.getByTestId("packet-link")).toBeVisible();
   await assertNoUnbaselinedViolations(
     page,

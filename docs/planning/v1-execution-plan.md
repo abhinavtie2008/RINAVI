@@ -68,11 +68,11 @@ Checked 2026-12-04 against `main` @ `a58d582`. **Owner role** names the accounta
 | 1B. Accessibility, responsive, low bandwidth | Engineering | 0 | `docs/evaluation/accessibility-audit.md`; `low-bandwidth-matrix.md`; `apps/web/e2e/accessibility.spec.ts`; `keyboard-journey.spec.ts` | **PARTIAL** — axe gates every violation and is zero at every impact on all 11 routes; skip link verified on the consent-gated routes; full keyboard journey except the OS picker; 320/390 reflow; Rung 1 Slow 3G measured. Manual screen reader, print, offline and long-string checks remain |
 | 1C. Feature boundaries and content | Owner + Engineering | 0 | `apps/web` copy; `docs/services/`; `portal-permission-register.md` | **AWAITING SIGN-OFF** — engineering items done: image/OCR limitation, provenance, "NOT a submission", neutral dated attestation wording, FAQ upload-limit note. The owner must accept the neutral wording and settle the still-unobserved upload screen (G2 adjacent) |
 | 2A. Case and profile erasure | Engineering | 0; owner decision on audit retention | `backend/app/modules/locker`; `backend/app/modules/profile`; `data-map.md` §8 | **DONE (engineering)** — owner-scoped single and collection deletion for cases and profile values, ungated and reachable from the consent gates; tests cover cascade, idempotency, withdrawn consent and cross-user isolation. Audit retention duration stays open |
-| 2B. Purpose-route matrix | Engineering | Owner decision on Q1–Q3 | Backend consent tests; `wp8-pilot-readiness.md` | **PARTIAL** — purpose gates tested; the disputed completion/promotion interpretation remains open |
+| 2B. Purpose-route matrix | Engineering | Owner decision on Q1–Q3 | Backend consent tests; `wp8-pilot-readiness.md` | **IMPLEMENTED** — owner adopted the stricter Q1/Q2 reading on 2026-12-05; completion and promotion require both purposes. Reviewer can still choose the single-purpose reading, in which case the extra dependency is removed |
 | 2C. Deletion contract | Owner + Engineering | 2A | `retention-policy.md` §3 | **DONE (engineering)** — per-record and collection case/value deletion documented with audit, retry, export/backup effects; audit retention duration remains the owner decision |
 | 2D. Account export | Engineering | Product promise decision | `identity/routes.py`; `apps/web/e2e/citizen-flow.spec.ts` | **PARTIAL** — user and consent records only (item 102) |
 | 3. Invite-only pilot access | Engineering + Owner | Current assignment; production config decision | Item 103; `pilot-runbook.md` §2 and G4 | **PENDING** — decided, not built |
-| 4A. Host, TLS and key/storage (G3/G5) | Owner + Operator | Host selection | `pilot-runbook.md` G3/G5; ADR-0004 | **BLOCKED** — no host decision recorded |
+| 4A. Host, TLS and key/storage (G3/G5) | Owner + Operator | Host selection | `pilot-runbook.md` G3/G5; ADR-0004 | **SELECTED** — rung 2, local machine + Cloudflare Tunnel (2026-12-05); provisioning is blocked on item 83 and the invite-only sign-in (#103). SaaS production hosting remains deferred |
 | 4B. Wipe rehearsal (G6) | Operator + Engineering | Host or throwaway environment | `scripts/wipe_session.py`; `verify_wipe.py`; runbook §5 | **PARTIAL** — scripts exist; host rehearsal and recorded verification are outstanding |
 | 4C. Backup and restore (G7) | Operator + Engineering | Host; key custody | `docs/evaluation/backup-restore-drill.md` | **PARTIAL** — database-only drill; encrypted blobs and key are not restored |
 | 4D. Support, forms and incident operations (G8/G9) | Owner + Operator | Owner decisions; private storage | `pilot-runbook.md` §7–§9 | **PENDING** |
@@ -164,11 +164,12 @@ legal conclusion from the implementation.
    idempotent, usable after the associated consent has been withdrawn, and
    explicit in the UI. Preserve only the already-defined minimal redacted audit
    behavior; do not silently add retained content.
-2. **Purpose enforcement:** write tests that map each route's reads and writes
-   to its purpose gates. Keep the disputed completion/promotion interpretation
-   as an explicit owner decision; do not claim this plan settles the legal
-   interpretation. Once the product policy is selected, enforce the same
-   behavior in API, web app and static demo, with denial and withdrawal tests.
+2. **Purpose enforcement:** tests map each route's reads and writes to its
+   purpose gates. The disputed completion/promotion interpretation is an
+   explicit owner decision (2026-12-05), not a claim that this plan settles the
+   legal interpretation. The same behavior is enforced in the API, web app and
+   static demo, with denial and withdrawal tests; if the reviewer chooses the
+   single-purpose reading, the extra dependency is removed in all three.
 3. **Deletion contract:** document the data removed, any minimal audit record
    that remains, failure/retry behavior, and effects on exports/backups. Test
    cascade boundaries and cross-user isolation.
@@ -215,8 +216,12 @@ not waive or clear them.
 
 ### 4A. Host and deployment (G3/G5)
 
-- Owner selects the host and records the deployment boundary before any
-  deployment. Do not provision participant data on an unselected service.
+- **Selected 2026-12-05:** rung 2 — the app runs on the operator's machine and
+  is reached through a Cloudflare Tunnel during supervised sessions. No VM or
+  managed platform is provisioned for the pilot. This is a deployment boundary,
+  not a SaaS production host; rung 3 and rung 4 remain deferred, and rung 3 is
+  revisited only after rung 2's fragility has been observed.
+- Do not provision participant data on an unselected service.
 - Deploy the approved synthetic-pilot configuration with TLS, secrets outside
   the repository, production guards, one backend worker while limits are
   process-local, and documented proxy body/read timeouts.

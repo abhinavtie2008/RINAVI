@@ -109,10 +109,41 @@ async def test_complete_requires_active_consent() -> None:
         assert response.status_code == 403
 
 
+async def test_complete_requires_locker_tracking() -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        await allow(client, "applications.preparation")
+
+        response = await client.post(
+            f"{API}/applications/drafts/{uuid.uuid4()}/complete"
+        )
+
+        assert response.status_code == 403
+        assert response.json()["detail"] == (
+            "Active consent required for locker.tracking"
+        )
+
+
+async def test_complete_requires_preparation_even_with_tracking() -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        await allow(client, "locker.tracking")
+
+        response = await client.post(
+            f"{API}/applications/drafts/{uuid.uuid4()}/complete"
+        )
+
+        assert response.status_code == 403
+        assert response.json()["detail"] == (
+            "Active consent required for applications.preparation"
+        )
+
+
 async def test_complete_rejects_draft_with_unresolved_issues() -> None:
     async with make_client() as client:
         await sign_in(client)
         await allow(client, "applications.preparation")
+        await allow(client, "locker.tracking")
         created = await client.post(
             f"{API}/applications/drafts",
             json={"service_slug": "delhi-income-certificate"},
@@ -177,6 +208,7 @@ async def test_complete_is_idempotent() -> None:
     async with make_client() as client:
         await sign_in(client)
         await allow(client, "applications.preparation")
+        await allow(client, "locker.tracking")
         draft = await make_completable_draft(client)
 
         first = await client.post(f"{API}/applications/drafts/{draft['id']}/complete")
@@ -199,6 +231,7 @@ async def test_complete_returns_the_winning_case_after_a_race(
     async with make_client() as client:
         await sign_in(client)
         await allow(client, "applications.preparation")
+        await allow(client, "locker.tracking")
         draft = await make_completable_draft(client)
         first = await client.post(
             f"{API}/applications/drafts/{draft['id']}/complete"

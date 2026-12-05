@@ -108,8 +108,8 @@ The web wrapper `apps/web/src/lib/api.ts` uses `detail` when it is a non-empty s
 | Purpose | What it allows | Where the citizen grants it |
 |---|---|---|
 | `documents.processing` | Upload, list, read, download, and retry vault documents. Deletion stays available after withdrawal. | `/vault` |
-| `profile.storage` | List, promote, save, confirm, and correct profile values. Rejecting a value stays available after withdrawal. | `/profile` |
-| `applications.preparation` | Create, read, and edit drafts; export and complete; also apply again from a case. Deletion stays available after withdrawal. | `/applications`, `/catalog` |
+| `profile.storage` | List, promote, save, confirm, and correct profile values. Promotion also needs `documents.processing` because it reads document fields. Rejecting a value stays available after withdrawal. | `/profile` |
+| `applications.preparation` | Create, read, and edit drafts; export; also apply again from a case. Completion needs both this purpose and `locker.tracking`, because it writes a case. Deletion stays available after withdrawal. | `/applications`, `/catalog` |
 | `locker.tracking` | List, read, and update application cases. | `/locker` |
 
 Withdrawing a permission stops the guarded action. It does not, by itself, erase data. Deletion is a separate action; say so rather than implying that withdrawal is deletion.

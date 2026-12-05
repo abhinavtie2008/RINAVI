@@ -33,20 +33,22 @@ are about the horizon after this pilot: they say what the next step needs, and
 the decision does not wait on them. (The register's §8 puts six further questions
 to you on portal terms and naming — not consent scope, so not repeated here.)
 
-**Q1 — Does completing a case belong under `applications.preparation` alone?**
+**Q1 — Does completing a case require `locker.tracking` as well as `applications.preparation`?**
 `POST /applications/drafts/{id}/complete` snapshots draft values and evidence into
-`application_cases` + `case_events`, gated on `applications.preparation` only —
-while the citizen's "apply again" path requires both purposes. We read the
-snapshot as preparation, so one purpose suffices; the other reading is that case
-history is written under a purpose the citizen may think covers only drafts. *If
-completion needs both:* one dependency in
-`backend/app/modules/applications/routes.py` plus a test.
+`application_cases` + `case_events`. Following the owner's interim decision
+(2026-12-05), it now requires both purposes, matching the citizen's "apply again"
+path. The question is whether a case snapshot is tracking as well as preparation,
+or whether preparation alone should suffice until the case is opened. *If the
+single-purpose reading is right:* remove the `locker.tracking` dependency in
+`backend/app/modules/applications/routes.py` plus its test.
 
-**Q2 — Is `profile.storage` enough to promote a document into the profile?**
-The promote route reads `documents` and writes `profile_values`, gated on
-`profile.storage` alone; the citizen normally holds `documents.processing` already,
-since that is how the document arrived. We read promotion as a profile write, so
-one purpose suffices; requiring both changes the consent prompt participants see.
+**Q2 — Does promotion require `documents.processing` as well as `profile.storage`?**
+The promote route reads `documents` and writes `profile_values`. Following the
+owner's interim decision (2026-12-05), it now requires both purposes. The citizen
+normally holds `documents.processing` already, since that is how the document
+arrived, but the read of document fields is the point in question. *If the
+single-purpose reading is right:* remove the `documents.processing` dependency in
+`backend/app/modules/profile/routes.py` plus its test.
 
 **Q3 — Is our erasure coverage acceptable for phase A?**
 Deletion is never gated on consent: `DELETE /vault/documents/{id}`,
@@ -133,7 +135,7 @@ mirrors this list and adds no question.
    you have any current or former relationship with the Delhi Revenue
    Department, an e-District vendor or the portal operator. Whether you can
    review the Hindi layer yourself, or need a Hindi-fluent second reader.
-2. **Q1–Q3.** For each: our reading, the other reading, or a third. A sentence
+2. **Q1–Q3.** For each: current implementation, the alternative, or a third. A sentence
    of reasoning is enough; a citation is welcome, not required. One question
    from outside the eight documents: the discovery sessions (item 82) record
    interviews under `recording-consent.md` — may they reuse it unchanged, or

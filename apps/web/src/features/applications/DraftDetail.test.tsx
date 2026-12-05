@@ -228,6 +228,30 @@ describe("DraftDetail", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/locker/case-1"));
   });
 
+  it("explains the tracking consent needed to finish", async () => {
+    mockApi([
+      ["/api/v1/applications/drafts/draft-1", () => jsonResponse(draftRecord())],
+      ["/api/v1/vault/documents", () => jsonResponse([])],
+      [
+        "/api/v1/applications/drafts/draft-1/complete",
+        () =>
+          jsonResponse(
+            { detail: "Active consent required for locker.tracking" },
+            403,
+          ),
+      ],
+    ]);
+
+    render(<DraftDetail draftId="draft-1" />);
+
+    fireEvent.click(await screen.findByTestId("complete-draft"));
+
+    expect(await screen.findByTestId("draft-error")).toHaveTextContent(
+      "Allow case tracking on the Consent page",
+    );
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("shows and attaches suggested evidence from a previous application", async () => {
     window.sessionStorage.setItem(
       "rinavi:suggested-links:draft-1",

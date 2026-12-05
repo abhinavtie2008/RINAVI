@@ -16,6 +16,7 @@ from app.modules.locker import service as locker_service
 
 router = APIRouter(prefix="/applications", tags=["applications"])
 CONSENT = ConsentRequired("applications.preparation")
+TRACKING = ConsentRequired("locker.tracking")
 
 
 async def _get_draft_or_404(
@@ -245,7 +246,7 @@ async def export_draft(
 @router.post(
     "/drafts/{draft_id}/complete",
     response_model=locker_schemas.CaseOut,
-    dependencies=[CONSENT],
+    dependencies=[CONSENT, TRACKING],
 )
 async def complete_draft(
     draft_id: uuid.UUID, user: CurrentUser, db: DbSession

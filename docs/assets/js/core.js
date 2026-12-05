@@ -214,7 +214,9 @@
     return clone(state().profile);
   };
   S.promote = (docId) => {
+    // Reading the document fields is document processing; storing them is profile storage.
     need(PURPOSE.profile);
+    need(PURPOSE.documents);
     const s = state();
     const doc = s.documents.find((d) => d.id === docId);
     if (!doc || doc.status !== "processed") throw new ApiError(422, "That document has no values to add.");
@@ -493,10 +495,10 @@
     return { text: exportText(d) };
   };
   S.completeDraft = (id) => {
-    // Gated on applications.preparation alone, exactly like POST /applications/drafts/{id}/complete.
-    // Whether case creation should also need locker.tracking is open review question 1 in
-    // docs/compliance/data-map.md, so the demo mirrors the API instead of answering it.
+    // Completion writes a case, so it needs both purposes, exactly like
+    // POST /applications/drafts/{id}/complete after the owner's 2026-12-05 decision.
     need(PURPOSE.applications);
+    need(PURPOSE.locker);
     const s = state();
     const d = draftRef(id);
     if (validate(d).length) throw new ApiError(409, "Resolve the highlighted issues first.");

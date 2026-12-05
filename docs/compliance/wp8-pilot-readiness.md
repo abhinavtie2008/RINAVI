@@ -179,11 +179,13 @@ What the mapping surfaced, for the reviewer rather than for a code change:
    a database reader sees that the line existed but not its value. The field
    key still classifies the document as identity. Reopens if a pack needs the
    number or a reader starts depending on the stored value.
-2. **Two consent-scope questions.** `POST /applications/drafts/{id}/complete`
-   snapshots draft values and evidence under `applications.preparation` alone;
-   `apply-again` requires both `locker.tracking` and `applications.preparation`.
-   Promotion reads document fields but is gated on `profile.storage`. Both are
-   recorded in `data-map.md` §4 as questions to confirm, not as findings.
+2. **Two consent-scope questions — owner interim adopted the stricter reading.**
+   `POST /applications/drafts/{id}/complete` now requires both
+   `applications.preparation` and `locker.tracking`, matching `apply-again`.
+   Promotion now requires both `profile.storage` and `documents.processing`,
+   because it reads document fields and writes profile values. Both remain
+   questions for the reviewer in `data-map.md` §4; if the single-purpose reading
+   is chosen, the extra dependency is removed.
 3. **Deletion is hard and immediate, but nothing expires by itself.** Expired
    sessions, old audit rows and orphaned blobs have no sweep (item 68). Cases
    and profile values now have owner-scoped per-record and collection delete

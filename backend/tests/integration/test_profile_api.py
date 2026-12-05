@@ -230,6 +230,22 @@ async def test_promote_requires_profile_consent() -> None:
         assert response.status_code == 403
 
 
+async def test_promote_requires_document_consent() -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        await allow(client, "documents.processing")
+        document_id = await upload_income_document(client)
+        await allow(client, "profile.storage")
+        await withdraw(client, "documents.processing")
+
+        response = await promote(client, document_id)
+
+        assert response.status_code == 403
+        assert response.json()["detail"] == (
+            "Active consent required for documents.processing"
+        )
+
+
 async def test_promote_creates_unconfirmed_source_linked_values() -> None:
     async with make_client() as client:
         await sign_in(client)

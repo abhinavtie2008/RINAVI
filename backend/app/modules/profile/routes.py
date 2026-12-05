@@ -64,7 +64,10 @@ async def delete_value(
 @router.post(
     "/values/promote",
     response_model=list[schemas.ProfileValueOut],
-    dependencies=[ConsentRequired("profile.storage")],
+    dependencies=[
+        ConsentRequired("profile.storage"),
+        ConsentRequired("documents.processing"),
+    ],
 )
 async def promote(
     payload: schemas.PromoteRequest, user: CurrentUser, db: DbSession
