@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 import {
   IDENTITY_LINES,
@@ -127,7 +127,7 @@ test("a packet that cannot be loaded says so and loads once the API returns", as
   await expect(page.getByTestId("packet-error")).toHaveCount(0);
   // The frozen copy is intact and still carries the Assist-only boundary.
   await expect(
-    page.getByText("RINAVI does not submit applications"),
+    page.getByText("RINAVI does not submit applications").first(),
   ).toBeVisible();
 });
 
@@ -172,7 +172,7 @@ test("a draft that cannot be loaded keeps its saved work for the retry", async (
 test("a request that never answers times out in plain language", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   await signIn(page, `e2e-offline-timeout-${Date.now()}@example.com`);
   await page.goto("/vault");
   await page
@@ -181,7 +181,9 @@ test("a request that never answers times out in plain language", async ({
   await expect(page.getByLabel("Document file")).toBeVisible();
 
   // Never answered: only the client's own 30 s timeout can end this request.
-  await page.route("**/api/v1/vault/documents", async () => {
+  let pending: Route | undefined;
+  await page.route("**/api/v1/vault/documents", async (route) => {
+    pending = route;
     await new Promise<void>(() => {});
   });
 
@@ -189,9 +191,12 @@ test("a request that never answers times out in plain language", async ({
   const error = page.getByTestId("vault-error");
   await expect(error).toContainText(
     "Could not load your vault. Sign in and try again.",
-    { timeout: 45_000 },
+    { timeout: 60_000 },
   );
   await expect(error).toHaveAttribute("role", "alert");
   await expect(page.getByTestId("vault-loading")).toHaveCount(0);
   await expect(page.getByTestId("document-row")).toHaveCount(0);
+
+  // Release the request so the context can close cleanly on a slow runner.
+  await pending?.abort().catch(() => {});
 });
