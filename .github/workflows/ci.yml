@@ -263,11 +263,15 @@ jobs:
       - name: Surface the failing tests
         if: failure()
         working-directory: apps/web
+        # One annotation with the tail of the list output: the run log needs a
+        # GitHub session, this does not, and it carries the expected and
+        # received values, not just the assertion that failed.
         run: |
-          grep -E '^[[:space:]]+[0-9]+\) |^[[:space:]]*Error:' playwright.log \
-            | head -6 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
+          msg=$(tail -n 60 playwright.log)
+          msg=${msg//'%'/'%25'}
+          msg=${msg//$'\n'/'%0A'}
+          echo "::error::${msg}"
+
       - name: Upload Playwright traces
         if: failure()
         uses: actions/upload-artifact@v7
