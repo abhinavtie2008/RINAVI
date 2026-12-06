@@ -138,6 +138,9 @@ test("a draft that cannot be loaded keeps its saved work for the retry", async (
 }) => {
   await signIn(page, `e2e-offline-draft-${Date.now()}@example.com`);
   await openNewDraft(page);
+  // openNewDraft clicks the link and returns; wait for the client-side
+  // navigation to commit before the URL is used as the reload target.
+  await expect(page).toHaveURL(/\/applications\/[^/]+$/);
   const draftUrl = page.url();
 
   const purpose = page.locator("#field-purpose");
