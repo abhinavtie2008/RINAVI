@@ -113,6 +113,46 @@ def test_g6_record_cannot_be_rendered_without_a_clean_verification() -> None:
         drill.render_g6_record(ev)
 
 
+def test_old_gate_records_are_removed_before_a_new_run(tmp_path: Path) -> None:
+    args = drill.argparse.Namespace(
+        out_dir=str(tmp_path), keep=True, skip_build=True, rung="rung 1"
+    )
+    run = drill.Drill(args)
+    for name in ("g6-wipe-record.md", "g7-backup-restore-record.md", "drill-FAILED.md"):
+        (tmp_path / name).write_text("stale", encoding="utf-8")
+
+    run.clear_previous_records()
+
+    assert not any((tmp_path / name).exists() for name in (
+        "g6-wipe-record.md",
+        "g7-backup-restore-record.md",
+        "drill-FAILED.md",
+    ))
+    run.write_failure("connection refused")
+    assert not (tmp_path / "g6-wipe-record.md").exists()
+    assert not (tmp_path / "g7-backup-restore-record.md").exists()
+
+
+def test_preflight_requires_the_g6_clean_verdict(tmp_path: Path) -> None:
+    record = tmp_path / "g6.md"
+    record.write_text(
+        "# Wipe verification\n\nDate: 2026-12-06\n\nwipe verification attempted\n",
+        encoding="utf-8",
+    )
+    result = preflight.check_g6_wipe_rehearsal({"RINAVI_WIPE_RECORD_FILE": str(record)})
+    assert result.verdict != "PASS"
+
+
+def test_preflight_requires_a_g7_sha256(tmp_path: Path) -> None:
+    record = tmp_path / "g7.md"
+    record.write_text(
+        "# Backup restore drill\n\nDate: 2026-12-06\n\nbackup restore key\n",
+        encoding="utf-8",
+    )
+    result = preflight.check_g7_backup_drill({"RINAVI_BACKUP_DRILL_FILE": str(record)})
+    assert result.verdict != "PASS"
+
+
 def test_failure_report_is_not_a_gate_record(tmp_path: Path) -> None:
     args = drill.argparse.Namespace(
         out_dir=str(tmp_path), keep=True, skip_build=True, rung="rung 1"

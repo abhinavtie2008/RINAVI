@@ -90,7 +90,7 @@ class DrillError(RuntimeError):
 
 
 # --------------------------------------------------------------------------
-# Pure helpers (unit-tested in backend/tests/integration/test_pilot_drill.py)
+# Pure helpers (unit-tested in backend/tests/unit/test_pilot_drill.py)
 # --------------------------------------------------------------------------
 
 
@@ -379,11 +379,21 @@ class Participant:
             request.add_header("Content-Type", content_type)
         if cookie:
             request.add_header("Cookie", f"rinavi_session={cookie}")
-        try:
-            with self.opener.open(request, timeout=30) as response:
-                return response.status, response.read()
-        except urllib.error.HTTPError as error:
-            return error.code, error.read()
+        # Docker Desktop's localhost proxy can accept the health request and
+        # then refuse the next one for a second or two while the mapping is
+        # warmed up. Retry only idempotent reads, and only connection errors;
+        # an HTTP error is a real answer.
+        deadline = time.monotonic() + 15 if method == "GET" else 0
+        while True:
+            try:
+                with self.opener.open(request, timeout=30) as response:
+                    return response.status, response.read()
+            except urllib.error.HTTPError as error:
+                return error.code, error.read()
+            except (urllib.error.URLError, ConnectionError):
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.5)
 
     def json(self, method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
         body = json.dumps(payload).encode() if payload is not None else None
@@ -564,6 +574,22 @@ class Drill:
         )
         return parse_blob_report(text(docker("exec", api, "python", "-c", code)))
 
+    def clear_previous_records(self) -> None:
+        """Remove old gate records before this run can fail.
+
+        A successful run followed by a failed rerun into the same directory
+        must not leave the earlier PASS records behind. The preflight checks
+        the file named by its environment variable, not whether that file is
+        from this run.
+        """
+        self.out.mkdir(parents=True, exist_ok=True)
+        for name in (
+            "g6-wipe-record.md",
+            "g7-backup-restore-record.md",
+            "drill-FAILED.md",
+        ):
+            (self.out / name).unlink(missing_ok=True)
+
     def cleanup(self) -> None:
         if self.args.keep:
             print(f"--keep: leaving containers {self.containers} and volumes {self.volumes}")
@@ -578,7 +604,7 @@ class Drill:
 
     def execute(self) -> None:
         ev = self.ev
-        self.out.mkdir(parents=True, exist_ok=True)
+        self.clear_previous_records()
         self.backup.mkdir(exist_ok=True)
         self.keys.mkdir(exist_ok=True)
 
@@ -744,6 +770,10 @@ class Drill:
         ev.passed("row counts", f"all {len(TABLES)} tables identical on source and restored copy")
 
         base = self.start_api(dst_api, dst_db, dst_vault, restored_key)
+        # The pre-backup Participant still points at the source API, which was
+        # destroyed above. Re-point it before checking the restored session.
+        kept.base = base
+        wiped.base = base
         status, me = kept.whoami(kept.session_cookie)
         if status != 200 or me["id"] != kept.user_id:
             raise DrillError(f"pre-backup session not accepted after restore: HTTP {status}")
@@ -828,10 +858,17 @@ class Drill:
         )
 
     def write_records(self) -> None:
-        (self.out / "g7-backup-restore-record.md").write_text(
-            render_g7_record(self.ev), encoding="utf-8"
-        )
-        (self.out / "g6-wipe-record.md").write_text(render_g6_record(self.ev), encoding="utf-8")
+        # Render both first: if either is incomplete, neither record is written.
+        g7 = render_g7_record(self.ev)
+        g6 = render_g6_record(self.ev)
+        g7_path = self.out / "g7-backup-restore-record.md"
+        g6_path = self.out / "g6-wipe-record.md"
+        g7_path.write_text(g7, encoding="utf-8")
+        try:
+            g6_path.write_text(g6, encoding="utf-8")
+        except OSError:
+            g7_path.unlink(missing_ok=True)
+            raise
         print()
         print(f"Wrote {self.out / 'g7-backup-restore-record.md'}")
         print(f"Wrote {self.out / 'g6-wipe-record.md'}")
@@ -880,10 +917,16 @@ def main(argv: list[str] | None = None) -> int:
         print("docker is not on PATH", file=sys.stderr)
         return 2
     drill = Drill(args)
+    if drill.out.is_relative_to(ROOT):
+        print(
+            f"warning: {drill.out} is inside the repository; it contains a database dump and "
+            "key copy. The default pilot-drill-*/ path is gitignored.",
+            file=sys.stderr,
+        )
     try:
         drill.execute()
         drill.write_records()
-    except (DrillError, subprocess.SubprocessError, OSError) as error:
+    except Exception as error:  # noqa: BLE001 - every failure must leave a FAILED marker
         print(f"FAIL  {error}", file=sys.stderr)
         drill.out.mkdir(parents=True, exist_ok=True)
         drill.write_failure(str(error))

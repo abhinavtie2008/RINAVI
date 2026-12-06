@@ -419,6 +419,9 @@ def check_g6_wipe_rehearsal(env: dict[str, str]) -> GateResult:
         "RINAVI_WIPE_RECORD_FILE",
         "wipe rehearsal",
         required_any=("wipe", "verification", "verified"),
+        # A failed verification still mentions "wipe" and "verification".
+        # The record only clears G6 if the verifier actually read back clean.
+        required_all=("verdict: clean",),
     )
 
 
@@ -430,7 +433,9 @@ def check_g7_backup_drill(env: dict[str, str]) -> GateResult:
         env,
         "RINAVI_BACKUP_DRILL_FILE",
         "backup/restore drill",
-        required_all=("backup", "restore", "key"),
+        # "key" alone is not evidence that the key was used in the restore.
+        # The drill record carries sha256 values for the dump, vault and key.
+        required_all=("backup", "restore", "key", "sha256"),
     )
 
 
