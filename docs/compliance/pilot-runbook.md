@@ -313,10 +313,11 @@ and treat it as the step 2 failure above.
 **G6 rehearsal (2026-12-06).** A throwaway P06 account was created through the
 real invite path, given two consents, one document, one draft and a second
 unconsumed invite, then wiped with `wipe_session.py`. The verifier exited 1
-before and 0 after; every row and the blob were gone, the two audit rows that
-matter survived severed, and the old cookie returned 401. Full output:
+before and 0 after; every row and the blob were gone, the audit rows that named
+the account survived severed, and the old cookie returned 401. Full output:
 `../evaluation/session-wipe-drill.md`. This is rung 1 only; G6 stays **PENDING**
 for the host rehearsal and manual steps 3-5 below.
+
 Do the deletion **before** signing out. Signing out first ends the session, and
 the account screen then asks you to sign in again. In invite-only mode that means
 the facilitator issues a fresh invite for the same label (old link dead); the
