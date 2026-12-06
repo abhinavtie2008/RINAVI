@@ -134,6 +134,7 @@ const fixtures = [
   ...demo.SAMPLES.map((s) => s.text),
   "Name: Asha Verma\nFather's name: Rakesh Verma\nDOB: 12/03/1994\nGender: Female\nAddress: 14 Sample Lane, Delhi\nIncome: Rs 2,40,000\nAadhaar: 0000 0000 0000",
   "Name: A\r\nIncome: 5",
+  "\uFEFFName: Asha Devi\nIncome: 120000",
   "   Name   :   Asha    Verma  \n\tAddress\t:\t1  High  St",
   "Applicant Name: B\nName: ignored second name",
   "Name:\nName: \nGender:",
@@ -151,7 +152,7 @@ const fixtures = [
   "Date of birth : 1994-03-12",
   ...[
     "Rs 120,000.00", "Rs. 1,20,000", "INR 50000", "\u20b91,20,000", "1.2 lakh", "2 lacs", "3 crore", "5 million",
-    "(5,000)", "-5000", "Rs -5,000", "INR -5000", "Rs. (5,000)", "(5,000) approx", "Rs 5,000-7,000",
+    "(5,000)", "-5000", "Rs -5,000", "INR -5000", "Rs. (5,000)", "(5,000) approx", "Rs 5,000-7,000", "1,20,000 or 80,000", "Rs 5,000 to 7,000", "Rs 1,20,000 (FY 2023-24)", "Rs 5,000.50",
     "12,000 per month", "Rs 12000 p.m.", "Rs. 12,000/month", "INR 1000 monthly", "Rs 500 per day", "Rs 1,20,000 per annum",
     "12000 pm", "Rs 9,000 / mo", "250 per week", "Rs 3,00,000 quarterly",
     "0", "007", "abc", "12,34,567", "Rs 1000.50", "about 5000 per year", "", "Rs",
