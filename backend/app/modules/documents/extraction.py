@@ -129,6 +129,10 @@ def _normalize_income(raw: str) -> tuple[str, str]:
     # Keep rupees and drop paise: deleting every non-digit instead merged the
     # paise into the rupees ("120,000.00" became 12000000).
     rupees = amount.split(".", 1)[0].replace(",", "")
+    if int(rupees) == 0:
+        # A zero income is a claim to check, not a figure to accept silently:
+        # it is as likely a blank or placeholder as a true statement.
+        return value, CONFIDENCE_LOW
     return str(int(rupees)), CONFIDENCE_HIGH
 
 

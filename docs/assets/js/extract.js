@@ -63,6 +63,7 @@
     const amounts = value.match(new RegExp(AMOUNT.source, "g")) || [];
     if (amounts.length !== 1) return [value, "low"]; // none, or a range / several figures: a guess
     const rupees = amounts[0].split(".")[0].replace(/,/g, "").replace(/^0+(?=\d)/, "");
+    if (Number(rupees) === 0) return [value, "low"]; // zero income: a claim to check, not a figure to accept
     return [rupees, "high"];
   }
 
