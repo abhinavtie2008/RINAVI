@@ -134,6 +134,7 @@ const fixtures = [
   ...demo.SAMPLES.map((s) => s.text),
   "Name: Asha Verma\nFather's name: Rakesh Verma\nDOB: 12/03/1994\nGender: Female\nAddress: 14 Sample Lane, Delhi\nIncome: Rs 2,40,000\nAadhaar: 0000 0000 0000",
   "Name: A\r\nIncome: 5",
+  "\uFEFFName: Asha Devi\nIncome: 120000",
   "   Name   :   Asha    Verma  \n\tAddress\t:\t1  High  St",
   "Applicant Name: B\nName: ignored second name",
   "Name:\nName: \nGender:",
