@@ -172,6 +172,20 @@ reopen trigger. Status is re-checked the day before, not copied from here.
 | G10 | Blob encryption at rest (item 101) | **CLEARED in code** — AES-GCM blobs, production refuses to start without a key. For synthetic sessions it is not a gate; it is the gate the moment a real document is involved, and the key then needs G5, G6 and G7 behind it | YooExE |
 | G11 | Participants are 18 or over | **CLEARED in the script** — question 1 of the screening script asks it as a yes/no; a minor stops before consent is taken | Owner |
 
+**Producing the G6 and G7 records.** `python scripts/pilot_drill.py` (needs only
+Docker and Python 3.12+) rehearses both on a throwaway local stack with synthetic
+data: it builds the backend image, starts PostgreSQL 16 and the API with a fresh
+blob key, seeds two participants, takes the dump, a tar of the vault and a copy of
+the key under one cut, destroys the source stack and the original key, restores
+from the backup directory alone, reads a document back byte-for-byte, shows that a
+different key cannot read it, then wipes the second participant and runs
+`verify_wipe.py`. It writes `g7-backup-restore-record.md` and `g6-wipe-record.md`
+only if every check passed (otherwise `drill-FAILED.md`, which clears nothing), and
+prints the two `RINAVI_BACKUP_DRILL_FILE` / `RINAVI_WIPE_RECORD_FILE` lines for the
+preflight. It proves the procedure at rung 1, not the pilot host's disk or key
+custody. G6 is worded "on the host", so whether a rehearsal on another machine is
+accepted is the owner's call. Re-run it on the pilot host once it exists.
+
 G10 is deliberately in this table as a non-gate: it is the row most likely to be
 mistaken for one. The pilot's documents are marked SPECIMEN, and the privacy
 notice says so. Add a real document and this row flips to BLOCKED.

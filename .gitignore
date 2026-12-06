@@ -11,6 +11,9 @@ __pycache__/
 # Local vault storage (synthetic documents only)
 backend/data/
 
+# Pilot drill output: database dump, vault archive and key copy
+pilot-drill-*/
+
 # SDD execution workspace
 .superpowers/
 
