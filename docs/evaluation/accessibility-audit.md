@@ -63,7 +63,8 @@ mocked synthetic packet, so it does not need an API process. All three tests pas
 | Long strings | A 140-character unbroken service name, field value, filename and step originally produced 1702 px of horizontal overflow at a 320 px viewport. `break-words` on the loaded packet main column now contains it with no horizontal overflow. |
 
 This closes the two audit exceptions that were waiting for browser evidence. It does not
-replace the screen-reader listen or the native OS file-picker check.
+replace the screen-reader listen or the native OS file-picker check; both are recorded in the
+manual pass below.
 
 ## 6 December 2026 addendum — offline, timeout and error recovery
 
@@ -82,7 +83,8 @@ load with no network at all would need an offline shell (a service worker), whic
 build does not have and 1B does not claim.
 
 This closes the offline/error-recovery item that was open against 1B. It does not replace
-the screen-reader listen or the native OS file-picker check.
+the screen-reader listen or the native OS file-picker check; the manual pass below heard the
+same failure through NVDA.
 
 ## 6 December 2026 manual pass — NVDA
 
@@ -190,7 +192,8 @@ tested routes:
 
 - Automated axe: **zero violations at every impact level on all eleven routes**.
 - Keyboard: sign-in, skip link, consent, upload, profile promote/confirm, draft, packet and
-  case tracking all pass with Tab/Enter/Space. Only the native OS file picker is manual.
+  case tracking all pass with Tab/Enter/Space, and the native picker was driven by keyboard
+  in the manual pass.
 - Reflow: the 390x844 and 320x640 journeys pass on vault, profile, draft and packet with no
   horizontal overflow and no undersized tap targets. The other routes were axe-scanned but
   not included in the mobile journey.
