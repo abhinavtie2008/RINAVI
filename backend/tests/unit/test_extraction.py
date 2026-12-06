@@ -212,11 +212,19 @@ def test_prefix_negative_income_stays_raw_and_low_confidence() -> None:
         assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
 
 
-def test_income_range_is_not_a_negative() -> None:
-    # The dash between two figures separates a range, not a negative sign.
+def test_income_range_is_low_confidence_and_not_a_negative() -> None:
+    # The dash between two figures separates a range, not a negative sign, and
+    # a range has no single income: the first figure must not pass as certain.
     candidates = extract_candidates("Annual Income: Rs 5,000-7,000\n")
 
-    assert [(c.value, c.confidence) for c in candidates] == [("5000", "high")]
+    assert [(c.value, c.confidence) for c in candidates] == [("Rs 5,000-7,000", "low")]
+
+
+def test_income_with_several_amounts_is_low_confidence() -> None:
+    for raw in ("1,20,000 or 80,000", "Rs 5,000 to 7,000", "Rs 1,20,000 (FY 2023-24)"):
+        candidates = extract_candidates(f"Annual Income: {raw}\n")
+
+        assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
 
 
 def test_currency_prefixed_positive_income_still_normalises() -> None:
