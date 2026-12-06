@@ -37,6 +37,15 @@ Plain English on purpose: short sentences, no product adjectives, no promises.
 > change your mind later, by email, and I'll delete the notes and recording
 > within 7 days.
 >
+> **Your account is temporary.** The account I give you for this session is
+> deleted at the end of it, with everything you entered. The only thing that can
+> remain is a security record, such as "a document was uploaded", with nothing
+> linking it to you. A copy of those can sit on an encrypted backup drive until
+> the pilot closes, and then I destroy it.
+>
+> **Questions afterwards.** Email the support address I'll give you. I answer on
+> the next working day, Monday to Friday, never during a session.
+>
 > **You can stop at any point,** for any reason or none. Just say stop.
 >
 > **One request.** Please don't tell me your Aadhaar number or your exact

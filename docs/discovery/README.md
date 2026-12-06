@@ -34,6 +34,10 @@ repository said how to produce any of it. This folder is the how.
 | 8 | `08-exit-criteria.md` | What closes item 82 — and what does not |
 | 9 | `09-rollup-template.md` | How findings become decisions instead of a folder of notes |
 
+`10-participant-answer-sheet.md` is a working capture form, not a tenth
+instrument. Use one per session, then code it with `05`. A printable version is
+`10-participant-answer-sheet.pdf`.
+
 ## The two rules that keep this publishable
 
 1. **Instruments here, observations elsewhere.** A participant code (P01, P02,
@@ -67,7 +71,7 @@ lives in the pilot folder on one machine, outside the repository, per
    after it.
 4. Run 04's 45 minutes. Ask 03's questions; do not skip the interview to reach
    the demo.
-5. Write the note in 05's template the same day, and code it.
+5. Capture the answers on 10 during the session, then write the note in 05's template the same day and code it.
 6. Roll up weekly with 09 so the coding stays comparable.
 7. Score candidates in 06 once six sessions exist, not before — and again at
    the end.

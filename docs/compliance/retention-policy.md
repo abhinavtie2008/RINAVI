@@ -45,6 +45,7 @@ explicitly delete, and no sweep that catches leftovers. Those gaps are listed in
 | rate-limit counters | IP and session keys | Minutes (sliding window) | In-process memory; lost on restart |
 | logs | Request lines and errors | Host-dependent, undefined | Decided with hosting |
 | pilot folder (notes, recordings) | Interview material | 90 days after the session, or at pilot close if sooner | Manual deletion by the facilitator, recorded in the folder index |
+| pilot backup set (G7, once drilled) | Database dump, vault archive and key copy; no live participant account, audit rows only | One verified set plus the previous set only until the new restore passes; all destroyed at close-out | Encrypted removable drive, owner-only, disconnected when not in use; `pilot-runbook.md` §11 |
 
 ## 3. Deletion mechanics
 
@@ -70,8 +71,12 @@ value. A failed commit keeps the value, so retrying is safe.
 
 **Exports and backups.** A deleted record is absent from any later export;
 this does not reach into a file the citizen already downloaded. The pilot has
-no backup, so deletion is final and a restore cannot bring the record back
-(§5). A future backup would need the same deletion rule applied before restore.
+no backup until G7 passes. Once it does, a set is taken only after the
+between-session wipe, when no participant account is live, so a restore cannot
+bring a deleted account back. The set still carries the audit rows that survive
+deletion; rotation and close-out destruction bound those, rather than a
+selective edit inside the dump. The set is destroyed at close-out
+(`pilot-runbook.md` §11).
 
 **Document deletion.** The route reads the row, erases the blob, then deletes
 the row. If the erase fails, the request returns 503 and nothing is deleted —
@@ -87,7 +92,8 @@ drafts, cases and case events. The response also clears the session cookie, and 
 audit event is written.
 
 **What survives an account deletion, and why.** Only `audit_events`, with the
-actor link severed. Its `details` never contains document content, field values
+actor link severed, plus a copy of those audit rows inside a G7 backup set until
+that set is rotated or destroyed. Its `details` never contains document content, field values
 or PII — only classification, content type, size, purpose, method, field key,
 service slug, the pilot session label and counts — and
 resource identifiers are UUIDs that no longer resolve to a row. This is a
@@ -98,7 +104,8 @@ and no way to investigate an incident.
 example at the end of the pilot — the sequence is: stop the app, delete the
 vault directory, **delete the key file** (or unset
 `RINAVI_STORAGE_ENCRYPTION_KEY` if the key came from the environment), drop and
-recreate the database.
+recreate the database, then destroy the G7 backup set and the second key copy on
+the removable drive.
 Deleting the database is the only way to clear audit rows, and deleting the key
 is what makes any ciphertext left behind unreadable: ciphertext whose key
 survives is not erased. There is a script for the bulk part: `scripts/wipe_session.py --all`
@@ -145,8 +152,8 @@ script is built against them:
 | The wipe script keeps key material and audit rows | Close-out still needs runbook §6 step 3 done manually, in order | Pilot operations (runbook §6) |
 | Audit rows never expire | Grows without bound; must not become a shadow profile | Item 68 when real documents are in scope |
 | Log retention undefined | Depends on the host chosen | Decide with hosting (item 58) |
-| No backup, so no restore | "Deleted" is final; a disk failure is total loss | Item 85 (backup/restore drill) |
-| The blob key is stored once, on the same host | Losing it makes every stored document unreadable; it is also what makes a wipe complete | Gate G7 (backup/restore), runbook §6 |
+| Backup is manual and only covers clean points | A mid-session disk failure loses that session; between sessions the last clean set restores | G7; accepted for synthetic only |
+| The second key copy and backup set share one drive | Losing the drive loses the only restore copy; theft while unlocked exposes the key and data together. Synthetic only; separate them for real documents | G5/G7, `pilot-runbook.md` §11 |
 
 None of these is acceptable once real documents are accepted. All of them are
 acceptable for fake documents on one laptop, provided participants are told —
@@ -161,13 +168,15 @@ At the end of phase A:
    tested path).
 3. Delete the vault directory, delete the storage key file or unset
    `RINAVI_STORAGE_ENCRYPTION_KEY` (so leftover ciphertext cannot be read), drop
-   the database, then recreate it empty.
-4. Delete the pilot folder (notes, recordings, screenshots) and record the
-   deletion in `docs/evaluation/` **without personal data**.
+   the database, recreate it empty, then destroy the G7 backup set and the
+   second key copy on the removable drive.
+4. Delete the pilot folder (notes, screenshots) and confirm the backup drive is
+   empty; record both deletions in `docs/evaluation/` **without personal data**.
 5. Record the completion date in the pilot log.
 
-Step 3 is the only way to remove audit rows, and step 4 is outside the system
-entirely — which is why the recording consent form states the same date.
+Step 3 is the only way to remove audit rows and the backup copy, and step 4 is
+outside the system entirely — which is why the recording-and-notes consent form
+states the same date.
 
 ## 7. Review
 
