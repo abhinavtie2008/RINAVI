@@ -44,6 +44,12 @@ exported download, external pilot folder) or the host itself.
    ```
 
    It exited **0**, with every count at zero and no blobs.
+
+   Its final line, which the preflight reads as the verdict, was:
+
+   ```text
+   verdict: clean
+   ```
 5. Restart the API and replay the pre-wipe session cookie against
    `GET /auth/me`: **401**.
 6. Query the audit rows directly:

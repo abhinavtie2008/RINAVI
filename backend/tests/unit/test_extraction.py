@@ -163,6 +163,19 @@ def test_txt_text_is_decoded_as_utf8() -> None:
     assert extract_text_from_txt(b"Name: Asha Devi\n") == "Name: Asha Devi\n"
 
 
+def test_leading_byte_order_mark_does_not_hide_the_first_field() -> None:
+    # Notepad's "UTF-8 with BOM": U+FEFF is not whitespace, so it used to sit in
+    # front of the first label and the first field was silently dropped.
+    text = extract_text_from_txt(b"\xef\xbb\xbfName: Asha Devi\nIncome: 120000\n")
+
+    candidates = extract_candidates(text)
+
+    assert [(c.field_key, c.value, c.locator) for c in candidates] == [
+        ("full_name", "Asha Devi", "line 1"),
+        ("annual_income", "120000", "line 2"),
+    ]
+
+
 def test_income_with_paise_keeps_rupees_only() -> None:
     # Stripping every non-digit turned "120,000.00" into twelve million rupees.
     candidates = extract_candidates("Annual Income: Rs 120,000.00\n")
@@ -199,11 +212,19 @@ def test_prefix_negative_income_stays_raw_and_low_confidence() -> None:
         assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
 
 
-def test_income_range_is_not_a_negative() -> None:
-    # The dash between two figures separates a range, not a negative sign.
+def test_income_range_is_low_confidence_and_not_a_negative() -> None:
+    # The dash between two figures separates a range, not a negative sign, and
+    # a range has no single income: the first figure must not pass as certain.
     candidates = extract_candidates("Annual Income: Rs 5,000-7,000\n")
 
-    assert [(c.value, c.confidence) for c in candidates] == [("5000", "high")]
+    assert [(c.value, c.confidence) for c in candidates] == [("Rs 5,000-7,000", "low")]
+
+
+def test_income_with_several_amounts_is_low_confidence() -> None:
+    for raw in ("1,20,000 or 80,000", "Rs 5,000 to 7,000", "Rs 1,20,000 (FY 2023-24)"):
+        candidates = extract_candidates(f"Annual Income: {raw}\n")
+
+        assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
 
 
 def test_currency_prefixed_positive_income_still_normalises() -> None:

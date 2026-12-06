@@ -51,6 +51,8 @@ def _evidence() -> Any:
     for name in ("database dump", "vault archive", "key file"):
         ev.sizes[name] = 100
         ev.hashes[name] = "0" * 64
+    ev.document_sha_source = "a1" * 32
+    ev.document_sha_restored = "a1" * 32
     ev.timings_ms = {"pg_dump -Fc": 400}
     ev.control_status = 503
     ev.verify_before = "verdict: INCOMPLETE - surviving documents=1"
@@ -151,6 +153,82 @@ def test_preflight_requires_a_g7_sha256(tmp_path: Path) -> None:
     )
     result = preflight.check_g7_backup_drill({"RINAVI_BACKUP_DRILL_FILE": str(record)})
     assert result.verdict != "PASS"
+
+
+def test_g7_record_cannot_be_rendered_when_the_document_hashes_differ() -> None:
+    ev = _evidence()
+    ev.document_sha_restored = "b2" * 32
+    with pytest.raises(drill.DrillError, match="sha256"):
+        drill.render_g7_record(ev)
+
+
+def _g6(tmp_path: Path, body: str) -> Any:
+    record = tmp_path / "g6.md"
+    record.write_text("# Wipe rehearsal\n\nDate: 2026-12-06\n\n" + body, encoding="utf-8")
+    return preflight.check_g6_wipe_rehearsal({"RINAVI_WIPE_RECORD_FILE": str(record)})
+
+
+def test_g6_prose_mentioning_a_clean_verdict_is_not_the_read_back(tmp_path: Path) -> None:
+    result = _g6(tmp_path, "The wipe ran; the verifier never printed verdict: clean here.\n")
+    assert result.verdict == "UNKNOWN", result.evidence
+
+
+def test_g6_incomplete_last_verdict_fails(tmp_path: Path) -> None:
+    body = (
+        "wipe verification\n\nverdict: clean\n\nlater run:\n"
+        "verdict: INCOMPLETE - surviving users=1\n"
+    )
+    result = _g6(tmp_path, body)
+    assert result.verdict == "FAIL", result.evidence
+
+
+def test_g6_incomplete_before_and_clean_after_passes(tmp_path: Path) -> None:
+    body = (
+        "wipe verification\n\n```\nverdict: INCOMPLETE - surviving users=1\n```\n\n"
+        "```\nverdict: clean\n```\n"
+    )
+    assert _g6(tmp_path, body).verdict == "PASS"
+
+
+def _g7(tmp_path: Path, rows: str) -> Any:
+    record = tmp_path / "g7.md"
+    record.write_text(
+        "# Backup and restore, blob key\n\nDate: 2026-12-06\n\n" + rows, encoding="utf-8"
+    )
+    return preflight.check_g7_backup_drill({"RINAVI_BACKUP_DRILL_FILE": str(record)})
+
+
+def test_g7_matching_source_and_restored_digests_pass(tmp_path: Path) -> None:
+    rows = (
+        f"| Source document sha256 | {'ab' * 32} |\n"
+        f"| Restored document SHA-256 | {'ab' * 32} |\n"
+    )
+    assert _g7(tmp_path, rows).verdict == "PASS"
+
+
+def test_g7_differing_digests_fail(tmp_path: Path) -> None:
+    rows = (
+        f"| Source document sha256 | {'ab' * 32} |\n"
+        f"| Restored document sha256 | {'cd' * 32} |\n"
+    )
+    assert _g7(tmp_path, rows).verdict == "FAIL"
+
+
+def test_g7_a_lone_or_unpaired_digest_is_not_enough(tmp_path: Path) -> None:
+    only_dump = f"| Dump sha256 | {'ab' * 32} |\n"
+    only_source = f"| Source document sha256 | {'ab' * 32} |\n"
+    assert _g7(tmp_path, only_dump).verdict == "UNKNOWN"
+    assert _g7(tmp_path, only_source).verdict == "UNKNOWN"
+
+
+def test_the_existing_evidence_documents_still_pass_the_preflight() -> None:
+    evaluation = SCRIPTS.parent / "docs" / "evaluation"
+    wipe = evaluation / "session-wipe-drill.md"
+    backup = evaluation / "backup-restore-drill.md"
+    g6 = preflight.check_g6_wipe_rehearsal({"RINAVI_WIPE_RECORD_FILE": str(wipe)})
+    g7 = preflight.check_g7_backup_drill({"RINAVI_BACKUP_DRILL_FILE": str(backup)})
+    assert g6.verdict == "PASS", g6.evidence
+    assert g7.verdict == "PASS", g7.evidence
 
 
 def test_failure_report_is_not_a_gate_record(tmp_path: Path) -> None:
