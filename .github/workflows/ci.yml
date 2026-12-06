@@ -254,7 +254,20 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser journey
         working-directory: apps/web
-        run: npm run test:e2e
+        # pipefail keeps Playwright's exit status through tee; the log file is
+        # what the next step turns into annotations, so a reader does not have
+        # to open the run log to see which test failed.
+        run: |
+          set -o pipefail
+          npm run test:e2e 2>&1 | tee playwright.log
+      - name: Surface the failing tests
+        if: failure()
+        working-directory: apps/web
+        run: |
+          grep -E '^[[:space:]]+[0-9]+\) |^[[:space:]]*Error:' playwright.log \
+            | head -6 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
       - name: Upload Playwright traces
         if: failure()
         uses: actions/upload-artifact@v7
