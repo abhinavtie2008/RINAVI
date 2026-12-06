@@ -176,6 +176,38 @@ def test_leading_byte_order_mark_does_not_hide_the_first_field() -> None:
     ]
 
 
+def test_common_label_variants_are_recognised() -> None:
+    text = (
+        "Name of Applicant: Asha Devi\n"
+        "Name of Father: Ram Lal\n"
+        "Sex: Female\n"
+        "Permanent Address: 14 Sample Lane, Delhi\n"
+        "Aadhaar No: 1234 5678 9012\n"
+    )
+
+    found = {c.field_key: (c.value, c.confidence) for c in extract_candidates(text)}
+
+    assert found == {
+        "full_name": ("Asha Devi", "high"),
+        "father_name": ("Ram Lal", "high"),
+        "gender": ("female", "high"),
+        "address": ("14 Sample Lane, Delhi", "high"),
+        "aadhaar_number": ("123456789012", "high"),
+    }
+
+
+def test_label_variants_do_not_loosen_the_existing_patterns() -> None:
+    # Prose that merely contains a label word must still not match.
+    for line in (
+        "Name of the scheme: PM Yojana",
+        "Sex ratio: 940",
+        "Address of the office: Delhi",
+        "Aadhaar Nos: 1",
+        "Not a Name: Asha",
+    ):
+        assert extract_candidates(line + "\n") == [], line
+
+
 def test_income_with_paise_keeps_rupees_only() -> None:
     # Stripping every non-digit turned "120,000.00" into twelve million rupees.
     candidates = extract_candidates("Annual Income: Rs 120,000.00\n")
@@ -212,11 +244,34 @@ def test_prefix_negative_income_stays_raw_and_low_confidence() -> None:
         assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
 
 
-def test_income_range_is_not_a_negative() -> None:
-    # The dash between two figures separates a range, not a negative sign.
+def test_income_range_is_low_confidence_and_not_a_negative() -> None:
+    # The dash between two figures separates a range, not a negative sign, and
+    # a range has no single income: the first figure must not pass as certain.
     candidates = extract_candidates("Annual Income: Rs 5,000-7,000\n")
 
-    assert [(c.value, c.confidence) for c in candidates] == [("5000", "high")]
+    assert [(c.value, c.confidence) for c in candidates] == [("Rs 5,000-7,000", "low")]
+
+
+def test_income_with_several_amounts_is_low_confidence() -> None:
+    for raw in ("1,20,000 or 80,000", "Rs 5,000 to 7,000", "Rs 1,20,000 (FY 2023-24)"):
+        candidates = extract_candidates(f"Annual Income: {raw}\n")
+
+        assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
+
+
+def test_zero_income_is_low_confidence() -> None:
+    # "0" parses as digits but is as likely a blank or placeholder as a true
+    # statement, so it must go to the participant instead of passing as certain.
+    for raw in ("0", "Rs 0", "0.00", "000"):
+        candidates = extract_candidates(f"Annual Income: {raw}\n")
+
+        assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
+
+
+def test_small_positive_income_is_still_high_confidence() -> None:
+    candidates = extract_candidates("Annual Income: Rs 1\n")
+
+    assert [(c.value, c.confidence) for c in candidates] == [("1", "high")]
 
 
 def test_currency_prefixed_positive_income_still_normalises() -> None:

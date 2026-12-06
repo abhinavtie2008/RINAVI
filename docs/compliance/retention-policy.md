@@ -30,7 +30,7 @@ explicitly delete, and no sweep that catches leftovers. Those gaps are listed in
 | Store | What it holds | Retention | How it ends |
 |---|---|---|---|
 | `users` | Email, display name | Until account deletion | `DELETE /auth/account` deletes the row |
-| `sessions` | Session token hash, expiry | 7 days from issue (`session_ttl_hours = 168`); 4 hours for a session created from a pilot invite (`pilot_session_ttl_hours`) | Rejected after `expires_at`; sign-out sets `revoked_at`; rows removed with the account |
+| `sessions` | Session token hash, expiry | 7 days from issue (`session_ttl_hours = 168`); 4 hours for a session created from a pilot invite (`pilot_session_ttl_hours`) | Rejected after `expires_at`; sign-out sets `revoked_at`; rows removed with the account, or earlier by the manual `scripts/sweep_sessions.py` |
 | `pilot_invites` (pilot only) | Session label, invite token hash, expiry, consumed/revoked timestamps, synthetic user link | 15 minutes; removed with the synthetic user's account, including an unconsumed invite for the same label | Rejected after expiry, use or revocation; explicit delete by label plus cascade with the user; table removed at pilot close-out |
 | `credentials` | Passkey public key, sign counter | Until account deletion | Cascade with the user |
 | `consent_records` | Purpose, policy version, granted/withdrawn timestamps | Until account deletion | Cascade with the user; withdrawal sets `withdrawn_at` and keeps the row as proof |
@@ -137,16 +137,20 @@ script is built against them:
 - Session TTL is 7 days. An expired session is rejected on read, so it cannot
   authenticate anyone after `expires_at`.
 - Sign-out revokes the row and clears the cookie.
-- Expired and revoked rows accumulate until the account is deleted, because no
-  sweep removes them. Each row is a SHA-256 hash and two timestamps, so the
-  volume is small; the privacy exposure is minimal, but the rows are still
-  personal data linked to a user id.
+- Expired and revoked rows stay until the account is deleted or an operator runs
+  `scripts/sweep_sessions.py`, which deletes exactly those rows (not live
+  sessions, accounts or audit events) and prints the counts; `--dry-run` counts
+  without deleting. It is manual: nothing runs it on a schedule. Each row is a
+  SHA-256 hash and two timestamps, so the volume is small; the privacy exposure
+  is minimal, but the rows are still personal data linked to a user id.
+- How long audit rows are kept is a separate policy decision that the sweep
+  does not make; it never touches them.
 
 ## 5. Gaps, owners and reopen triggers
 
 | Gap | Consequence | Owner |
 |---|---|---|
-| No retention scheduler (the between-session wipe is manual) | Expired sessions, old audit rows and any orphaned blob stay until an operator wipes or retries | Item 68 (readiness ledger item 6) |
+| No retention scheduler (the between-session wipe and the session sweep are manual) | Old audit rows and any orphaned blob stay until an operator wipes or retries; expired and revoked sessions stay until `scripts/sweep_sessions.py` is run | Item 68 (readiness ledger item 6) |
 | A failed delete keeps file and row together | Nothing is orphaned, but nothing is reclaimed either, until someone retries | Accepted; documented behaviour, 503 + retry |
 | No bulk delete for a subset of cases or profile values | Per-record deletion exists, and each collection route clears all of them; clearing a subset means repeating the per-record request | 2A; accepted for the pilot |
 | The wipe script keeps key material and audit rows | Close-out still needs runbook §6 step 3 done manually, in order | Pilot operations (runbook §6) |

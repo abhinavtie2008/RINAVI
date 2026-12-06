@@ -25,25 +25,31 @@ FIELD_KEYS = (
 )
 
 _PATTERNS: dict[str, re.Pattern[str]] = {
-    "full_name": re.compile(r"^(?:applicant\s+)?name\s*:\s*(?P<value>.+)$", re.IGNORECASE),
+    # "Name of Applicant" is how many certificates label the same field.
+    "full_name": re.compile(
+        r"^(?:(?:applicant\s+)?name|name\s+of\s+(?:the\s+)?applicant)\s*:\s*(?P<value>.+)$",
+        re.IGNORECASE
+    ),
     # Simple PDF fonts encode the ASCII apostrophe as quoteright, so the text
     # layer carries U+2019 (and word processors write it directly). Accepting
     # only ASCII silently dropped a required field on real documents.
     # The service packs bind "Father's / husband's name" to this key, so a
     # certificate that labels the field with the husband's name is the same value.
-    "father_name": re.compile(
-        r"^(?:father|husband)['\u2019\u2018`]?s?\s+name\s*:\s*(?P<value>.+)$", re.IGNORECASE
-    ),
+    # One literal on one line: scripts/check_demo_sync.mjs reads it as written.
+    "father_name": re.compile(r"^(?:(?:father|husband)['\u2019\u2018`]?s?\s+name|name\s+of\s+(?:the\s+)?(?:father|husband))\s*:\s*(?P<value>.+)$", re.IGNORECASE),  # noqa: E501
     "date_of_birth": re.compile(
         r"^(?:date\s+of\s+birth|dob)\s*:\s*(?P<value>.+)$", re.IGNORECASE
     ),
-    "gender": re.compile(r"^gender\s*:\s*(?P<value>.+)$", re.IGNORECASE),
-    "address": re.compile(r"^address\s*:\s*(?P<value>.+)$", re.IGNORECASE),
+    "gender": re.compile(r"^(?:gender|sex)\s*:\s*(?P<value>.+)$", re.IGNORECASE),
+    "address": re.compile(
+        r"^(?:(?:permanent|residential|present|current)\s+)?address\s*:\s*(?P<value>.+)$",
+        re.IGNORECASE
+    ),
     "annual_income": re.compile(
         r"^(?:annual\s+)?income\s*:\s*(?P<value>.+)$", re.IGNORECASE
     ),
     "aadhaar_number": re.compile(
-        r"^aadhaar(?:\s+number)?\s*:\s*(?P<value>.+)$", re.IGNORECASE
+        r"^aadhaa?r(?:\s+(?:number|no\.?))?\s*:\s*(?P<value>.+)$", re.IGNORECASE
     ),
 }
 
@@ -118,12 +124,21 @@ def _normalize_income(raw: str) -> tuple[str, str]:
         # Accounting negatives are losses, never income; keep them for review.
         # The range dash in "Rs 5,000-7,000" follows a digit, so it is not a sign.
         return value, CONFIDENCE_LOW
-    amount = _AMOUNT.search(value)
-    if amount is None:
+    amounts = _AMOUNT.findall(value)
+    if not amounts:
         return value, CONFIDENCE_LOW
+    if len(amounts) > 1:
+        # "Rs 5,000-7,000" or "1,20,000 or 80,000": the line names more than one
+        # figure, so taking the first as the income would be a guess.
+        return value, CONFIDENCE_LOW
+    amount = amounts[0]
     # Keep rupees and drop paise: deleting every non-digit instead merged the
     # paise into the rupees ("120,000.00" became 12000000).
-    rupees = amount.group().split(".", 1)[0].replace(",", "")
+    rupees = amount.split(".", 1)[0].replace(",", "")
+    if int(rupees) == 0:
+        # A zero income is a claim to check, not a figure to accept silently:
+        # it is as likely a blank or placeholder as a true statement.
+        return value, CONFIDENCE_LOW
     return str(int(rupees)), CONFIDENCE_HIGH
 
 
