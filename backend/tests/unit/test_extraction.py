@@ -227,6 +227,21 @@ def test_income_with_several_amounts_is_low_confidence() -> None:
         assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
 
 
+def test_zero_income_is_low_confidence() -> None:
+    # "0" parses as digits but is as likely a blank or placeholder as a true
+    # statement, so it must go to the participant instead of passing as certain.
+    for raw in ("0", "Rs 0", "0.00", "000"):
+        candidates = extract_candidates(f"Annual Income: {raw}\n")
+
+        assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
+
+
+def test_small_positive_income_is_still_high_confidence() -> None:
+    candidates = extract_candidates("Annual Income: Rs 1\n")
+
+    assert [(c.value, c.confidence) for c in candidates] == [("1", "high")]
+
+
 def test_currency_prefixed_positive_income_still_normalises() -> None:
     candidates = extract_candidates("Annual Income: INR 5,000\n")
 

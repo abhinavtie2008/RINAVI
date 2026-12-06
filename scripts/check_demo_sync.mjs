@@ -155,7 +155,7 @@ const fixtures = [
     "(5,000)", "-5000", "Rs -5,000", "INR -5000", "Rs. (5,000)", "(5,000) approx", "Rs 5,000-7,000", "1,20,000 or 80,000", "Rs 5,000 to 7,000", "Rs 1,20,000 (FY 2023-24)", "Rs 5,000.50",
     "12,000 per month", "Rs 12000 p.m.", "Rs. 12,000/month", "INR 1000 monthly", "Rs 500 per day", "Rs 1,20,000 per annum",
     "12000 pm", "Rs 9,000 / mo", "250 per week", "Rs 3,00,000 quarterly",
-    "0", "007", "abc", "12,34,567", "Rs 1000.50", "about 5000 per year", "", "Rs",
+    "0", "Rs 0", "0.00", "Rs 0.50", "000", "007", "abc", "12,34,567", "Rs 1000.50", "about 5000 per year", "", "Rs",
   ].map((v) => `Annual income: ${v}`),
   "Income: 240000",
   "Address: House 12, Gali 4, Block B\nSector 7, Rohini, New Delhi 110085\nAnnual Income: Rs 1,20,000",
