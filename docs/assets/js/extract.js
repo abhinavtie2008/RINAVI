@@ -106,7 +106,8 @@
   function extract(text) {
     const fields = [];
     const seen = new Set();
-    const lines = String(text).split(/\r?\n/);
+    // A leading byte-order mark is not whitespace and would hide the first label.
+    const lines = String(text).replace(/^\uFEFF/, "").split(/\r?\n/);
     const normalized = lines.map((line) => line.split(/\s+/).filter(Boolean).join(" "));
     lines.forEach((_line, index) => {
       const stripped = normalized[index];

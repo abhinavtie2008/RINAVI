@@ -40,7 +40,7 @@ export function PacketPage({ caseId }: { caseId: string }) {
   const snapshot = record.packet_snapshot;
 
   return (
-    <main id="main" className="flex w-full max-w-2xl flex-col gap-6">
+    <main id="main" className="flex w-full max-w-2xl flex-col gap-6 break-words">
       <div className="print:hidden">
         <SiteNav />
       </div>

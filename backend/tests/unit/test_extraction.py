@@ -163,6 +163,19 @@ def test_txt_text_is_decoded_as_utf8() -> None:
     assert extract_text_from_txt(b"Name: Asha Devi\n") == "Name: Asha Devi\n"
 
 
+def test_leading_byte_order_mark_does_not_hide_the_first_field() -> None:
+    # Notepad's "UTF-8 with BOM": U+FEFF is not whitespace, so it used to sit in
+    # front of the first label and the first field was silently dropped.
+    text = extract_text_from_txt(b"\xef\xbb\xbfName: Asha Devi\nIncome: 120000\n")
+
+    candidates = extract_candidates(text)
+
+    assert [(c.field_key, c.value, c.locator) for c in candidates] == [
+        ("full_name", "Asha Devi", "line 1"),
+        ("annual_income", "120000", "line 2"),
+    ]
+
+
 def test_income_with_paise_keeps_rupees_only() -> None:
     # Stripping every non-digit turned "120,000.00" into twelve million rupees.
     candidates = extract_candidates("Annual Income: Rs 120,000.00\n")

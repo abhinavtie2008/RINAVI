@@ -183,6 +183,9 @@ def _join_address_continuation(first: str, following: list[tuple[int, str]]) -> 
 def extract_candidates(text: str) -> list[Candidate]:
     candidates: list[Candidate] = []
     seen: set[str] = set()
+    # Windows editors save "UTF-8 with BOM". U+FEFF is not whitespace, so left in
+    # place it sat in front of the first label and silently dropped that field.
+    text = text.removeprefix("\ufeff")
     # Collapse whitespace: PDF layout mode can pad words with multiple spaces.
     lines = [
         (number, " ".join(line.split()))
