@@ -93,19 +93,23 @@ On a single computer used for the pilot, in **[city]**, India. The document
 files you upload are stored encrypted, but the database that holds your account
 and the details RINAVI reads out of those files is not, and the key to the files
 sits on the same computer — so encryption guards against a stray copy of a file,
-not against someone who takes the whole machine. It is not backed up; if the
-machine fails, the data is gone. Those limits are one reason the pilot uses fake
-documents only.
+not against someone who takes the whole machine. Your data is never backed up:
+a backup is taken only between sessions, after the previous participant's data
+has been deleted, so if the machine fails during your session the data is gone.
+Those limits are one reason the pilot uses fake documents only.
 
 ### 8. How long we keep it
 
-- **Your account and everything in it:** until you delete it. Deletion is
-  immediate and permanent.
+- **Your account and everything in it:** in the pilot, the facilitator deletes
+  it at the end of your session, and you can delete it yourself at any time.
+  Deletion is immediate and permanent.
 - **A document:** until you delete it. The file is erased first, then the record.
 - **Security records** (for example "a document was uploaded"): kept after you
   delete your account, with the link to you removed, so we can still show how
-  the system was used.
-- **Session:** you stay signed in for up to 7 days, or until you sign out.
+  the system was used. A copy of those records can also sit in the backup set
+  (section 7) until the pilot closes, when it is destroyed.
+- **Session:** a session started from a pilot invite lasts up to 4 hours; any
+  other session, up to 7 days, or until you sign out.
 
 The full detail, including what is not yet automated, is in our retention policy
 at **[link]**.
