@@ -25,25 +25,31 @@ FIELD_KEYS = (
 )
 
 _PATTERNS: dict[str, re.Pattern[str]] = {
-    "full_name": re.compile(r"^(?:applicant\s+)?name\s*:\s*(?P<value>.+)$", re.IGNORECASE),
+    # "Name of Applicant" is how many certificates label the same field.
+    "full_name": re.compile(
+        r"^(?:(?:applicant\s+)?name|name\s+of\s+(?:the\s+)?applicant)\s*:\s*(?P<value>.+)$",
+        re.IGNORECASE
+    ),
     # Simple PDF fonts encode the ASCII apostrophe as quoteright, so the text
     # layer carries U+2019 (and word processors write it directly). Accepting
     # only ASCII silently dropped a required field on real documents.
     # The service packs bind "Father's / husband's name" to this key, so a
     # certificate that labels the field with the husband's name is the same value.
-    "father_name": re.compile(
-        r"^(?:father|husband)['\u2019\u2018`]?s?\s+name\s*:\s*(?P<value>.+)$", re.IGNORECASE
-    ),
+    # One literal on one line: scripts/check_demo_sync.mjs reads it as written.
+    "father_name": re.compile(r"^(?:(?:father|husband)['\u2019\u2018`]?s?\s+name|name\s+of\s+(?:the\s+)?(?:father|husband))\s*:\s*(?P<value>.+)$", re.IGNORECASE),  # noqa: E501
     "date_of_birth": re.compile(
         r"^(?:date\s+of\s+birth|dob)\s*:\s*(?P<value>.+)$", re.IGNORECASE
     ),
-    "gender": re.compile(r"^gender\s*:\s*(?P<value>.+)$", re.IGNORECASE),
-    "address": re.compile(r"^address\s*:\s*(?P<value>.+)$", re.IGNORECASE),
+    "gender": re.compile(r"^(?:gender|sex)\s*:\s*(?P<value>.+)$", re.IGNORECASE),
+    "address": re.compile(
+        r"^(?:(?:permanent|residential|present|current)\s+)?address\s*:\s*(?P<value>.+)$",
+        re.IGNORECASE
+    ),
     "annual_income": re.compile(
         r"^(?:annual\s+)?income\s*:\s*(?P<value>.+)$", re.IGNORECASE
     ),
     "aadhaar_number": re.compile(
-        r"^aadhaar(?:\s+number)?\s*:\s*(?P<value>.+)$", re.IGNORECASE
+        r"^aadhaa?r(?:\s+(?:number|no\.?))?\s*:\s*(?P<value>.+)$", re.IGNORECASE
     ),
 }
 
