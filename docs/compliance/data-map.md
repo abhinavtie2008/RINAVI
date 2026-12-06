@@ -229,8 +229,10 @@ delete
   └─ blob, then rows; audit(document.deleted or account.deleted)
 ```
 
-Nothing leaves the deployment. There is no outbound HTTP client for user data:
-no email, no webhook, no portal call. Submission is manual, on the official
+Nothing leaves the owner's control. Once G7 passes, the only copy outside the
+host is the G7 backup set on the owner's encrypted removable drive
+(`pilot-runbook.md` §11), and it is destroyed at close-out. There is no outbound HTTP client for user
+data: no email, no webhook, no portal call. Submission is manual, on the official
 portal, by the citizen.
 
 ## 6. Who can see it
@@ -239,14 +241,16 @@ portal, by the citizen.
 |---|---|
 | The citizen | Own rows only; every query is scoped by `user_id` from the session, never from a request parameter |
 | The pilot facilitator | Whatever database and vault access the host gives the OS account running the backend; there is no admin panel |
+| The owner's backup (once G7 passes) | The encrypted removable drive with the G7 set; only the owner unlocks it, and only for a backup or restore |
 | Other participants | Nothing: cross-account access is covered by tests (`test_documents_api.py`, `test_locker_api.py`) |
 | The public | Nothing; no share links, no public profile |
 
 ## 7. Transfers, hosting and retention
 
-- **Storage location:** the facilitator's machine for the pilot; nothing is
-  hosted yet (readiness decision 7). The one hosted artifact is the static demo
-  site in §10, which holds no pilot data.
+- **Storage location:** the facilitator's machine for the pilot, plus, once G7
+  passes, the encrypted removable drive; nothing is hosted yet (readiness
+  decision 7). The
+  one hosted artifact is the static demo site in §10, which holds no pilot data.
 - **Cross-border transfer:** none today. Host selection is unrecorded, so this
   section must be rewritten before any host is chosen.
 - **Retention:** per-table above; the policy and its gaps are in
@@ -266,7 +270,7 @@ surprise found here for the first time.
 | Export returns only `user` + `consent_records` | A citizen cannot take documents or profile values with them | Item 65, accepted for the pilot |
 | No automatic retention sweep, session sweep, or audit sweep (the between-session wipe is manual) | Expired sessions, old audit rows and orphaned files accumulate until an operator wipes or retries | Item 68 |
 | Case and profile erasure is per record or all-at-once | Clearing a subset means deleting records one at a time; there is no filtered bulk delete beyond each collection route | 2A, accepted for the pilot |
-| No backup or restore drill | A disk failure loses everything; "deleted" also means gone | Item 85 |
+| Backup, once G7 passes, is manual and only covers clean points | A mid-session disk failure loses that session; the set carries audit rows, not a live account | G7; accepted for synthetic only |
 | Log retention depends on the host | Undefined today | Decide with hosting |
 | `consent_records.purpose` is constrained to the four documented purposes | A fifth purpose needs a migration in the same change, or `alembic check` fails in CI; the API refuses anything outside the four with 422 | PR #117 (API guarantee), #129 (parity test), #134 (DB constraint) |
 

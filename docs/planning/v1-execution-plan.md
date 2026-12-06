@@ -50,10 +50,13 @@ Compose demo, and backend/PostgreSQL/web/Docker CI. Important remaining facts:
   ADR-0004 rung 2. Host-specific storage/key configuration and provisioning are
   not in place, and stay gated by item 83 and G4.
 - The session-wipe script and its independent verifier exist in current `main`.
-  This change corrects the runbook's old "script half pending" wording; the
-  **host rehearsal and recorded verification** are still outstanding.
-- G7 remains pending: the recorded drill does not cover the encrypted blobs and
-  key, so it is not a complete restore test.
+  A local rung-1 rehearsal passed on 2026-12-06 (script + verifier, blobs, both
+  invite states, audit severing; `docs/evaluation/session-wipe-drill.md`). The
+  **host rehearsal and the manual browser/export/folder checks** are outstanding.
+- G7's technical half is now proven: a 2026-12-06 local rung-1 drill restored
+  the database, vault archive and key and matched document bytes. The gate
+  remains pending for the host repeat with the approved encrypted drive and
+  production config.
 - The planning and review documents carry older commit references and
   statuses. The reviewer pack and the items this plan touches are re-stamped to
   `9318fe0`; older references elsewhere still need verification before reuse.
@@ -74,11 +77,11 @@ Checked 2026-12-04 against `main` @ `a58d582`. **Owner role** names the accounta
 | 2B. Purpose-route matrix | Engineering | Owner decision on Q1–Q3 | Backend consent tests; `wp8-pilot-readiness.md` | **IMPLEMENTED** — owner adopted the stricter Q1/Q2 reading on 2026-12-05; completion and promotion require both purposes. Reviewer can still choose the single-purpose reading, in which case the extra dependency is removed |
 | 2C. Deletion contract | Owner + Engineering | 2A | `retention-policy.md` §3 | **DONE (engineering)** — per-record and collection case/value deletion documented with audit, retry, export/backup effects; audit retention duration remains the owner decision |
 | 2D. Account export | Engineering | Product promise decision | `identity/routes.py`; `apps/web/e2e/citizen-flow.spec.ts` | **PARTIAL** — user and consent records only (item 102) |
-| 3. Invite-only pilot access | Engineering + Owner | Production config smoke; non-facilitator device | Item 103; `pilot-runbook.md` §2 and G4 | **BUILT** — backend, CLI and `/invite` page; G4 verification and operator command review pending |
-| 4A. Host, TLS and key/storage (G3/G5) | Owner + Operator | Host selection | `pilot-runbook.md` G3/G5; ADR-0004 | **SELECTED** — rung 2, local machine + Cloudflare Tunnel (2026-12-05); provisioning is blocked on item 83; the invite-only sign-in is built (#103) and G4 verification is pending. SaaS production hosting remains deferred |
-| 4B. Wipe rehearsal (G6) | Operator + Engineering | Host or throwaway environment | `scripts/wipe_session.py`; `verify_wipe.py`; runbook §5 | **PARTIAL** — scripts exist; host rehearsal and recorded verification are outstanding |
-| 4C. Backup and restore (G7) | Operator + Engineering | Host; key custody | `docs/evaluation/backup-restore-drill.md` | **PARTIAL** — database-only drill; encrypted blobs and key are not restored |
-| 4D. Support, forms and incident operations (G8/G9) | Owner + Operator | Owner decisions; private storage | `pilot-runbook.md` §7–§9 | **PENDING** |
+| 3. Invite-only pilot access | Engineering + Owner | Production config smoke; non-facilitator device | Item 103; `pilot-runbook.md` §2 and G4 | **BUILT** — backend, CLI and `/invite` page; operator command review done 2026-12-06 (`pilot-runbook.md` §2); host smoke and non-facilitator/off-network sign-in pending |
+| 4A. Host, TLS and key/storage (G3/G5) | Owner + Operator | Item 83 sign-off; G4 | `pilot-runbook.md` G3/G5; ADR-0004 | **HOST DECIDED** — operator machine + Cloudflare Tunnel (rung 2); key-copy policy decided 2026-12-06; provisioning and config smoke pending |
+| 4B. Wipe rehearsal (G6) | Operator + Engineering | Host or throwaway environment | `scripts/wipe_session.py`; `verify_wipe.py`; runbook §5 | **PARTIAL** — 2026-12-06 rung-1 Docker rehearsal passed (DB, blob, invites, session, audit; old cookie 401); host rehearsal plus browser/export/folder checks outstanding |
+| 4C. Backup and restore (G7) | Operator + Engineering | Host; key custody | `docs/evaluation/backup-restore-drill.md` | **PARTIAL** — custody/retention decided and a full dump + vault + key drill passed 2026-12-06 at rung 1; host repeat with the approved drive outstanding |
+| 4D. Support, forms and incident operations (G8/G9) | Owner + Operator | Owner decisions; private storage | `pilot-runbook.md` §7–§9 | **PARTIAL** — G8 recorded as owner-only asynchronous support; G9 private logs and no-recording decision in place; print and attestation pending |
 | 5. Real-data readiness | Owner + Engineering | Explicit approval and applicable reviews | `wp8-pilot-readiness.md`; `threat-model.md`; `data-map.md` | **DEFERRED** — not authorized by this plan |
 | 6. Optional post-pilot capabilities | Owner | Evidence and separate decision per feature | ADR-0004/ADR-0006; service packs | **DEFERRED** |
 
@@ -218,10 +221,11 @@ host CLI, and the web `/invite` fragment exchange. Tests cover expiry, replay,
 revocation, forced dev sign-in, wrong config, rate limit, audit redaction,
 owner isolation, sign-out, account wipe and migration drift; a local
 production-config smoke passed 2026-12-05 (health 200, mode closed, docs and
-OpenAPI 404, dev-sign-in 404), while the host smoke, a browser journey from a
-non-facilitator device off the network, and the operator's command review
-remain. Item 103 stays unticked and G4 open
-until those three are recorded. Retirement is a close-out task, not a follow-up
+OpenAPI 404, dev-sign-in 404); the operator's command review was done on
+2026-12-06 and is recorded in `pilot-runbook.md` §2. The host smoke and a
+browser journey from a non-facilitator device off the network remain. Item 103
+stays unticked and G4 open
+until those two are recorded. Retirement is a close-out task, not a follow-up
 feature: delete the flag, routes, CLI, page and table together.
 
 ## Workstream 4 — deployment and pilot operations (G3–G9 scope)
@@ -255,7 +259,9 @@ smoke journey with synthetic data, and a documented rollback/restore path.
 ### 4B. Wipe rehearsal (G6)
 
 - Rehearse `scripts/wipe_session.py` and the account-deletion path against a
-  throwaway synthetic account on the chosen environment.
+  throwaway synthetic account on the chosen environment. The 2026-12-06 rung-1
+  Docker run did the script/DB/blob half; the host run still owns the browser
+  profile, export file and external folder.
 - Verify database rows, vault files, exported downloads, browser profile/storage,
   and the external pilot folder separately. Confirm precisely which redacted
   audit records remain.
@@ -269,12 +275,17 @@ failed purge stops the next session until resolved.
 ### 4C. Backup and restore (G7)
 
 - Complete an end-to-end drill that includes the PostgreSQL database, encrypted
-  blob files and encryption key. The existing database-only drill does not
-  satisfy this acceptance criterion.
+  blob files and encryption key. The 2026-12-01 database-only drill did not
+  satisfy this; the 2026-12-06 rung-1 drill does, and the host repeat is the
+  remaining acceptance run.
 - Demonstrate that restored synthetic documents are readable, ownership and
   references remain consistent, and the service returns safely after restore.
-- Define access controls, encryption, retention/expiry and deletion behavior for
-  backup copies. A restore must not quietly resurrect data after deletion.
+- Access controls, drive encryption, retention/expiry and deletion behavior for
+  backup copies are defined in `pilot-runbook.md` §11 (2026-12-06): owner-only
+  encrypted drive, sets taken only between sessions, one verified set plus the
+  previous until the new restore passes, all destroyed at close-out. The
+  2026-12-06 local drill proved the mechanics; the host drill still has to prove
+  them with the approved drive.
 - If any piece cannot safely be backed up, record the data-loss consequence
   honestly and obtain an explicit owner decision rather than marking G7 done.
 
@@ -298,6 +309,12 @@ and a documented failure/recovery path.
 **Acceptance evidence:** tabletop or rehearsal record; named operational owner;
 forms and logs stored privately; no credentials or participant material in the
 repository.
+
+**Status 2026-12-06:** G8 is recorded in `pilot-runbook.md` §7 as owner-only
+asynchronous support, with no in-session support and a private address held
+outside the repository. G9 is prepared with a no-recording decision, a private
+session log and incident log, and a two-copy form pack. The forms remain draft
+until G2, and the owner's print/attestation step is still outstanding.
 
 ## Workstream 5 — separate real-data readiness program
 

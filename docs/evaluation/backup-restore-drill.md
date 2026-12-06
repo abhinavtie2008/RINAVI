@@ -15,10 +15,12 @@ backup/restore drill the WP8 pilot plan needs a number for).
  drafts (two completed into cases, one unfinished), created through the public
  API (`/auth/dev-signin`, vault upload, profile promotion, draft, complete,
  case events)
-- **Result:** **row counts and the end-to-end read pass; the drill fails
-  for document bytes** (finding 1). The database half of a restore is
-  proven, the file half is not covered by this drill at all, so gate G7
-(`pilot-runbook.md` §11) stays **PENDING**.
+- **Result:** **row counts and the end-to-end read pass; the 2026-12-01 drill
+  fails for document bytes** (finding 1). The database half of a restore is
+  proven, the file half is not covered by that drill. The 2026-12-06 drill below
+  restores the vault and key and matches the document bytes. Gate G7
+  (`pilot-runbook.md` §11) stays **PENDING** for the pilot host and the approved
+  custody medium, not for the missing file half.
 
 ## Why this drill and what the number means
 
@@ -126,10 +128,10 @@ nobody can open, so the procedure is dump, archive the vault, and copy
 the key file under the same cut.
 
 Gate G7 (`pilot-runbook.md` §11) therefore stays **PENDING** after this
-record. The database half is measured; the blob-and-key half is not.
-Closing it needs a second drill that archives the vault directory and the
-key file, restores both, and reads one document's bytes from the restored
-copy.
+2026-12-01 record. The database half is measured; the blob-and-key half is not.
+The 2026-12-06 drill below closes that technical half at rung 1. The gate still
+needs the same drill on the pilot host with the approved encrypted drive; the
+custody and retention policy is in `pilot-runbook.md` §11.
 
 ### 2. Restore needs `--no-owner`, or the application role first
 
@@ -196,7 +198,108 @@ curl -b cookie.txt http://127.0.0.1:8001/api/v1/locker/cases/<case-id>
 curl -b cookie.txt http://127.0.0.1:8001/api/v1/vault/documents/<document-id>/content
 ```
 
-## What this does not cover
+## Second drill — 2026-12-06 (blob + key, local containers)
+
+This is the missing half of the 2026-12-01 record. It is a **local rung-1
+rehearsal**, not the pilot-host run; G7 stays PENDING for the host and the
+approved drive.
+
+- **Host:** same Windows host, Docker Desktop 29.9.3 with Linux containers.
+- **Database:** PostgreSQL 16 container.
+- **API:** `backend/Dockerfile` image built from the lock (Python 3.14-slim),
+  one worker.
+- **Storage:** `RINAVI_STORAGE_DIR=/data/vault` and
+  `RINAVI_STORAGE_ENCRYPTION_KEY_FILE=/data/key/storage.key`, bind-mounted from
+  a temporary directory.
+- **Data:** one synthetic participant (`g7-drill@example.com`) created through
+  `/auth/dev-signin` (drill only), one `documents.processing` consent, one text
+  document.
+- **Target rung:** rung 1, local only. No tunnel and no remote participant.
+
+### Procedure
+
+1. Stop the API. This is the cut: no writes after it.
+2. `pg_dump -Fc` of the source database; `tar -czf` of the vault; copy the key
+   file.
+3. Record the source document's SHA-256 and the dump and archive sizes.
+4. Start a second, empty PostgreSQL container and a clean vault directory.
+5. `pg_restore --no-owner --exit-on-error`, extract the vault archive, copy the
+   key.
+6. Start a second API process against the restored database, vault and key.
+7. Reuse the **pre-backup session cookie** to fetch the same document bytes.
+8. Compare SHA-256 and check the document list.
+
+### Result
+
+**PASS for the technical drill.** The restored API authenticated the
+pre-backup session, listed one document and returned the exact bytes.
+
+| Check | Result |
+|---|---|
+| Source document SHA-256 | `92fb98c57f76fa2b31f7019b19572a52d20400d16e83b084b8b3fe935e09036a` |
+| Restored document SHA-256 | `92fb98c57f76fa2b31f7019b19572a52d20400d16e83b084b8b3fe935e09036a` |
+| Bytes match | yes |
+| Restored document list | 1 |
+| Key copy match (source → backup → restore) | yes |
+| Dump / vault archive | 29,232 / 392 bytes |
+| Dump SHA-256 | `9420025d4aec1994c0a9511713f64cd10258af7989ab3a3fdc1e0829d519c7fc` |
+| Vault archive SHA-256 | `b83b47ee17ac2832b96498843ce139fb1d3b91cdd7e8b3ed7d2fcd282aa4ecfd` |
+
+Timings (one run; tiny dataset, not pilot scale):
+
+| Step | Time |
+|---|---|
+| `pg_dump -Fc` | 383 ms |
+| Vault archive | 72 ms |
+| `pg_restore` | 476 ms |
+| Restored document fetch | 173 ms |
+
+The cut was `2026-12-06T05:50:45Z`; the document id was
+`cb84e30f-8b69-4725-965e-4219cf6cc4ee`. The temporary tree, including the key,
+was removed after this record.
+
+### Findings
+
+1. **Windows `tar.exe` in PATH is not the Windows one.** The shell resolved
+   `tar.exe` to the Git/MSYS build, which read `C:\...` as a remote host and
+   failed with `Cannot connect to C: resolve failed`. Use
+   `%SystemRoot%\System32\tar.exe` (bsdtar), or archive inside a Linux
+   container.
+2. **Dev sign-in rejects `.test` addresses.** `g7-drill@rinavi.test` returned
+   422 (`special-use or reserved name`); the drill used
+   `g7-drill@example.com`. The pilot invite path creates its own
+   `pilot+P07@rinavi.test` identity directly and is unaffected; this is a
+   drill-setup note, not a product change.
+3. **A pre-backup cookie survives the restore.** The session row is in the
+   dump, and the same cookie read the restored document. That is the strongest
+   check that the API, database and key were restored together.
+4. **Stop the API before the cut.** The restored state is only as consistent
+   as the dump/vault/key cut; a live upload between them would leave a row
+   without bytes or bytes without a row.
+5. **The approved custody medium was not exercised.** The key was a temporary
+   file on the host, not the owner's BitLocker drive. The drill proves the
+   procedure, not the drive, the owner-only access or the sealed recovery key.
+
+### What this drill does not cover
+
+- The pilot host, rung 2, the Cloudflare Tunnel, production posture or a
+  non-facilitator device.
+- The approved encrypted removable drive, BitLocker unlock, owner-only access
+  and the sealed recovery key. Those are operational steps in
+  `pilot-runbook.md` §11 and must be part of the host run.
+- Realistic data volume, a real participant or a long-running backup.
+- Point-in-time recovery; this is a snapshot restore.
+- A restore from an older schema; source and restore are the same revision.
+- The web app or pack files; only the API, database, vault and key were in
+  scope.
+
+**G7 status:** technical gap closed at rung 1; gate **PENDING** for the host
+repeat with the approved drive, once G3/G4 allow the host to run.
+
+## What the 2026-12-01 drill does not cover
+
+These limits belong to the 2026-12-01 drill; the 2026-12-06 drill above closes
+the storage/key half at rung 1.
 
 - **The compose stack itself.** No container runtime was available on the
  drill host, so `infra/compose/compose.yaml` — its healthchecks, named

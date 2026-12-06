@@ -107,8 +107,9 @@ end the pilot, we will tell you what happens to your data and by when.
 
 Handled as described in the privacy notice and the retention policy. In short:
 stored on one pilot machine in India — uploaded document files encrypted, the
-database not yet — not backed up, not shared, not sold, deleted when you delete
-it, and some security records kept after deletion with the link to you removed.
+database not yet — never backed up (a backup is taken only after participants'
+data has been deleted), not shared, not sold, deleted when you delete it or the
+facilitator deletes your account at the end of your session, and some security records kept after deletion with the link to you removed.
 
 ### 13. Changes to these terms
 
