@@ -1,9 +1,11 @@
 # Accessibility audit (WP11)
 
-Date: 4 December 2026; print, text-spacing and long-string checks added 6 December 2026.
+Date: 4 December 2026; print, text-spacing, long-string and offline/error-recovery
+checks added 6 December 2026.
 Scope: `apps/web` on `main` at `81a37c6` plus the changes in this branch, against the
-API on `http://localhost:8000`. The 6 December checks use a mocked packet response
-and a production build, so they need no API process.
+API on `http://localhost:8000`. The print and text-spacing checks use a mocked packet
+response and a production build, so they need no API process; the offline-recovery check
+runs against the compose demo stack.
 Data: synthetic only. One dev-sign-in account per run, two in-memory synthetic PDFs
 (income and identity evidence), one draft, one completed case, and one packet. No real
 documents and no portal contact.
@@ -17,6 +19,7 @@ documents and no portal contact.
 | Keyboard | Playwright keyboard events | `apps/web/e2e/keyboard.spec.ts` (sign-in, skip link, consent) and `apps/web/e2e/keyboard-journey.spec.ts` (upload → profile → draft → packet), all Tab/Enter/Space |
 | Reflow / tap targets | Playwright viewports | `apps/web/e2e/citizen-flow.mobile.spec.ts` at `390x844` and `320x640` (WCAG 1.4.10 reflow) |
 | Print, text spacing, long strings | Playwright 1.65.1 | `apps/web/e2e/packet-print-spacing.spec.ts`: print media plus an A4 PDF; the WCAG 1.4.12 override at 1280 and 320; a 140-character unbroken value at 320 |
+| Offline, timeout, error recovery | Playwright 1.65.1 | `apps/web/e2e/offline-recovery.spec.ts`: aborted upload, packet and draft requests followed by a retry; one request left unanswered to reach the client's 30 s timeout |
 
 The axe run covers every top-level route and the three object routes: `/`, `/catalog`,
 `/applications`, `/locker`, `/vault`, `/profile`, `/consent`, `/account`,
@@ -61,6 +64,25 @@ mocked synthetic packet, so it does not need an API process. All three tests pas
 
 This closes the two audit exceptions that were waiting for browser evidence. It does not
 replace the screen-reader listen or the native OS file-picker check.
+
+## 6 December 2026 addendum — offline, timeout and error recovery
+
+`apps/web/e2e/offline-recovery.spec.ts` runs against the compose demo stack and covers
+the recovery half of 1B. All four tests pass (53.0 s):
+
+| Case | Result |
+|---|---|
+| Failed upload | Aborting the upload request leaves `vault-error` ("Upload failed.", `role="alert"`), no notice and no document row, so a failed send never reads as success. Restoring the request and pressing Upload again stores the file and clears the alert without a reload. |
+| Packet cannot load | Aborting `GET /api/v1/locker/cases/<id>` renders `packet-error` ("Could not load the packet.", `role="alert"`) with no partial packet and no print button. Once the API returns, a reload renders the frozen copy, the declaration and the "RINAVI does not submit applications" notice. |
+| Draft cannot load | Aborting `GET /api/v1/applications/drafts/<id>` renders `draft-error` ("Could not load the draft.", `role="alert"`) instead of an empty form. A value saved before the drop is still there after the retry. |
+| Timeout | A request that is never answered ends in the client's 30 s abort and then the same plain-language `vault-error`: no spinner stays and no raw `AbortError` reaches the page. The 30 s and 120 s bounds themselves are unit-tested in `src/lib/api.test.ts`. |
+
+**Scope.** Recovery is proven for a drop while the app shell is already loaded. A cold
+load with no network at all would need an offline shell (a service worker), which this
+build does not have and 1B does not claim.
+
+This closes the offline/error-recovery item that was open against 1B. It does not replace
+the screen-reader listen or the native OS file-picker check.
 
 ## Findings
 
@@ -129,9 +151,10 @@ AA failure.
 ## What this audit does not cover
 
 The table above is the authoritative list of manual gates; it is repeated here only so a
-reader who skips to this heading still sees it. Print rendering and text spacing are no
-longer on it: the 6 December addendum exercises both in Chromium. Low-bandwidth timings
-are a separate document: `low-bandwidth-matrix.md`.
+reader who skips to this heading still sees it. Print rendering, text spacing and in-session
+error recovery are no longer on it: the 6 December addenda exercise them in Chromium. A cold
+load with no network (an offline shell) stays out of scope. Low-bandwidth timings are a
+separate document: `low-bandwidth-matrix.md`.
 
 ## Verdict against the recorded bar
 
@@ -144,10 +167,14 @@ tested routes:
 - Reflow: the 390x844 and 320x640 journeys pass on vault, profile, draft and packet with no
   horizontal overflow and no undersized tap targets. The other routes were axe-scanned but
   not included in the mobile journey.
+- Recovery: a failed upload, packet load and draft load each surface a plain-language
+  `role="alert"` message and recover without a reload or lost work; a request that never
+  answers ends in the same plain-language alert after the 30 s timeout.
 
-This is enough to claim the automated, keyboard, reflow, print and text-spacing evidence
-above. It is **not** a claim of full WCAG 2.2 AA conformance: the screen-reader pass and
-the OS-picker journey remain manual, and F6 remains an improvement rather than a failure.
+This is enough to claim the automated, keyboard, reflow, print, text-spacing and recovery
+evidence above. It is **not** a claim of full WCAG 2.2 AA conformance: the screen-reader
+pass and the OS-picker journey remain manual, and F6 remains an improvement rather than a
+failure.
 
 ## Reproduce
 
@@ -160,4 +187,11 @@ npx playwright test e2e/accessibility.spec.ts
 npx playwright test e2e/keyboard.spec.ts e2e/keyboard-journey.spec.ts
 npx playwright test e2e/citizen-flow.mobile.spec.ts
 npx playwright test e2e/packet-print-spacing.spec.ts
+```
+
+The recovery spec needs the API, so start the demo stack instead of only the web app:
+
+```powershell
+docker compose -f infra/compose/compose.yaml up -d --wait
+npx playwright test e2e/offline-recovery.spec.ts
 ```
