@@ -60,9 +60,9 @@
     if ((value.startsWith("(") && value.endsWith(")")) || rest.startsWith("-") || PAREN_AMOUNT.test(rest)) {
       return [value, "low"]; // accounting negatives are losses, never income
     }
-    const amount = AMOUNT.exec(value);
-    if (!amount) return [value, "low"];
-    const rupees = amount[0].split(".")[0].replace(/,/g, "").replace(/^0+(?=\d)/, "");
+    const amounts = value.match(new RegExp(AMOUNT.source, "g")) || [];
+    if (amounts.length !== 1) return [value, "low"]; // none, or a range / several figures: a guess
+    const rupees = amounts[0].split(".")[0].replace(/,/g, "").replace(/^0+(?=\d)/, "");
     return [rupees, "high"];
   }
 

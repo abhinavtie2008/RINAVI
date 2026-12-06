@@ -118,12 +118,17 @@ def _normalize_income(raw: str) -> tuple[str, str]:
         # Accounting negatives are losses, never income; keep them for review.
         # The range dash in "Rs 5,000-7,000" follows a digit, so it is not a sign.
         return value, CONFIDENCE_LOW
-    amount = _AMOUNT.search(value)
-    if amount is None:
+    amounts = _AMOUNT.findall(value)
+    if not amounts:
         return value, CONFIDENCE_LOW
+    if len(amounts) > 1:
+        # "Rs 5,000-7,000" or "1,20,000 or 80,000": the line names more than one
+        # figure, so taking the first as the income would be a guess.
+        return value, CONFIDENCE_LOW
+    amount = amounts[0]
     # Keep rupees and drop paise: deleting every non-digit instead merged the
     # paise into the rupees ("120,000.00" became 12000000).
-    rupees = amount.group().split(".", 1)[0].replace(",", "")
+    rupees = amount.split(".", 1)[0].replace(",", "")
     return str(int(rupees)), CONFIDENCE_HIGH
 
 
