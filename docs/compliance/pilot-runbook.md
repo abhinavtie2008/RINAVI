@@ -21,14 +21,13 @@ where it and a policy document disagree, the policy wins:
 | Role | Who | Decides |
 |---|---|---|
 | Facilitator / operator | The owner, every session | Pause or stop a session; whether the next session runs |
-| Support | A second person on a named channel, not the facilitator mid-session | Nothing during a session; triages between sessions |
+| Support | The owner (Abhinav Sharma), asynchronously between sessions | Nothing during a session; triages between sessions |
 | Engineering | YooExE | Fixes, the wipe script, the backup drill |
 | Compliance owner | The owner, with the qualified reviewer for item 83 | Whether a change reopens the legal gate |
 
-One person may hold both facilitator and support, but not simultaneously: if
-the facilitator is also the support channel, a participant who emails mid-
-session gets no answer and the runbook's response promise is false. Name the
-support person and the hours in §7 before the first session.
+There is no second person for this pilot. Support is the owner, asynchronously
+between sessions, so the promise is a next-working-day first response, never an
+in-session answer. The channel, private address and hours are in §7.
 
 ## 2. Topology, and the sign-in mode that decides the gate
 
@@ -153,6 +152,60 @@ facilitator's, off the network, with cookies cleared; the config smoke above and
 the operator's review of these commands belong in the same record.** An invite
 working on the facilitator's laptop proves nothing.
 
+### Operator command review — G4 (2026-12-06)
+
+Part of G4 is a review of the commands the operator will actually run, not a
+claim that they work. Reviewed by reading `scripts/pilot_invite.py`,
+`backend/app/modules/identity/service.py`, `backend/app/core/config.py` and the
+web page, and exercised against a scratch SQLite database in `test` mode.
+
+**Checked and correct**
+
+- **Refuses outside pilot mode.** `issue`, `reissue` and `revoke` all exit before
+  touching the database unless `RINAVI_PILOT_INVITES_ENABLED` is true, so a shell
+  with the wrong environment file cannot mint a link. The process enforces the
+  same rule at `/auth/mode`, so a flag flipped after start-up does not widen
+  access.
+- **Refuses with dev sign-in on.** The settings validator rejects
+  `dev_signin_enabled` and `pilot_invites_enabled` together in every environment,
+  so the invite gate cannot be made optional by configuration.
+- **Labels are normalised, not trusted.** `p07`, ` P07 ` and `P07` are one
+  identity; anything outside letters, digits, `-` and `_` (up to 32) is refused
+  before a row is written.
+- **A link is printed once, in the fragment.** The URL is
+  `<base>/invite#token=...`; only the SHA-256 hash is stored, and the page clears
+  the fragment before posting the token in a JSON body. Audit rows carry the
+  label, never the token or the synthetic address.
+- **Re-issue kills the old link, keeps the identity.** An unconsumed invite for
+  the label is revoked and audited before the new one is written; the old token
+  then fails and the new one signs in as the same `pilot+<label>` identity.
+- **Single use, expiry and revoke all fail closed.** A replayed token, an expired
+  token and a revoked token each return the same generic 401; the consume is a
+  conditional update, so two simultaneous uses cannot both win.
+- **Revoke is the emergency stop.** It revokes every live invite for the label
+  and every unrevoked session for that identity, and reports both counts. Zero is
+  not an error, so a revoke of an already-wiped label is safe to run.
+
+**Operator notes from the review**
+
+- **Missing tables produce a traceback, not a refusal.** Run on a host whose
+  database has not been migrated, `issue` fails with
+  `no such table: pilot_invites` rather than a one-line message. Run
+  `alembic upgrade head` before the first invite, not after a failed one.
+- **A revoke run can report `0` sessions if the consume was not committed.**
+  In the real flow the consume request commits before the operator runs revoke,
+  so a separate process sees the session. My scratch script consumed and revoked
+  inside one transaction and reported `0`; that was an artifact. Judge revoke by
+  the invite count plus a sign-in check (`/auth/me` returning 401), not by the
+  session count alone.
+- **The printed expiry is UTC.** Convert before comparing it with a clock in
+  IST.
+- **A lost terminal output cannot be recovered.** Only the hash is stored, so
+  re-issue rather than hunting for the token.
+
+This review does not clear G4. G4 still needs the host production-config smoke
+and a sign-in from a device that is not the facilitator's, off the network.
+
 ## 3. Before the first session — the gate
 
 No session runs until every row is CLEARED or explicitly accepted with a
@@ -163,12 +216,12 @@ reopen trigger. Status is re-checked the day before, not copied from here.
 | G1 | Item 82 evidence exists — the problem is understood before the product is tested | BLOCKED, no sessions run | Owner (`../discovery/`) |
 | G2 | Item 83 qualified review has signed off | BLOCKED, external | Owner → reviewer |
 | G3 | Host chosen and deployed, TLS terminating at the edge, one worker | **HOST DECIDED** — operator machine + Cloudflare Tunnel at rung 2 (ADR-0004); deployment and config smoke PENDING until item 83 clears | Owner + YooExE |
-| G4 | Pilot sign-in mode live (§2, D10): production posture, `dev_signin_enabled=false`, `pilot_invites_enabled=true`, and a single-use invite signs a fresh participant in from a device that is not the facilitator's, off the network | **BUILT (#103), VERIFICATION PENDING** — local production-config smoke passed 2026-12-05 (health 200, mode closed, docs and OpenAPI 404, dev-sign-in 404); host smoke, non-facilitator/off-network browser check and operator command review outstanding | YooExE + Owner |
-| G5 | `RINAVI_STORAGE_DIR` known and recorded, with `RINAVI_STORAGE_ENCRYPTION_KEY_FILE` beside it and a copy of the key outside the vault; one worker; rate-limit storage `memory://` documented as single-process | CLEARED in config, values PENDING with the host | YooExE |
-| G6 | The wipe in §5 rehearsed against a throwaway account on the host, with the verification command in the log | PENDING — `wipe_session.py` and `verify_wipe.py` exist; the host rehearsal and recorded verification are outstanding | Owner + YooExE |
-| G7 | Backup and restore drill — YooExE's task A7 — done, **including the blob key**; until then "deleted" is final and a disk failure is total loss | PENDING | YooExE |
-| G8 | Support person, channel and hours named in §7 | PENDING | Owner |
-| G9 | Consent forms printed twice, private folder path recorded, session log created, recording tool decided | PENDING, cheap | Owner |
+| G4 | Pilot sign-in mode live (§2, D10): production posture, `dev_signin_enabled=false`, `pilot_invites_enabled=true`, and a single-use invite signs a fresh participant in from a device that is not the facilitator's, off the network | **BUILT (#103), VERIFICATION PENDING** — local production-config smoke passed 2026-12-05 (health 200, mode closed, docs and OpenAPI 404, dev-sign-in 404); operator command review done 2026-12-06 (§2); host smoke and the non-facilitator/off-network browser check outstanding | YooExE + Owner |
+| G5 | `RINAVI_STORAGE_DIR` known and recorded, with `RINAVI_STORAGE_ENCRYPTION_KEY_FILE` beside it and a copy of the key outside the vault; one worker; rate-limit storage `memory://` documented as single-process | CLEARED in config, values PENDING with the host. Key-copy policy decided 2026-12-06 (§11): owner-held encrypted removable drive | YooExE + Owner |
+| G6 | The wipe in §5 rehearsed against a throwaway account on the host, with the verification command in the log | **PENDING** — a 2026-12-06 rung-1 Docker rehearsal passed (script + verifier, blobs, both invite states, audit severing; `../evaluation/session-wipe-drill.md`); the host rehearsal and the manual browser/export/folder checks are outstanding | Owner + YooExE |
+| G7 | Backup and restore drill — YooExE's task A7 — done, **including the blob key**; until then "deleted" is final and a disk failure is total loss | **PENDING** — the 2026-12-06 rung-1 drill restored dump + vault + key and matched document bytes (`../evaluation/backup-restore-drill.md`); the host run with the approved encrypted drive and production config is still outstanding | YooExE + Owner |
+| G8 | Support person, channel and hours named in §7 | **CLEARED 2026-12-06** — owner-only asynchronous support; person, private channel and hours recorded in §7, with no in-session support | Owner |
+| G9 | Consent forms printed twice, private folder path recorded, session log created, recording tool decided | **PREPARED 2026-12-06** — no recording (typed notes only); private folder, session log and incident log created outside the repo; two-copy form pack generated. Printed copies and owner attestation pending, and the form stays draft until G2 | Owner |
 | G10 | Blob encryption at rest (item 101) | **CLEARED in code** — AES-GCM blobs, production refuses to start without a key. For synthetic sessions it is not a gate; it is the gate the moment a real document is involved, and the key then needs G5, G6 and G7 behind it | YooExE |
 | G11 | Participants are 18 or over | **CLEARED in the script** — question 1 of the screening script asks it as a yes/no; a minor stops before consent is taken | Owner |
 
@@ -209,6 +262,11 @@ first, before anything else about the attempt.
 | T+2 h | Note written and coded (`../discovery/05-note-template-and-coding.md`), measures entered | Note |
 | T+5 days | Nothing is due; do not re-open the note. Corrections are appended, dated | Note |
 | Weekly | Gate re-check (§3); storage directory count reconciled against the session log; recordings labelled | Runbook check |
+
+**Recording decision (G9):** no audio, video or screen recording. Notes are typed
+or handwritten, and the audio/video boxes on the consent form stay unticked. If
+this changes, choose a tool, private storage and retention before the session and
+reopen G9.
 
 ## 5. The wipe — between participants
 
@@ -252,6 +310,13 @@ verdict — into the wipe line for step 6. If the verifier exits non-zero, the
 session's account did not fully go: stop, do not admit the next participant,
 and treat it as the step 2 failure above.
 
+**G6 rehearsal (2026-12-06).** A throwaway P06 account was created through the
+real invite path, given two consents, one document, one draft and a second
+unconsumed invite, then wiped with `wipe_session.py`. The verifier exited 1
+before and 0 after; every row and the blob were gone, the two audit rows that
+matter survived severed, and the old cookie returned 401. Full output:
+`../evaluation/session-wipe-drill.md`. This is rung 1 only; G6 stays **PENDING**
+for the host rehearsal and manual steps 3-5 below.
 Do the deletion **before** signing out. Signing out first ends the session, and
 the account screen then asks you to sign in again. In invite-only mode that means
 the facilitator issues a fresh invite for the same label (old link dead); the
@@ -301,6 +366,8 @@ browser profile deleted | facilitator initials | note
 3. Stop the app, delete the vault directory **and the key file**, drop and
    recreate the database — the key deletion is what makes any ciphertext left on
    the disk unreadable, and the database drop is the only way to clear audit rows.
+   Then destroy the G7 backup set and the second key copy on the removable drive
+   (§11), and record both destructions.
 4. Delete the pilot folder (notes, recordings, screenshots) and record the
    deletion in `../evaluation/` with no personal data.
 5. Write the completion date into the session log and the wipe log.
@@ -314,10 +381,15 @@ stopped: doing it while the app runs is how a blob is orphaned.
 
 | Field | Value |
 |---|---|
-| Channel | *to be named before G8 closes — one channel, not "DM me anywhere"* |
-| Hours | *working hours only; say so in the briefing* |
-| First response | Next working day. Nothing in a 25-minute pilot session is an emergency except an incident (§8) |
-| Owner | *named person with the hours above* |
+| Support person | Abhinav Sharma (owner) |
+| Channel | A private support mailbox. The address is recorded in the private support rota and given in the briefing; it is not published in this repository. One channel only, and no document intake |
+| Hours | Monday–Friday, 10:00–18:00 IST |
+| First response | Next working day. Support is not monitored during a session; a mid-session email is triaged afterwards. Nothing in a 25-minute pilot session is an emergency except an incident (§8) |
+| During a session | No in-session support. The facilitator does not answer support messages until the session ends |
+
+This is an owner-only asynchronous model: there is no second person. The
+briefing tells the participant exactly this, so the next-working-day promise is
+not mistaken for live help.
 
 **Support may:** explain a screen, ask what the participant saw, reschedule,
 take a bug report with a screenshot of the prototype, point at the export
@@ -410,19 +482,52 @@ run. Do not compute it from pilot sessions.
 
 ## 11. Backup and restore
 
-**PENDING — backup drill (YooExE task A7, gate G7), YooExE.** There is no
-backup today, so "deleted" is final (`retention-policy.md` §5). Before the
-pilot starts, the drill must show: a database backup taken, the app restored on
-a clean volume, the restored data readable, **the restored blobs readable with
-the saved key**, and the restore time recorded. A backup that omits
-`RINAVI_STORAGE_ENCRYPTION_KEY_FILE` restores rows that point at ciphertext
-nobody can open. Until then, a disk failure during the
-pilot loses the pilot — which is acceptable for synthetic data and unacceptable
-as a launch posture, so it is a WP11 item (85) as well as a pilot gate (G7).
+**TECHNICAL DRILL PASSED — HOST REPEAT PENDING (YooExE task A7, gate G7),
+YooExE + Owner.** There is no operational backup yet (the 2026-12-06 drill was a
+local rehearsal), but the custody and retention policy is decided:
 
-A first drill at rung 1 is recorded in `../evaluation/backup-restore-drill.md`:
-the database half is proven; the storage-directory and key half is not, so
-G7 stays PENDING.
+- **Host key.** `RINAVI_STORAGE_ENCRYPTION_KEY_FILE` stays beside the vault on
+  the host, readable only by the account that runs the app. It is not copied
+  into the repository, email, chat or a cloud drive.
+- **Second copy.** The owner keeps one copy of the key on a full-volume-encrypted
+  removable drive, held separately from the host. The drive is unlocked only for
+  a backup or restore, has no auto-unlock, and is disconnected again afterwards.
+  Its recovery key is held in a sealed physical copy separate from the drive,
+  not on the drive, in the repository or in a cloud account.
+- **Backup set.** One set is a database dump, an archive of the whole vault
+  directory and the key copy, written together under one timestamp on that
+  drive. Taken after a wipe, it carries no live participant account, only the
+  audit rows that survive deletion. The drive also holds nothing else. The owner
+  is the only person who unlocks it.
+- **When.** Take a set only between sessions, after the §5 wipe, when no
+  participant account is live. Never during a session. A restore therefore
+  cannot bring a deleted participant back; a mid-session disk failure loses that
+  session, which is accepted for synthetic data. The G7 drill may use a
+  disposable drill account, wiped and its set destroyed after verification.
+- **Retention.** Keep one verified set and the previous set only until the new
+  restore passes; then delete the previous set. Destroy every set and the second
+  key copy at close-out (§6). Do not keep a backup after the pilot.
+- **No other copy.** No cloud backup, no email attachment, no repository copy and
+  no second person's device. This is sufficient for the synthetic pilot; a real
+  document requires a separate custody decision and, normally, two-person
+  control.
+
+The drill must show: a database dump, a vault archive and the key copy taken
+under the same cut; the app restored on a clean volume; the restored database
+readable; **one restored document's bytes readable with the saved key**; and the
+restore time recorded. A backup that omits
+`RINAVI_STORAGE_ENCRYPTION_KEY_FILE` restores rows that point at ciphertext
+nobody can open. Until the host drill passes, a disk failure loses whatever is
+not in a verified set. After it, a between-session failure restores the clean
+state and a mid-session failure loses that session — acceptable for synthetic data,
+unacceptable as a launch posture, so it is a WP11 item (85) as well as a gate
+(G7).
+
+The 2026-12-01 drill at rung 1 proved the database half only. The 2026-12-06
+drill at rung 1 restored the dump, the vault archive and the key copy and matched
+the document bytes (`../evaluation/backup-restore-drill.md`); the technical half
+is proven. **G7 stays PENDING** for the host repeat with the approved drive and
+the production configuration — and that cannot run until the host is deployed.
 
 ## 12. What this runbook does not cover
 
@@ -441,4 +546,3 @@ G7 stays PENDING.
 Rewrite this runbook when any of these changes: the topology in §2, the wipe
 script, the backup drill, the pack schema, the pilot plan's measures, or the
 first real document. Each is a change to what an operator does under pressure.
-

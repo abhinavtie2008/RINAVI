@@ -1,6 +1,6 @@
 # Pilot plan — phase A (synthetic, controlled)
 
-**Status:** draft for the WP2 legal/privacy review. **Date:** 2026-11-18, against `main` @ `fee4e9f`. **Amended:** 2026-11-25 — blob encryption (item 101, PR #110) changes §2 and the §11 gate, against `main` @ `f541019`.
+**Status:** draft for the WP2 legal/privacy review. **Date:** 2026-11-18, against `main` @ `fee4e9f`. **Amended:** 2026-11-25 — blob encryption (item 101, PR #110) changes §2 and the §11 gate, against `main` @ `f541019`. **Amended:** 2026-12-06 — G8 support model, G9 no-recording decision, account deletion and G7 key/backup custody recorded in §12.
 **Authority:** `docs/compliance/wp8-pilot-readiness.md` stays authoritative for compliance decisions; this file records *how the first pilot runs*. Neither is legal advice.
 
 ## 1. What this pilot is
@@ -155,9 +155,30 @@ This plan is superseded when **all** of the following hold:
 
 Until then, any real-document request is out of scope and is handled by §8.
 
-## 12. Open decisions for the review
+## 12. Decisions for the review
 
-- Recording tool and where recordings live (local disk vs an encrypted volume).
-- Whether a support channel outside the app is acceptable, and on what device.
-- Whether participants may keep the account after the pilot or it is deleted at
-  the end (recommended: deleted, with the deletion date told to them up front).
+- ~~Recording tool and where recordings live (local disk vs an encrypted
+  volume).~~ **Decided 2026-12-06 (G9):** nothing is recorded. No audio, video or
+  screen capture; notes are typed or handwritten in the private pilot folder,
+  outside the repository.
+- ~~Whether a support channel outside the app is acceptable, and on what
+  device.~~ **Decided 2026-12-06 (G8):** the owner answers a private support
+  mailbox, asynchronously, next working day, Monday–Friday 10:00–18:00 IST. It
+  is a plain mail client on the owner's own device, there is no second person,
+  and no support is given during a session. Address and hours: `pilot-runbook.md`
+  §7.
+- ~~Whether participants may keep the account after the pilot or it is deleted
+  at the end.~~ **Decided 2026-12-06:** deleted at the end of every session under
+  `pilot-runbook.md` §5, so no live account survives the pilot. The only data
+  that may remain are the audit rows, including a copy inside the G7 backup set,
+  until that set is rotated or destroyed at close-out. The participant is told
+  this at the start, before consent.
+- ~~Key and backup custody (G7).~~ **Decided 2026-12-06:** the host keeps its key
+  file; the owner holds a second copy on a full-volume-encrypted removable
+  drive, separate from the machine. One backup set (database dump, vault archive
+  and key copy) is written to that drive only between sessions, after the wipe;
+  the previous set is deleted only after the new restore verifies; every set and
+  the second key copy are destroyed at close-out. No cloud, email or repository
+  copy. `pilot-runbook.md` §11 is the procedure. The mechanics were rehearsed
+  locally at rung 1 on 2026-12-06 (dump + vault + key, document bytes matched);
+  the host run with the approved drive is still pending.
