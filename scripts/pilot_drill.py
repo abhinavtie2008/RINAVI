@@ -169,6 +169,9 @@ class Evidence:
     timings_ms: dict[str, int] = field(default_factory=dict)
     sizes: dict[str, int] = field(default_factory=dict)
     hashes: dict[str, str] = field(default_factory=dict)
+    # The same document, hashed before the backup and again after the restore.
+    document_sha_source: str = ""
+    document_sha_restored: str = ""
     source_counts: dict[str, int] = field(default_factory=dict)
     restored_counts: dict[str, int] = field(default_factory=dict)
     control_status: int | None = None
@@ -202,6 +205,8 @@ def render_g7_record(ev: Evidence) -> str:
     mismatch = diff_counts(ev.source_counts, ev.restored_counts)
     if mismatch:
         raise DrillError("cannot render a G7 record with count mismatches: " + "; ".join(mismatch))
+    if not ev.document_sha_source or ev.document_sha_source != ev.document_sha_restored:
+        raise DrillError("cannot render a G7 record without matching document sha256 values")
     lines = [
         "# Backup and restore drill, including the blob key (G7)",
         "",
@@ -230,6 +235,15 @@ def render_g7_record(ev: Evidence) -> str:
     ]
     for name in ("database dump", "vault archive", "key file"):
         lines.append(f"| {name} | {ev.sizes.get(name, 0)} | `{ev.hashes.get(name, '')}` |")
+    lines += [
+        "",
+        "## Document read back after the restore",
+        "",
+        "| Document | sha256 |",
+        "| --- | --- |",
+        f"| Source document sha256 (before backup) | `{ev.document_sha_source}` |",
+        f"| Restored document sha256 (after restore) | `{ev.document_sha_restored}` |",
+    ]
     lines += ["", "## Row counts, source against restored", "", "| Table | Source | Restored |"]
     lines.append("| --- | --- | --- |")
     for table in TABLES:
@@ -786,6 +800,8 @@ class Drill:
         status, data = restored.read_document(cookie=kept.session_cookie)
         if status != 200 or sha256_bytes(data) != kept.document_sha:
             raise DrillError(f"restored document differs or is unreadable: HTTP {status}")
+        ev.document_sha_source = kept.document_sha
+        ev.document_sha_restored = sha256_bytes(data)
         ev.passed(
             "document bytes",
             f"restored document sha256 {kept.document_sha[:16]}... equals the pre-backup value",

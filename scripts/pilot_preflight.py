@@ -336,6 +336,70 @@ def check_g5_storage_and_env(env: dict[str, str]) -> GateResult:
     )
 
 
+# A record validator reads the whole record and returns None when satisfied, or
+# (verdict, reason) when it is not.
+RecordValidator = Callable[[str], "tuple[str, str] | None"]
+
+# verify_wipe.py ends its output with one line: "verdict: clean" or
+# "verdict: INCOMPLETE - surviving ...". Only a line that is that verdict, alone
+# (optionally in a code fence or backticks), counts: a sentence that merely
+# mentions "verdict: clean" is prose, not the verifier's read-back.
+_VERDICT_LINE_RE = re.compile(r"^[\s`>*_-]*verdict:\s*(?P<verdict>.*?)[\s`*_]*$", re.IGNORECASE)
+_SHA256_RE = re.compile(r"sha-?256", re.IGNORECASE)
+_HEX64_RE = re.compile(r"\b[0-9a-f]{64}\b", re.IGNORECASE)
+_SOURCE_WORDS = ("source", "original", "before backup", "pre-backup")
+_RESTORED_WORDS = ("restored", "after restore", "post-restore")
+
+
+def _wipe_verdict_validator(text: str) -> tuple[str, str] | None:
+    """G6: the last read-back verdict in the record must be exactly 'clean'.
+
+    The drill's own record pastes the verification from before the wipe (which
+    must say INCOMPLETE) and then the one after it; the last one decides.
+    """
+    verdicts = [
+        match.group("verdict").strip().lower()
+        for line in text.splitlines()
+        if (match := _VERDICT_LINE_RE.match(line))
+    ]
+    if not verdicts:
+        return (
+            "UNKNOWN",
+            "has no verify_wipe read-back line ('verdict: clean' on a line of its own); "
+            "paste the verifier's output into the record",
+        )
+    if verdicts[-1] != "clean":
+        last = verdicts[-1]
+        return "FAIL", f"the last verify_wipe verdict in the record is '{last}', not 'clean'"
+    return None
+
+
+def _matching_document_digest_validator(text: str) -> tuple[str, str] | None:
+    """G7: a source-document and a restored-document sha256 line must carry one digest."""
+    source: set[str] = set()
+    restored: set[str] = set()
+    for line in text.splitlines():
+        lowered = line.lower()
+        if not _SHA256_RE.search(lowered):
+            continue
+        digests = {d.lower() for d in _HEX64_RE.findall(line)}
+        if not digests:
+            continue
+        if any(word in lowered for word in _RESTORED_WORDS):
+            restored |= digests
+        elif any(word in lowered for word in _SOURCE_WORDS):
+            source |= digests
+    if source & restored:
+        return None
+    if source and restored:
+        return "FAIL", "the source and restored document sha256 values in the record differ"
+    return (
+        "UNKNOWN",
+        "has no matching pair of sha256 lines for the source document and the restored "
+        "document; the restore must read a document back and compare its bytes",
+    )
+
+
 def _check_dated_record(
     gate: str,
     desc: str,
@@ -345,6 +409,7 @@ def _check_dated_record(
     *,
     required_any: tuple[str, ...] = (),
     required_all: tuple[str, ...] = (),
+    validators: tuple[RecordValidator, ...] = (),
 ) -> GateResult:
     path_raw = env.get(env_var, "").strip()
     if not path_raw:
@@ -402,6 +467,19 @@ def _check_dated_record(
             ),
         )
 
+    for validate in validators:
+        problem = validate(text)
+        if problem is not None:
+            verdict, reason = problem
+            return GateResult(
+                gate=gate,
+                description=desc,
+                verdict=verdict,
+                evidence=f"{path} {reason}"
+                if verdict == "UNKNOWN"
+                else f"{path}: {reason}",
+            )
+
     return GateResult(
         gate=gate,
         description=desc,
@@ -419,9 +497,10 @@ def check_g6_wipe_rehearsal(env: dict[str, str]) -> GateResult:
         "RINAVI_WIPE_RECORD_FILE",
         "wipe rehearsal",
         required_any=("wipe", "verification", "verified"),
-        # A failed verification still mentions "wipe" and "verification".
-        # The record only clears G6 if the verifier actually read back clean.
-        required_all=("verdict: clean",),
+        # A failed verification still mentions "wipe" and "verification", and a
+        # sentence can say "verdict: clean" without the verifier ever printing it.
+        # The record only clears G6 if its last verify_wipe read-back line is clean.
+        validators=(_wipe_verdict_validator,),
     )
 
 
@@ -433,9 +512,11 @@ def check_g7_backup_drill(env: dict[str, str]) -> GateResult:
         env,
         "RINAVI_BACKUP_DRILL_FILE",
         "backup/restore drill",
-        # "key" alone is not evidence that the key was used in the restore.
-        # The drill record carries sha256 values for the dump, vault and key.
-        required_all=("backup", "restore", "key", "sha256"),
+        # "key" alone is not evidence that the key was used in the restore, and a
+        # lone sha256 is not evidence that a document came back. The record must
+        # carry the same sha256 on a source-document line and a restored-document line.
+        required_all=("backup", "restore", "key"),
+        validators=(_matching_document_digest_validator,),
     )
 
 

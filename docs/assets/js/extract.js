@@ -7,13 +7,13 @@
   const R = (globalThis.RINAVI = globalThis.RINAVI || {});
 
   const PATTERNS = {
-    full_name: /^(?:applicant\s+)?name\s*:\s*(.+)$/i,
-    father_name: /^(?:father|husband)['’‘`]?s?\s+name\s*:\s*(.+)$/i,
+    full_name: /^(?:(?:applicant\s+)?name|name\s+of\s+(?:the\s+)?applicant)\s*:\s*(.+)$/i,
+    father_name: /^(?:(?:father|husband)['’‘`]?s?\s+name|name\s+of\s+(?:the\s+)?(?:father|husband))\s*:\s*(.+)$/i,
     date_of_birth: /^(?:date\s+of\s+birth|dob)\s*:\s*(.+)$/i,
-    gender: /^gender\s*:\s*(.+)$/i,
-    address: /^address\s*:\s*(.+)$/i,
+    gender: /^(?:gender|sex)\s*:\s*(.+)$/i,
+    address: /^(?:(?:permanent|residential|present|current)\s+)?address\s*:\s*(.+)$/i,
     annual_income: /^(?:annual\s+)?income\s*:\s*(.+)$/i,
-    aadhaar_number: /^aadhaar(?:\s+number)?\s*:\s*(.+)$/i,
+    aadhaar_number: /^aadhaa?r(?:\s+(?:number|no\.?))?\s*:\s*(.+)$/i,
   };
 
   const AMOUNT = /\d[\d,]*(?:\.\d+)?/;
@@ -60,9 +60,10 @@
     if ((value.startsWith("(") && value.endsWith(")")) || rest.startsWith("-") || PAREN_AMOUNT.test(rest)) {
       return [value, "low"]; // accounting negatives are losses, never income
     }
-    const amount = AMOUNT.exec(value);
-    if (!amount) return [value, "low"];
-    const rupees = amount[0].split(".")[0].replace(/,/g, "").replace(/^0+(?=\d)/, "");
+    const amounts = value.match(new RegExp(AMOUNT.source, "g")) || [];
+    if (amounts.length !== 1) return [value, "low"]; // none, or a range / several figures: a guess
+    const rupees = amounts[0].split(".")[0].replace(/,/g, "").replace(/^0+(?=\d)/, "");
+    if (Number(rupees) === 0) return [value, "low"]; // zero income: a claim to check, not a figure to accept
     return [rupees, "high"];
   }
 
