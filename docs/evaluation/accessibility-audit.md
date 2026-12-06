@@ -93,9 +93,23 @@ announced with the expected names and roles, and nothing audible blocked the jou
 This is the screen-reader listen that axe and the keyboard tests cannot make: they check
 the DOM, this checks what a person hears.
 
-It does not close the screen-reader row on its own. VoiceOver has not been heard yet, and
-it is a separate engine with a different rotor and announcement order. The operating-system
-file picker is also still listed separately below.
+Two further checks were made in the same session.
+
+- **Error announcement.** With the API container stopped, `/vault` announced the vault
+  error ("Could not load your vault. Sign in and try again.") unprompted, without a focus
+  move, so the failure is heard and not just drawn. After `docker compose … start backend`
+  the same route loaded normally on the next attempt, and the same route was also walked
+  with the API up to confirm the success path announces as before. This is the audible
+  counterpart of the recovery spec's aborted-request case.
+- **Operating-system file picker.** Driven with the keyboard alone: Space on the file
+  control opened the Windows Open dialog, Tab and typing reached the file, Enter selected
+  it, focus returned to the page, the chosen filename was announced before Upload, and the
+  stored document was then announced as "Ready". The native dialog is outside the browser
+  and cannot be scripted, so a person doing it by keyboard is the evidence.
+
+That closes the picker row below. VoiceOver is the one remaining gap: there is no macOS
+hardware available to the owner, so it is recorded as a dated exception rather than left
+silently missing.
 
 ## Findings
 
@@ -156,18 +170,18 @@ AA failure.
 
 | Item | Criterion | Why it is manual | Owner | Expiry |
 |---|---|---|---|---|
-| Operating-system file picker | 2.1.1 | The native picker is outside the browser; the labelled input and the upload/attach buttons are keyboard-driven, but choosing the file is injected in the test | Owner | Before G4 |
-| Screen-reader pass with VoiceOver | 1.3.1, 4.1.2 | Requires a human listening; the NVDA pass was recorded 6 December 2026 (above), VoiceOver has not been heard | Owner | Before G4 |
+| VoiceOver listen (all eleven routes) | 1.3.1, 4.1.2 | No macOS hardware available to the owner, so the Safari/VoiceOver engine cannot be heard; the DOM roles are verified by axe and the NVDA listen covers the same journey on Chromium | Owner | Before G4 |
 | Thicker visible focus ring (F6) | 2.4.7 already passes | The default outline works; a project-wide ring is a design improvement | Owner | Next design pass |
 | Dark theme | 1.4.3 / 1.4.6 | There is no dark theme in this build; the old block was removed because it failed contrast | Owner | Next design pass |
 
 ## What this audit does not cover
 
 The table above is the authoritative list of manual gates; it is repeated here only so a
-reader who skips to this heading still sees it. Print rendering, text spacing and in-session
-error recovery are no longer on it: the 6 December addenda exercise them in Chromium. A cold
-load with no network (an offline shell) stays out of scope. Low-bandwidth timings are a
-separate document: `low-bandwidth-matrix.md`.
+reader who skips to this heading still sees it. Print rendering, text spacing, in-session
+error recovery, the NVDA listen and the native OS picker are no longer on it: the 6 December
+addenda and manual pass cover them. The VoiceOver listen is the one recorded exception, for
+lack of macOS hardware. A cold load with no network (an offline shell) stays out of scope.
+Low-bandwidth timings are a separate document: `low-bandwidth-matrix.md`.
 
 ## Verdict against the recorded bar
 
@@ -183,13 +197,14 @@ tested routes:
 - Recovery: a failed upload, packet load and draft load each surface a plain-language
   `role="alert"` message and recover without a reload or lost work; a request that never
   answers ends in the same plain-language alert after the 30 s timeout.
-- Screen reader: NVDA 2026.3.2 announced the primary journey correctly on 6 December 2026;
-  VoiceOver is still to be recorded.
+- Screen reader: NVDA 2026.3.2 announced the primary journey and the vault error alert
+  correctly on 6 December 2026, and the native picker was driven with the keyboard alone.
+  VoiceOver is unreviewed (no macOS hardware) and is recorded as a dated exception.
 
-This is enough to claim the automated, keyboard, reflow, print, text-spacing, recovery and
-NVDA evidence above. It is **not** a claim of full WCAG 2.2 AA conformance: the VoiceOver
-listen and the OS-picker journey remain manual, and F6 remains an improvement rather than a
-failure.
+This is enough to claim the automated, keyboard, reflow, print, text-spacing, recovery,
+NVDA and native-picker evidence above. It is **not** a claim of full WCAG 2.2 AA
+conformance: VoiceOver has not been heard and is recorded as an exception with an expiry,
+and F6 remains an improvement rather than a failure.
 
 ## Reproduce
 
