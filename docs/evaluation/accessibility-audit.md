@@ -1,7 +1,7 @@
 # Accessibility audit (WP11)
 
 Date: 4 December 2026; print, text-spacing, long-string and offline/error-recovery
-checks added 6 December 2026.
+checks added 6 December 2026, plus the NVDA manual pass on the same day.
 Scope: `apps/web` on `main` at `81a37c6` plus the changes in this branch, against the
 API on `http://localhost:8000`. The print and text-spacing checks use a mocked packet
 response and a production build, so they need no API process; the offline-recovery check
@@ -84,6 +84,19 @@ build does not have and 1B does not claim.
 This closes the offline/error-recovery item that was open against 1B. It does not replace
 the screen-reader listen or the native OS file-picker check.
 
+## 6 December 2026 manual pass — NVDA
+
+Owner-run listen on Windows with NVDA 2026.3.2 against the compose demo stack
+(`http://localhost:3000`, Chromium). The signed-in journey — sign-in, vault consent and
+upload, profile promotion and confirmation, applications, draft, locker and packet — was
+announced with the expected names and roles, and nothing audible blocked the journey.
+This is the screen-reader listen that axe and the keyboard tests cannot make: they check
+the DOM, this checks what a person hears.
+
+It does not close the screen-reader row on its own. VoiceOver has not been heard yet, and
+it is a separate engine with a different rotor and announcement order. The operating-system
+file picker is also still listed separately below.
+
 ## Findings
 
 ### F1 — Dark mode made text unreadable (resolved)
@@ -144,7 +157,7 @@ AA failure.
 | Item | Criterion | Why it is manual | Owner | Expiry |
 |---|---|---|---|---|
 | Operating-system file picker | 2.1.1 | The native picker is outside the browser; the labelled input and the upload/attach buttons are keyboard-driven, but choosing the file is injected in the test | Owner | Before G4 |
-| Screen-reader pass with NVDA and VoiceOver | 1.3.1, 4.1.2 | Requires a human listening to the announcements; the DOM roles are verified, not heard | Owner | Before G4 |
+| Screen-reader pass with VoiceOver | 1.3.1, 4.1.2 | Requires a human listening; the NVDA pass was recorded 6 December 2026 (above), VoiceOver has not been heard | Owner | Before G4 |
 | Thicker visible focus ring (F6) | 2.4.7 already passes | The default outline works; a project-wide ring is a design improvement | Owner | Next design pass |
 | Dark theme | 1.4.3 / 1.4.6 | There is no dark theme in this build; the old block was removed because it failed contrast | Owner | Next design pass |
 
@@ -170,10 +183,12 @@ tested routes:
 - Recovery: a failed upload, packet load and draft load each surface a plain-language
   `role="alert"` message and recover without a reload or lost work; a request that never
   answers ends in the same plain-language alert after the 30 s timeout.
+- Screen reader: NVDA 2026.3.2 announced the primary journey correctly on 6 December 2026;
+  VoiceOver is still to be recorded.
 
-This is enough to claim the automated, keyboard, reflow, print, text-spacing and recovery
-evidence above. It is **not** a claim of full WCAG 2.2 AA conformance: the screen-reader
-pass and the OS-picker journey remain manual, and F6 remains an improvement rather than a
+This is enough to claim the automated, keyboard, reflow, print, text-spacing, recovery and
+NVDA evidence above. It is **not** a claim of full WCAG 2.2 AA conformance: the VoiceOver
+listen and the OS-picker journey remain manual, and F6 remains an improvement rather than a
 failure.
 
 ## Reproduce
