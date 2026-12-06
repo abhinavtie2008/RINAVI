@@ -176,6 +176,38 @@ def test_leading_byte_order_mark_does_not_hide_the_first_field() -> None:
     ]
 
 
+def test_common_label_variants_are_recognised() -> None:
+    text = (
+        "Name of Applicant: Asha Devi\n"
+        "Name of Father: Ram Lal\n"
+        "Sex: Female\n"
+        "Permanent Address: 14 Sample Lane, Delhi\n"
+        "Aadhaar No: 1234 5678 9012\n"
+    )
+
+    found = {c.field_key: (c.value, c.confidence) for c in extract_candidates(text)}
+
+    assert found == {
+        "full_name": ("Asha Devi", "high"),
+        "father_name": ("Ram Lal", "high"),
+        "gender": ("female", "high"),
+        "address": ("14 Sample Lane, Delhi", "high"),
+        "aadhaar_number": ("123456789012", "high"),
+    }
+
+
+def test_label_variants_do_not_loosen_the_existing_patterns() -> None:
+    # Prose that merely contains a label word must still not match.
+    for line in (
+        "Name of the scheme: PM Yojana",
+        "Sex ratio: 940",
+        "Address of the office: Delhi",
+        "Aadhaar Nos: 1",
+        "Not a Name: Asha",
+    ):
+        assert extract_candidates(line + "\n") == [], line
+
+
 def test_income_with_paise_keeps_rupees_only() -> None:
     # Stripping every non-digit turned "120,000.00" into twelve million rupees.
     candidates = extract_candidates("Annual Income: Rs 120,000.00\n")
