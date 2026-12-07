@@ -5,6 +5,7 @@
 //   2. extraction.py regexes -> docs/assets/js/extract.js  rule text must match
 //   3. extraction behaviour  -> both implementations run the same fixtures; results must match
 //   4. docs/assets/js/core.js -> the five promises the trust page makes (D8), asserted below
+//   5. docs/assets/js/pages.js, ui.js -> visitor-supplied text is escaped in the HTML (check_demo_escaping.mjs)
 //
 // Usage (from anywhere): node scripts/check_demo_sync.mjs
 // Needs Python 3.10+ for step 3 (PYTHON=... to choose one). It stubs pypdf, so no install is needed.
@@ -18,6 +19,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { runEscapingChecks } from "./check_demo_escaping.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXTRACTION_PY = path.join(root, "backend/app/modules/documents/extraction.py");
@@ -456,6 +458,10 @@ check("trust page 5: an Aadhaar line never reaches profile, draft, packet or aud
     assert.ok(!serialized.includes(AADHAAR_DIGITS), `${name} carries the Aadhaar digits`);
   }
 });
+
+// ------------------------------------------------- 5. escaping in the demo's HTML
+// The pages are built as HTML strings, so anything a visitor types must be escaped on the way in.
+runEscapingChecks(check, root);
 
 if (failures.length) {
   console.error(`\n${failures.length} check(s) failed. The demo under docs/ has drifted from the code it copies.`);
