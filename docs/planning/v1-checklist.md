@@ -28,7 +28,7 @@ Status legend:
 
 ## Final V1 plan at a glance
 
-**What V1 is:** nine backend modules (`identity`, `consent`, `vault`, `documents`, `profile`, `catalog`, `applications`, `locker`, `audit`), one service pack (e-District income certificate), a Next.js PWA, and Assist-only preparation — the citizen always submits on the official portal.
+**What V1 is:** nine backend modules (`identity`, `consent`, `vault`, `documents`, `profile`, `catalog`, `applications`, `locker`, `audit`), one service pack (e-District income certificate), a Next.js web app (no web manifest or service worker, so not installable and not usable offline), and Assist-only preparation — the citizen always submits on the official portal.
 
 **Where it stands:** code-complete V1 plus the security-hardening batch is reached, and Track B is closed — the WP4–WP7 build, the cleanup train, the checklist snapshot, item 8, the six hardening PRs, PostgreSQL parity (#64), the containerized demo (#65) and the 2026-11-19 train (#67–#73: the PDF deadline, apostrophe-friendly reading, ungated draft deletion with its consent-gate affordance, the docker and manual-e2e CI jobs, a browser journey and the WP2 paperwork) are merged and green (**280 backend / 55 web** across 14 files, `main` @ `ac8aa27`). Next is the hosted-pilot gate (host selection, deploy config), blocked on the WP2 gates; inside WP2 only the external qualified legal review remains.
 
