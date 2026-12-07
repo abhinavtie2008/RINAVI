@@ -15,7 +15,7 @@ pilot** described by the eight documents in this folder, plus the Hindi comprehe
 this page states what we need you to decide. Not legal advice.
 
 **Scope.** Assist-only income-certificate assistant: nine backend modules, one
-service pack, a Next.js PWA — RINAVI prepares, the citizen submits on the official
+service pack, a Next.js web app — RINAVI prepares, the citizen submits on the official
 portal. Synthetic `SPECIMEN` documents only: no real Aadhaar, no portal
 credentials, no mobile numbers. One machine, loopback ports, an unencrypted
 database with encrypted document files, no host chosen, **no portal access at
