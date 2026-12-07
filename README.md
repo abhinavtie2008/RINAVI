@@ -34,7 +34,7 @@ policy, not a missing feature.
 
 ## Layout
 
-- `apps/web` — Next.js PWA (TypeScript)
+- `apps/web` — Next.js web app (TypeScript); responsive and tested on a slow connection, but not yet an installable PWA (no web manifest or service worker, so it needs a connection to load)
 - `backend` — FastAPI modular monolith (Python)
 - `catalog` — versioned, source-linked service definitions and form templates
 - `infra/compose` — one-command local demo (PostgreSQL, backend, web) with Redis provisioned for the future shared rate-limit backend (object storage is not wired yet)
