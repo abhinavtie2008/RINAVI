@@ -30,12 +30,12 @@ explicitly delete, and no sweep that catches leftovers. Those gaps are listed in
 | Store | What it holds | Retention | How it ends |
 |---|---|---|---|
 | `users` | Email, display name | Until account deletion | `DELETE /auth/account` deletes the row |
-| `sessions` | Session token hash, expiry | 7 days from issue (`session_ttl_hours = 168`); 4 hours for a session created from a pilot invite (`pilot_session_ttl_hours`) | Rejected after `expires_at`; sign-out sets `revoked_at`; rows removed with the account, or earlier by the manual `scripts/sweep_sessions.py` |
-| `pilot_invites` (pilot only) | Session label, invite token hash, expiry, consumed/revoked timestamps, synthetic user link | 15 minutes; removed with the synthetic user's account, including an unconsumed invite for the same label | Rejected after expiry, use or revocation; explicit delete by label plus cascade with the user; table removed at pilot close-out |
+| `sessions` | Session token hash, expiry | 7 days from issue (`session_ttl_hours = 168`); 4 hours for a session created from a pilot invite (`pilot_session_ttl_hours`) | Rejected after `expires_at`; sign-out sets `revoked_at`; rows removed with the account, or earlier by `scripts/run_retention.py` (or the narrower `scripts/sweep_sessions.py`) |
+| `pilot_invites` (pilot only) | Session label, invite token hash, expiry, consumed/revoked timestamps, synthetic user link | 15 minutes; removed with the synthetic user's account, including an unconsumed invite for the same label | Rejected after expiry, use or revocation; explicit delete by label plus cascade with the user; an unused expired or revoked invite is also removed by `scripts/run_retention.py`; table removed at pilot close-out |
 | `credentials` | Passkey public key, sign counter | Until account deletion | Cascade with the user |
 | `consent_records` | Purpose, policy version, granted/withdrawn timestamps | Until account deletion | Cascade with the user; withdrawal sets `withdrawn_at` and keeps the row as proof |
 | `documents` | Filename, type, size, status, classification | Until the document or the account is deleted | `DELETE /vault/documents/{id}`; cascade with the user |
-| document blob | The uploaded bytes, as AES-GCM ciphertext while a key is configured | Same as its `documents` row | File removed **before** the row; a failed unlink returns 503 and keeps both, so the citizen can retry |
+| document blob | The uploaded bytes, as AES-GCM ciphertext while a key is configured | Same as its `documents` row | File removed **before** the row; a failed unlink returns 503 and keeps both, so the citizen can retry. A file left with no row (a crash between unlink and commit, a failed purge) is removed by `scripts/run_retention.py` after a grace period |
 | `extracted_fields` | Field values read from a document | Same as the document | Cascade on document delete |
 | `profile_values` | Name, address, income, date of birth, gender, father's name | Until the value or the account is deleted | Cascade with the user; `DELETE /profile/values/{id}` hard-deletes a value in any status, and `DELETE /profile/values` erases every value; neither is consent-gated. `POST /profile/values/{id}/reject` remains for non-confirmed values |
 | `application_drafts` | Draft values, evidence links, declaration flag | Until the draft or the account is deleted | `DELETE /applications/drafts/{id}`, or `DELETE /applications/drafts` for all of them; both are ungated, so they also work after `applications.preparation` is withdrawn; cascade with the user |
@@ -140,17 +140,31 @@ script is built against them:
 - Expired and revoked rows stay until the account is deleted or an operator runs
   `scripts/sweep_sessions.py`, which deletes exactly those rows (not live
   sessions, accounts or audit events) and prints the counts; `--dry-run` counts
-  without deleting. It is manual: nothing runs it on a schedule. Each row is a
-  SHA-256 hash and two timestamps, so the volume is small; the privacy exposure
-  is minimal, but the rows are still personal data linked to a user id.
-- How long audit rows are kept is a separate policy decision that the sweep
-  does not make; it never touches them.
+  without deleting. Each row is a SHA-256 hash and two timestamps, so the
+  volume is small; the privacy exposure is minimal, but the rows are still
+  personal data linked to a user id.
+- `scripts/run_retention.py` is the one command for the whole pass: the same
+  session sweep, plus pilot invites that were never used and are expired or
+  revoked, plus orphaned blobs (a file under the storage directory with no
+  `documents` row, older than a grace period of 60 minutes by default and never
+  under 5, because an upload writes its file before its row commits). It
+  prints a count for each step, `--dry-run` reports the same numbers and
+  deletes nothing, and it is safe to run twice. It never deletes a document
+  row whose file is missing (it counts them), a used invite (it goes with its
+  account), a live session, or a file that is not `<user uuid>/<document
+  uuid>.bin`. It is still run by an operator or a scheduler (cron, a systemd
+  timer); nothing in the app starts it.
+- How long audit rows are kept is a separate policy decision. The runner never
+  touches them unless `--audit-older-than-days N` is given; that option is
+  there for the day the owner sets a period, leaves one
+  `retention.audit_pruned` event (count and cutoff only) behind, and also
+  obeys `--dry-run`. Nothing is scheduled with it today.
 
 ## 5. Gaps, owners and reopen triggers
 
 | Gap | Consequence | Owner |
 |---|---|---|
-| No retention scheduler (the between-session wipe and the session sweep are manual) | Old audit rows and any orphaned blob stay until an operator wipes or retries; expired and revoked sessions stay until `scripts/sweep_sessions.py` is run | Item 68 (readiness ledger item 6) |
+| Retention is a command, not a schedule (`scripts/run_retention.py`; the between-session wipe is manual) | Dead sessions, unused invites and orphaned blobs are removed when an operator or a scheduler runs it, not by the app; audit rows stay until the owner sets a period | Item 68 (readiness ledger item 6) |
 | A failed delete keeps file and row together | Nothing is orphaned, but nothing is reclaimed either, until someone retries | Accepted; documented behaviour, 503 + retry |
 | No bulk delete for a subset of cases or profile values | Per-record deletion exists, and each collection route clears all of them; clearing a subset means repeating the per-record request | 2A; accepted for the pilot |
 | The wipe script keeps key material and audit rows | Close-out still needs runbook §6 step 3 done manually, in order | Pilot operations (runbook §6) |
