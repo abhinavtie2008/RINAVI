@@ -52,7 +52,7 @@ parsed out of those documents, is still plaintext.
 | Table | Holds | Personal data | Retention |
 |---|---|---|---|
 | `users` | `email` (320), `display_name` (120), `created_at` | Email identifies the person; display name is self-declared | Until account deletion; deleted with the row |
-| `sessions` | `token_hash` (SHA-256 of the cookie token), `created_at`, `expires_at`, `revoked_at` | Pseudonymous; links to `user_id` | Rejected after `expires_at` (7 days; 4 hours for a session created from a pilot invite); expired and revoked rows are removed by the manual `scripts/sweep_sessions.py`, or with the account |
+| `sessions` | `token_hash` (SHA-256 of the cookie token), `created_at`, `expires_at`, `revoked_at` | Pseudonymous; links to `user_id` | Rejected after `expires_at` (7 days; 4 hours for a session created from a pilot invite); expired and revoked rows are removed by `scripts/run_retention.py` (or the narrower `scripts/sweep_sessions.py`) when an operator runs it, or with the account |
 | `credentials` | `credential_id`, `public_key`, `sign_count` | Passkey public key only; no private key ever reaches the server | Until account deletion |
 | `pilot_invites` (pilot only) | `label` (session code), `token_hash` (SHA-256), `created_at`, `expires_at`, `consumed_at`, `revoked_at`, `user_id` | Pseudonymous: the label names a session, not a person; the link to `user_id` is created only when the invite is consumed; no email is typed by the participant | 15-minute TTL; rejected after expiry, use or revocation; deleted with the synthetic user at session wipe, including any unconsumed invite for that label; the table is removed at pilot close-out |
 
@@ -268,7 +268,7 @@ surprise found here for the first time.
 | The database is plaintext on local disk; blobs are ciphertext with the key on the same host | Anyone with the disk has the profile, drafts and parsed values; a whole-machine compromise gets the key too | Item 64 residual, accepted for synthetic only |
 | An Aadhaar line is still recognisable, and the number is still in the blob | The fact and the location of the line survive; the digits survive in the uploaded bytes | Item 35 residual; the extracted value itself is `[REDACTED]` |
 | Export returns only `user` + `consent_records` | A citizen cannot take documents or profile values with them | Item 65, accepted for the pilot |
-| No automatic retention sweep, session sweep, or audit sweep (the between-session wipe is manual; `scripts/sweep_sessions.py` clears expired and revoked sessions on demand) | Old audit rows and orphaned files accumulate until an operator wipes or retries; dead sessions stay until the sweep is run | Item 68 |
+| No scheduled retention (the between-session wipe is manual; `scripts/run_retention.py` clears dead sessions, unused invites and orphaned blobs on demand, and audit rows only with an explicit period) | Nothing runs it unless an operator or a scheduler does; audit rows accumulate until the owner sets a period | Item 68 |
 | Case and profile erasure is per record or all-at-once | Clearing a subset means deleting records one at a time; there is no filtered bulk delete beyond each collection route | 2A, accepted for the pilot |
 | Backup, once G7 passes, is manual and only covers clean points | A mid-session disk failure loses that session; the set carries audit rows, not a live account | G7; accepted for synthetic only |
 | Log retention depends on the host | Undefined today | Decide with hosting |
