@@ -51,6 +51,9 @@ services:
       RINAVI_RATE_LIMIT_DEV_SIGNIN: ${RINAVI_RATE_LIMIT_DEV_SIGNIN:-5/minute}
       RINAVI_DATABASE_URL: postgresql+asyncpg://rinavi:rinavi@postgres:5432/rinavi
       RINAVI_STORAGE_DIR: /data/vault
+      # Per-process by default. To count budgets in the Redis service below,
+      # export RINAVI_RATE_LIMIT_STORAGE_URI=redis://redis:6379/0 before `up`.
+      RINAVI_RATE_LIMIT_STORAGE_URI: ${RINAVI_RATE_LIMIT_STORAGE_URI:-memory://}
       # No storage key here, on purpose: the demo runs in development and its
       # uploads are throwaway. Blobs staged in the demo land on disk as
       # plaintext; a pilot deployment sets RINAVI_STORAGE_ENCRYPTION_KEY_FILE,
@@ -67,6 +70,8 @@ services:
       - vault_data:/data/vault
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test:

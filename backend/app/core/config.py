@@ -3,11 +3,15 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 _STORAGE_KEY_BYTES = 32
+# The rate-limit stores this app is built and tested for. limits accepts more
+# (memcached, mongodb, ...), but a typo such as "redi://" would otherwise
+# surface as a stack trace on the first request instead of at startup.
+_RATE_LIMIT_STORE_SCHEMES = frozenset({"memory", "redis", "rediss", "redis+unix"})
 
 
 def _decode_storage_key(raw: str, source: str) -> bytes:
@@ -96,8 +100,9 @@ class Settings(BaseSettings):
     rate_limit_document_content: str = "100/hour"
     rate_limit_export: str = "20/hour"
     # memory:// is per-process. Set a shared backend (for example
-    # redis://localhost:6379/0 after installing the `redis` extra) when
-    # running more than one worker or instance.
+    # redis://redis:6379/0, or rediss:// for TLS) when running more than one
+    # worker or instance. A Redis password belongs in this URI and nowhere in
+    # a log: validation errors never echo it (hide_input_in_errors above).
     rate_limit_storage_uri: str = "memory://"
     # Only enable behind a trusted reverse proxy that overwrites
     # X-Forwarded-For; otherwise clients can spoof their rate-limit key.
@@ -121,6 +126,17 @@ class Settings(BaseSettings):
                 ) from exc
             return _decode_storage_key(raw, "RINAVI_STORAGE_ENCRYPTION_KEY_FILE")
         return None
+
+    @field_validator("rate_limit_storage_uri")
+    @classmethod
+    def _supported_rate_limit_store(cls, value: str) -> str:
+        scheme, separator, _ = value.partition("://")
+        if not separator or scheme.lower() not in _RATE_LIMIT_STORE_SCHEMES:
+            raise ValueError(
+                "rate_limit_storage_uri must start with one of "
+                + ", ".join(f"{s}://" for s in sorted(_RATE_LIMIT_STORE_SCHEMES))
+            )
+        return value
 
     @model_validator(mode="after")
     def _reject_unsafe_production(self) -> "Settings":
