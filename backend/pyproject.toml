@@ -29,12 +29,14 @@ dependencies = [
     # the version the suite runs against; cap before 0.2 and re-verify these
     # two APIs before widening the range.
     "slowapi>=0.1.9,<0.2",
+    # The shared rate-limit store (RINAVI_RATE_LIMIT_STORAGE_URI=redis://...).
+    # A core dependency, not an extra: the Docker image installs from the
+    # hashed lock without extras, so an extra would leave the image unable to
+    # use the store it is configured for. The default stays memory://.
+    "redis>=5.0",
 ]
 
 [project.optional-dependencies]
-redis = [
-    "redis>=5.0",
-]
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
