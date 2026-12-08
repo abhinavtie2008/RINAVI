@@ -4,6 +4,7 @@ import logging
 import pytest
 from httpx import ASGITransport, AsyncClient, Cookies, Response
 
+from app.core import rate_limit
 from app.main import app
 
 API = "/api/v1"
@@ -219,3 +220,46 @@ async def test_document_retry_is_rate_limited_per_session() -> None:
         assert_rate_limited(response)
         retry_after = int(response.headers["retry-after"])
         assert 0 < retry_after
+
+
+def _broken_store(*_args: object, **_kwargs: object) -> None:
+    raise ConnectionError("Error 111 connecting to redis.internal:6379. secret-marker")
+
+
+async def test_an_unreachable_rate_limit_store_fails_closed(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # With a shared store (redis://) an outage must not switch the budgets off,
+    # and must not surface as a 500 with a stack trace either.
+    monkeypatch.setattr(rate_limit, "sync_check_limits", _broken_store)
+    async with make_client() as client:
+        with caplog.at_level(logging.ERROR, logger=rate_limit.logger.name):
+            response = await client.post(
+                f"{API}/auth/dev-signin", json={"email": "citizen@example.com"}
+            )
+    assert response.status_code == 503
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["retry-after"] == "5"
+    assert response.json() == {
+        "detail": "Service temporarily unavailable; please try again shortly"
+    }
+    assert "redis.internal" not in response.text
+    assert "secret-marker" not in response.text
+    assert any("rate-limit store unavailable" in r.getMessage() for r in caplog.records)
+
+
+async def test_health_probe_does_not_depend_on_the_rate_limit_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(rate_limit, "sync_check_limits", _broken_store)
+    async with make_client() as client:
+        response = await client.get(f"{API}/health")
+    assert response.status_code == 200
+
+
+async def test_an_application_error_is_not_reported_as_a_store_outage() -> None:
+    # Only the budget checks are inside the fail-closed branch: a bug in a
+    # route keeps its own status instead of being relabelled 503.
+    async with make_client() as client:
+        response = await client.get(f"{API}/no-such-route")
+    assert response.status_code == 404

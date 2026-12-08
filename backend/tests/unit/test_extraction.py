@@ -259,6 +259,40 @@ def test_income_with_several_amounts_is_low_confidence() -> None:
         assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
 
 
+def test_decimal_digits_of_other_scripts_normalise_like_ascii() -> None:
+    # \\d and int() read every script's decimal digits, so Devanagari figures on a
+    # Hindi-numeral certificate normalise exactly like ASCII ones. The demo's JS
+    # port mirrors this and scripts/check_demo_sync.mjs runs both on the same lines.
+    text = (
+        "Annual Income: \u20b9 \u0967,\u0968\u0966,\u0966\u0966\u0966\n"
+        "Date of Birth: \u0966\u0967/\u0966\u0967/\u0967\u096f\u096f\u0966\n"
+    )
+
+    found = {c.field_key: (c.value, c.confidence) for c in extract_candidates(text)}
+
+    assert found == {
+        "annual_income": ("120000", "high"),
+        "date_of_birth": ("1990-01-01", "high"),
+    }
+
+
+def test_other_script_digits_keep_the_same_rules_as_ascii() -> None:
+    # An impossible date, a range and a zero are as low confidence in Devanagari as in ASCII,
+    # and the raw text is what is kept for review.
+    for field, raw in (
+        ("date_of_birth", "\u0969\u0967/\u0966\u0968/\u0968\u0966\u0966\u0966"),
+        (
+            "annual_income",
+            "\u0967,\u0968\u0966,\u0966\u0966\u0966 or \u096e\u0966,\u0966\u0966\u0966",
+        ),
+        ("annual_income", "\u0966"),
+    ):
+        label = "Date of Birth" if field == "date_of_birth" else "Annual Income"
+        candidates = extract_candidates(f"{label}: {raw}\n")
+
+        assert [(c.value, c.confidence) for c in candidates] == [(raw, "low")], raw
+
+
 def test_zero_income_is_low_confidence() -> None:
     # "0" parses as digits but is as likely a blank or placeholder as a true
     # statement, so it must go to the participant instead of passing as certain.

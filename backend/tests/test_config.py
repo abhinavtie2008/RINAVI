@@ -214,3 +214,36 @@ def test_invalid_storage_key_is_absent_from_validation_text() -> None:
     # errors() is not part of the contract we log, but keep the reminder
     # visible here: the raw input survives in it, so nothing may serialise it.
     assert "input" in caught.value.errors()[0]
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "memory://",
+        "redis://redis:6379/0",
+        "rediss://:a-password@redis.internal:6380/1",
+        "redis+unix:///var/run/redis/redis.sock",
+    ],
+)
+def test_supported_rate_limit_stores_are_accepted(uri: str) -> None:
+    settings = Settings(**_SAFE_PRODUCTION, rate_limit_storage_uri=uri)
+    assert settings.rate_limit_storage_uri == uri
+
+
+def test_rate_limit_store_defaults_to_memory() -> None:
+    # The shared store is opt-in: a single worker is the accepted pilot shape.
+    assert Settings.model_fields["rate_limit_storage_uri"].default == "memory://"
+
+
+@pytest.mark.parametrize(
+    "uri", ["", "redis", "redis:6379", "redi://redis:6379", "memcached://m:11211"]
+)
+def test_unsupported_rate_limit_store_is_refused_at_startup(uri: str) -> None:
+    with pytest.raises(ValidationError, match="rate_limit_storage_uri must start with"):
+        Settings(**_SAFE_PRODUCTION, rate_limit_storage_uri=uri)
+
+
+def test_a_refused_rate_limit_store_never_echoes_its_password() -> None:
+    with pytest.raises(ValidationError) as caught:
+        Settings(**_SAFE_PRODUCTION, rate_limit_storage_uri="rdis://:hunter2@redis/0")
+    assert "hunter2" not in str(caught.value)
