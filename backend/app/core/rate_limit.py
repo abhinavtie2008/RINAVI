@@ -1,5 +1,6 @@
 import hashlib
 import ipaddress
+import logging
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
@@ -12,6 +13,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from app.core.config import get_settings
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 DEV_SIGNIN_LIMIT = settings.rate_limit_dev_signin
 PILOT_INVITE_LIMIT = settings.rate_limit_pilot_invite
@@ -91,6 +93,20 @@ def rate_limit_exceeded_handler(request: Request, exc: Exception) -> Response:
     return response
 
 
+def store_unavailable_response() -> Response:
+    """Answer for a request whose budget could not be checked.
+
+    The limiter fails closed: letting requests through unmetered would switch
+    off the sign-in and upload ceilings exactly when the shared store is down.
+    The body carries nothing about the store (host, port, credentials).
+    """
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "Service temporarily unavailable; please try again shortly"},
+        headers={"Cache-Control": "no-store", "Retry-After": "5"},
+    )
+
+
 class GlobalRateLimitMiddleware(BaseHTTPMiddleware):
     """Apply the global per-IP budget to every request, including routes that
     carry their own per-route decorator (slowapi's stock middleware skips
@@ -108,24 +124,36 @@ class GlobalRateLimitMiddleware(BaseHTTPMiddleware):
         if not limiter.enabled or request.url.path in EXEMPT_PATHS:
             return await call_next(request)
         request.state.rate_limit_limiter = limiter
-        error_response, should_inject_headers = sync_check_limits(
-            limiter, request, None, app
-        )
-        if error_response is not None:
-            return error_response
-        # Captured before the session budget runs, so the response headers
-        # keep describing the ceiling that applied to this request either way.
-        ip_limit = request.state.view_rate_limit
-        if request.cookies.get(settings.cookie_name):
-            request.state.rate_limit_limiter = session_limiter
-            session_error, _ = sync_check_limits(
-                session_limiter, request, None, app
+        # Only the budget checks sit inside this try: an error from the
+        # application itself must not be reported as a rate-limit outage. With
+        # a shared store (redis://) the first thing to fail when it is down is
+        # this check, ahead of any per-route decorator.
+        try:
+            error_response, should_inject_headers = sync_check_limits(
+                limiter, request, None, app
             )
-            # Restored so a per-route limit tripping later in the request is
-            # injected against the limiter that actually counts it.
-            request.state.rate_limit_limiter = limiter
-            if session_error is not None:
-                return session_error
+            if error_response is not None:
+                return error_response
+            # Captured before the session budget runs, so the response headers
+            # keep describing the ceiling that applied to this request either way.
+            ip_limit = request.state.view_rate_limit
+            if request.cookies.get(settings.cookie_name):
+                request.state.rate_limit_limiter = session_limiter
+                session_error, _ = sync_check_limits(
+                    session_limiter, request, None, app
+                )
+                # Restored so a per-route limit tripping later in the request is
+                # injected against the limiter that actually counts it.
+                request.state.rate_limit_limiter = limiter
+                if session_error is not None:
+                    return session_error
+        except Exception as exc:
+            logger.error(
+                "rate-limit store unavailable; refusing the request (%s: %s)",
+                type(exc).__name__,
+                exc,
+            )
+            return store_unavailable_response()
         response = await call_next(request)
         if should_inject_headers:
             response = limiter._inject_headers(response, ip_limit)

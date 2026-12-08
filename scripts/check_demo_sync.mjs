@@ -164,6 +164,19 @@ const fixtures = [
     "0", "Rs 0", "0.00", "Rs 0.50", "000", "007", "abc", "12,34,567", "Rs 1000.50", "about 5000 per year", "", "Rs",
   ].map((v) => `Annual income: ${v}`),
   "Income: 240000",
+  // Decimal digits of other scripts: Python's \d and int() read them, so the demo must too.
+  ...[
+    "\u20b9 \u0967,\u0968\u0966,\u0966\u0966\u0966", "\u0967\u0968\u0966\u0966\u0966\u0966", "\u0966", "\u0967,\u0968\u0966,\u0966\u0966\u0966 or \u096e\u0966,\u0966\u0966\u0966",
+    "\u0967\u0968\u0966\u0966\u0966\u0966 per month", "(\u096b,\u0966\u0966\u0966)", "-\u096b\u0966\u0966\u0966", "Rs \u0967,\u0968\u0966,\u0966\u0966\u0966.\u096b\u0966",
+    "\u09e7\u09e8\u09e6\u09e6\u09e6\u09e6", "\u0be7\u0be8\u0be6\u0be6\u0be6\u0be6", "\u0661\u0662\u0660\u0660\u0660\u0660", "\u06f1\u06f2\u06f0\u06f0\u06f0\u06f0",
+    "\uff11\uff12\uff10\uff10\uff10\uff10", "\u0a67\u0a68\u0a66\u0a66", "\u0ae7\u0ae8\u0ae6", "\u0b67\u0b68\u0b66", "\u0c67\u0c68\u0c66", "\u0ce7\u0ce8\u0ce6", "\u0d67\u0d68\u0d66",
+    "1\u0968\u0966,000", "\u0967\u0968\u0966\u0966\u0966\u0966 lakh",
+  ].map((v) => `Annual Income: ${v}`),
+  ...[
+    "\u0966\u0967/\u0966\u0967/\u0967\u096f\u096f\u0966", "\u0967\u096f\u096f\u0966-\u0966\u0967-\u0966\u0967", "\u0969\u0967/\u0966\u0968/\u0968\u0966\u0966\u0966",
+    "\u0968\u096f/\u0966\u0968/\u0968\u0966\u0966\u0966", "\u0968\u096f/\u0966\u0968/\u0967\u096f\u0966\u0966", "01/\u0966\u0967/1990", "\u09e6\u09e7-\u09e6\u09e7-\u09e7\u09ef\u09ef\u09e6",
+    "\u0966\u0966\u0966\u0967-\u0966\u0967-\u0966\u0967", "\u0966\u0966\u0966\u0966-\u0966\u0967-\u0966\u0967",
+  ].map((d) => `Date of Birth: ${d}`),
   "Address: House 12, Gali 4, Block B\nSector 7, Rohini, New Delhi 110085\nAnnual Income: Rs 1,20,000",
   "Address: 14, Nehru Colony\nGender: Female\nAddress-like prose without digits or commas",
   "Address: 1 A Road\n2 B Road\n3 C Road\n4 D Road\n\n5 E Road",

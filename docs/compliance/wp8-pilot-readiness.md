@@ -99,8 +99,13 @@ unowned gaps.
 4. **Rate-limit storage is per-process.** `rate_limit_storage_uri` defaults to
    `memory://`, so with more than one worker each process keeps its own counters
    and the effective budget multiplies. The gate assumes a **single worker**.
-   This reopens on multi-worker or autoscaling, which requires a shared backend
-   (`redis://`, `redis` extra already declared).
+   This reopens on multi-worker or autoscaling, which requires a shared backend.
+   The code path is built: set `RINAVI_RATE_LIMIT_STORAGE_URI` to a `redis://`
+   (or `rediss://`) URI and every worker counts against one store; the `redis`
+   client is in the hashed lock. A malformed URI stops startup, and an
+   unreachable store answers `503` (the budgets fail closed) rather than
+   letting requests through unmetered. The default is still `memory://`; nothing
+   changes until the variable is set.
 5. **Aadhaar was stored and displayed; A1 cleared the propagation.** PR #52
    filters every API path, omits restricted bindings from new draft snapshots,
    rejects field updates for a restricted binding, and deletes legacy
