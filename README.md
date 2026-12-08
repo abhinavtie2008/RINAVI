@@ -37,7 +37,7 @@ policy, not a missing feature.
 - `apps/web` — Next.js web app (TypeScript); responsive and tested on a slow connection, but not yet an installable PWA (no web manifest or service worker, so it needs a connection to load)
 - `backend` — FastAPI modular monolith (Python)
 - `catalog` — versioned, source-linked service definitions and form templates
-- `infra/compose` — one-command local demo (PostgreSQL, backend, web) with Redis provisioned for the future shared rate-limit backend (object storage is not wired yet)
+- `infra/compose` — one-command local demo (PostgreSQL, backend, web) with a Redis service for the shared rate-limit store (opt-in: export `RINAVI_RATE_LIMIT_STORAGE_URI=redis://redis:6379/0` before `up`; the default is per-process `memory://`) (object storage is not wired yet)
 - `docs` — architecture decision records, compliance, evaluation, handbook, and a static demo of the web UI (see `docs/README.md`)
 - `scripts` — bootstrap, dev, and check commands
 
