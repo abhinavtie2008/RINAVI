@@ -27,6 +27,10 @@ os.environ["RINAVI_STORAGE_DIR"] = _STORAGE_DIR
 os.environ["RINAVI_ENVIRONMENT"] = "test"
 # Integration tests sign in through the dev-signin route; it is opt-in.
 os.environ["RINAVI_DEV_SIGNIN_ENABLED"] = "true"
+# Most tests patch the PDF parser or its limits in-process, which a child
+# process cannot see. The child-process path (the production default) is
+# exercised by tests/integration/test_pdf_isolation.py, which turns it on.
+os.environ["RINAVI_PDF_PARSE_ISOLATED"] = "false"
 atexit.register(shutil.rmtree, _tmp, ignore_errors=True)
 
 

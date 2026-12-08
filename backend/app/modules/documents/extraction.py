@@ -241,20 +241,18 @@ def extract_text_from_txt(data: bytes) -> str:
 PAGE_LIMIT = 100
 TEXT_LIMIT_CHARS = 2 * 1024 * 1024
 # Bounds how long it may take. The page and text limits cap the work done, not
-# the wall-clock cost of a malformed or adversarial file, and extraction runs
-# inside the request on a single worker. Checked between pages, so the answer
-# is the text read so far plus a note rather than a stalled worker.
+# the wall-clock cost of a malformed or adversarial file. This deadline is
+# checked between pages, so a slow document returns the text read so far plus a
+# note rather than nothing.
 #
-# The soft bound is an accepted risk, not an oversight: pypdf cannot be
-# interrupted mid-page, so one hostile page can outlast the deadline on the
-# single worker. Accepted for the supervised synthetic pilot (checklist item 33,
-# decision D3 of 2026-11-24, wp8 gap 6), and
-# tests/unit/test_pdf_parse_deadline.py pins the current behaviour so the
-# parser is not rewritten into a hard-kill subprocess without a recorded
-# decision. Reopen when concurrent users, a real document set or a job queue
-# arrive (the wp8 gap-6 trigger); the fix then is a killable subprocess or
-# the queue. Partial-result recovery stays exactly as it is: a hard kill would
-# throw away text a legitimately slow document would have kept.
+# It is the soft half. pypdf cannot be interrupted mid-page, so one hostile page
+# can outlast it. Decision D3 (2026-11-24) accepted that for the supervised
+# synthetic pilot; it is superseded: the upload pipeline now runs this function
+# in a child process (pdf_worker.py) that is killed at PARSE_TIMEOUT_SECONDS plus
+# a grace period and capped in memory, with this deadline still inside the child
+# so legitimate slow documents keep their partial text. The in-process path
+# (RINAVI_PDF_PARSE_ISOLATED=false) keeps only this soft bound.
+# tests/unit/test_pdf_parse_deadline.py pins the soft behaviour.
 PARSE_TIMEOUT_SECONDS = 20.0
 
 
