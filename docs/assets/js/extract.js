@@ -26,6 +26,22 @@
   const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
   const DAY_FIRST_DATE = /^(\d{2})[/-](\d{2})[/-](\d{4})$/;
 
+  // Python's \d matches the decimal digits of every script and int() reads them, so the backend
+  // takes "\u0967\u0968\u0966" (Devanagari) as 120 and a JS \d would not. Mirror that for the scripts
+  // Indian documents use (plus Arabic-Indic and full-width): the value is mapped to ASCII digits
+  // for matching and arithmetic, and the raw text is still what a low-confidence result returns.
+  const DIGIT_ZEROS = [0x0660, 0x06f0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6, 0x0c66, 0x0ce6, 0x0d66, 0xff10];
+  const NON_ASCII_DIGIT = new RegExp(
+    `[${DIGIT_ZEROS.map((z) => `\\u${z.toString(16).padStart(4, "0")}-\\u${(z + 9).toString(16).padStart(4, "0")}`).join("")}]`,
+    "g",
+  );
+  function asciiDigits(text) {
+    return text.replace(NON_ASCII_DIGIT, (ch) => {
+      const code = ch.charCodeAt(0);
+      return String(code - DIGIT_ZEROS.find((z) => code >= z && code <= z + 9));
+    });
+  }
+
   function isoOrRaw(value, y, m, d) {
     const year = Number(y), month = Number(m), day = Number(d);
     // setUTCFullYear keeps years 1 to 99 as written; Date.UTC would read them as 19xx.
@@ -39,9 +55,10 @@
 
   function normDate(raw) {
     const value = raw.trim();
-    let m = ISO_DATE.exec(value);
+    const digits = asciiDigits(value);
+    let m = ISO_DATE.exec(digits);
     if (m) return isoOrRaw(value, m[1], m[2], m[3]);
-    m = DAY_FIRST_DATE.exec(value);
+    m = DAY_FIRST_DATE.exec(digits);
     if (m) return isoOrRaw(value, m[3], m[2], m[1]);
     return [value, "low"];
   }
@@ -52,18 +69,19 @@
   }
 
   function normIncome(raw) {
-    const value = raw.trim();
+    const original = raw.trim();
+    const value = asciiDigits(original); // matched and computed on ASCII digits; `original` is what a low result keeps
     if (SCALE_WORD.test(value) || [PER_PERIOD, PERIOD_ADVERB, PERIOD_SHORT].some((re) => re.test(value))) {
-      return [value, "low"]; // a monthly or daily figure is not the annual income
+      return [original, "low"]; // a monthly or daily figure is not the annual income
     }
     const rest = value.replace(CURRENCY_PREFIX, "").trim();
     if ((value.startsWith("(") && value.endsWith(")")) || rest.startsWith("-") || PAREN_AMOUNT.test(rest)) {
-      return [value, "low"]; // accounting negatives are losses, never income
+      return [original, "low"]; // accounting negatives are losses, never income
     }
     const amounts = value.match(new RegExp(AMOUNT.source, "g")) || [];
-    if (amounts.length !== 1) return [value, "low"]; // none, or a range / several figures: a guess
+    if (amounts.length !== 1) return [original, "low"]; // none, or a range / several figures: a guess
     const rupees = amounts[0].split(".")[0].replace(/,/g, "").replace(/^0+(?=\d)/, "");
-    if (Number(rupees) === 0) return [value, "low"]; // zero income: a claim to check, not a figure to accept
+    if (Number(rupees) === 0) return [original, "low"]; // zero income: a claim to check, not a figure to accept
     return [rupees, "high"];
   }
 
