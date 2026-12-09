@@ -1,7 +1,8 @@
 # Discovery kit — instruments for WP1 (item 82)
 
-**Status:** draft instruments, used in one role-play dry run (2026-12-08); no
-citizen evidence yet. **Date:** 2026-11-24, against `main` @ 71b5023.
+**Status:** draft instruments, used in one AI-drafted synthesis of real
+interviews (2026-12-08); no primary evidence yet. **Date:** 2026-11-24, against
+`main` @ 71b5023.
 **Owner:** the founder runs every session.
 
 Checklist item 82 is one line — *20–30 citizen interviews, service scorecard,
@@ -102,12 +103,13 @@ instrument.
 
 ## Status
 
-The instruments have been used once, on seven simulated role-play records
-(2026-12-08; `../evaluation/discovery-dry-run-2026-12-08.md`). That dry run
-shows the note template yields comparable rows and the fixed vocabulary covers
-most friction once mapped, but it is not evidence and no exit criterion is met
-by it. The first three **real** sessions are still the test: after the third,
-read 05's notes back and ask whether two different facilitators could have
-produced comparable ones. If not, fix the template before session four, and say
-so in the findings report.
+The instruments have been used once, to feed seven AI-drafted group summaries of
+real interviews (2026-12-08; `../evaluation/discovery-synthesis-2026-12-08.md`).
+That synthesis shows the note template yields comparable rows and the fixed
+vocabulary covers most friction once mapped, but it is a secondary record: it
+carries no session counts, consent or measured baseline, so no exit criterion
+is met by it. The first three **primary** session notes are still the test:
+after the third, read 05's notes back and ask whether two different facilitators
+could have produced comparable ones. If not, fix the template before session
+four, and say so in the findings report.
 
