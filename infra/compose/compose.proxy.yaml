@@ -1,0 +1,30 @@
+# Rung 3 reverse proxy as a compose overlay. PREPARED, NOT DEPLOYED.
+#
+#   RINAVI_SITE_ADDRESS=pilot.example.in RINAVI_ACME_EMAIL=ops@example.in \
+#     docker compose -f compose.yaml -f compose.proxy.yaml up -d proxy
+#
+# This publishes ports 80 and 443 to the internet. ADR-0004 forbids that before
+# legal item 83 signs off and a rung-3 host exists; read infra/proxy/README.md
+# first. The overlay assumes the backend and web services are named `backend` and
+# `web` and are not themselves published beyond the host.
+services:
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      RINAVI_SITE_ADDRESS: ${RINAVI_SITE_ADDRESS:?set RINAVI_SITE_ADDRESS to the pilot hostname}
+      RINAVI_ACME_EMAIL: ${RINAVI_ACME_EMAIL:?set RINAVI_ACME_EMAIL to a monitored address}
+    volumes:
+      - ../proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - backend
+      - web
+
+volumes:
+  caddy_data:
+  caddy_config:

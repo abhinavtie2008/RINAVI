@@ -160,7 +160,7 @@ jobs:
               exit 0
             fi
           fi
-          if git diff --name-only "$base" HEAD | grep -Eq '^(backend/|apps/web/|infra/compose/|\.github/workflows/ci\.yml)'; then
+          if git diff --name-only "$base" HEAD | grep -Eq '^(backend/|apps/web/|infra/compose/|infra/proxy/|scripts/check_proxy_config\.py|\.github/workflows/ci\.yml)'; then
             echo "images=true" >> "$GITHUB_OUTPUT"
           else
             echo "images=false" >> "$GITHUB_OUTPUT"
@@ -195,6 +195,21 @@ jobs:
         if: steps.changes.outputs.images == 'true'
         working-directory: infra/compose
         run: docker compose config --quiet
+      # The rung-3 proxy is prepared, not deployed: this checks that it still
+      # parses, that the overlay still composes, and that its timeouts and caps
+      # still match the client and the backend.
+      - name: Validate the reverse proxy config
+        if: steps.changes.outputs.images == 'true'
+        env:
+          RINAVI_SITE_ADDRESS: pilot.example.test
+          RINAVI_ACME_EMAIL: ops@example.test
+        run: |
+          set -euo pipefail
+          python3 scripts/check_proxy_config.py
+          docker compose -f infra/compose/compose.yaml -f infra/compose/compose.proxy.yaml config --quiet
+          docker run --rm -e RINAVI_SITE_ADDRESS -e RINAVI_ACME_EMAIL \
+            -v "$PWD/infra/proxy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 \
+            caddy validate --config /etc/caddy/Caddyfile
       - name: Assert the image contract
         if: steps.changes.outputs.images == 'true'
         run: |
