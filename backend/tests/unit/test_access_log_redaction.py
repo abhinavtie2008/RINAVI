@@ -65,7 +65,7 @@ def test_a_twelve_digit_number_in_the_path_is_redacted(access_log) -> None:
 
 def test_the_status_code_stays_a_number_for_the_formatter(access_log) -> None:
     logger, stream = access_log
-    record_args: list[tuple] = []
+    record_args: list[object] = []
 
     class Capture(logging.Handler):
         def emit(self, record: logging.LogRecord) -> None:
