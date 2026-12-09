@@ -204,6 +204,12 @@ jobs:
           docker run --rm --entrypoint sh rinavi-backend:ci -c \
             'test -x /app/backend/docker-entrypoint.sh && grep -q "alembic upgrade head" /app/backend/docker-entrypoint.sh'
           docker image inspect rinavi-web:ci > /dev/null
+      # The pilot stack is prepared, not deployed: this checks that the file
+      # still resolves to the production posture with loopback-only ports and
+      # required secrets, and refuses to start when one is missing.
+      - name: Validate the pilot compose file
+        if: steps.changes.outputs.images == 'true'
+        run: python3 scripts/check_pilot_compose.py
 
   # The journeys need the whole compose stack, so they do not run on every PR.
   # This gate uses the same predicate as the docker job below: anything that can

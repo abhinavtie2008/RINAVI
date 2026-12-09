@@ -1,0 +1,130 @@
+name: rinavi-pilot
+
+# The pilot deployment as code (runbook §2-§3, ADR-0004). WRITTEN, NOT DEPLOYED:
+# nothing in the repo starts it, and nothing may be internet-reachable before legal
+# item 83 signs off. Writing this file exposes nothing; ports bind to loopback only.
+#
+#   cd infra/compose
+#   cp .env.pilot.example .env.pilot          # fill every value; never commit it
+#   docker compose --env-file .env.pilot -f compose.pilot.yaml up --build -d --wait
+#   python3 ../../scripts/pilot_closed_shape.py http://127.0.0.1:8000
+#
+# What differs from compose.yaml (the demo), and why it is a separate file rather
+# than a few overrides:
+#   * the production posture is fixed here, not left to the environment: dev
+#     sign-in off, invites on, secure cookies, RINAVI_ENVIRONMENT=production (which
+#     the app only accepts with an https origin, a storage key and no /docs);
+#   * every secret and every hostname is required, with no default: the file
+#     refuses to compose with a blank one (`${VAR:?}`);
+#   * the storage key is a mounted secret file, not an environment variable;
+#   * PostgreSQL and Redis publish no port at all;
+#   * its own project name, so `down -v` here never touches the demo's volumes,
+#     and the demo never touches the pilot's.
+# `scripts/check_pilot_compose.py` (run in CI) fails if any of that drifts.
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rinavi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD (hex, from openssl rand -hex 24)}
+      POSTGRES_DB: rinavi
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rinavi -d rinavi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      # Fixed posture. Do not turn these into ${VAR} placeholders.
+      RINAVI_ENVIRONMENT: production
+      RINAVI_DEV_SIGNIN_ENABLED: "false"
+      RINAVI_PILOT_INVITES_ENABLED: "true"
+      RINAVI_COOKIE_SECURE: "true"
+      RINAVI_DATABASE_URL: postgresql+asyncpg://rinavi:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/rinavi
+      RINAVI_STORAGE_DIR: /data/vault
+      RINAVI_STORAGE_ENCRYPTION_KEY_FILE: /run/secrets/rinavi_storage_key
+      # Four values that must change together with the hostname (runbook §3).
+      RINAVI_PILOT_INVITE_BASE_URL: ${RINAVI_PILOT_INVITE_BASE_URL:?set the https origin invites point at}
+      RINAVI_WEBAUTHN_ORIGIN: ${RINAVI_WEBAUTHN_ORIGIN:?set the https web origin}
+      RINAVI_WEBAUTHN_RP_ID: ${RINAVI_WEBAUTHN_RP_ID:?set the host name of the web origin}
+      RINAVI_CORS_ORIGINS: ${RINAVI_CORS_ORIGINS:?set a JSON list holding the web origin}
+      # True only while the tunnel or the proxy is the sole way in.
+      RINAVI_TRUST_PROXY_HEADERS: ${RINAVI_TRUST_PROXY_HEADERS:-false}
+      RINAVI_PILOT_SESSION_TTL_HOURS: ${RINAVI_PILOT_SESSION_TTL_HOURS:-4}
+      # Per-process by default (one worker). redis://redis:6379/0 shares it.
+      RINAVI_RATE_LIMIT_STORAGE_URI: ${RINAVI_RATE_LIMIT_STORAGE_URI:-memory://}
+    secrets:
+      - rinavi_storage_key
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - vault_data:/data/vault
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  web:
+    build:
+      context: ../../apps/web
+      args:
+        # Baked at build time: feeds the API client and the CSP connect-src.
+        # A new hostname needs a rebuild: docker compose build web
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?set the https origin of the API}
+    restart: unless-stopped
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+secrets:
+  rinavi_storage_key:
+    # Base64 of 32 random bytes, outside the repo and outside the vault volume
+    # (a copy goes on the owner-held drive, runbook §11). See .env.pilot.example.
+    file: ${RINAVI_STORAGE_KEY_FILE:?set RINAVI_STORAGE_KEY_FILE to the key file path}
+
+volumes:
+  postgres_data:
+  vault_data:
