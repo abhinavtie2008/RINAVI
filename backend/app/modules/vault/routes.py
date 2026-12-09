@@ -147,6 +147,9 @@ async def delete_document(
     try:
         get_storage().delete(user.id, document.id)
     except OSError as exc:
+        logger.error(
+            "Document erase failed for %s: %s", document.id, exc.__class__.__name__
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Document could not be erased; try again",
