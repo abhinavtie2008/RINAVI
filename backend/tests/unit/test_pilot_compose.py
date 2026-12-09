@@ -8,13 +8,32 @@ import copy
 import importlib.util
 import re
 import shutil
+import subprocess
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-pytestmark = pytest.mark.skipif(shutil.which("docker") is None, reason="docker CLI not installed")
+
+
+def _compose_available() -> bool:
+    """`docker compose version`, not just `docker`: a CLI without the plugin
+    would fail every test rather than skip it."""
+    if shutil.which("docker") is None:
+        return False
+    try:
+        done = subprocess.run(
+            ["docker", "compose", "version"], capture_output=True, timeout=30, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
+
+
+pytestmark = pytest.mark.skipif(
+    not _compose_available(), reason="docker compose is not available"
+)
 
 
 def _script():
@@ -155,3 +174,26 @@ def test_the_example_must_list_every_required_variable(script, tmp_path, monkeyp
     monkeypatch.setattr(script, "EXAMPLE", stripped)
 
     assert any("RINAVI_WEBAUTHN_RP_ID" in p for p in script.check_example_and_ignores())
+
+def test_nothing_starts_the_pilot_stack(script) -> None:
+    assert script.check_nothing_starts_it() == []
+
+
+@pytest.mark.parametrize("where", ["workflow", "demo"])
+def test_the_pilot_stack_cannot_be_started_from_the_repo(script, tmp_path, where) -> None:
+    compose_dir = tmp_path / "infra" / "compose"
+    compose_dir.mkdir(parents=True)
+    demo = compose_dir / "compose.yaml"
+    demo.write_text("services: {}\n")
+    if where == "workflow":
+        workflows = tmp_path / ".github" / "workflows"
+        workflows.mkdir(parents=True)
+        (workflows / "ci.yml").write_text(
+            "run: docker compose -f infra/compose/compose.pilot.yaml up -d\n"
+        )
+    else:
+        demo.write_text("include:\n  - compose.pilot.yaml\n")
+
+    problems = script.check_nothing_starts_it(tmp_path)
+
+    assert any("compose.pilot.yaml" in p or "pilot stack" in p for p in problems), problems

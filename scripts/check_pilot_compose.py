@@ -8,8 +8,9 @@ containers, nothing started) and fails when it would run the pilot with dev sign
 on, a non-production environment, a database or cache published to the host, a port
 bound beyond loopback, a missing secret, or a setting the environment could override.
 It also composes the file with each required value removed and expects a refusal,
-and checks that `.env.pilot.example` names every variable the file requires and that
-the real `.env.pilot` and key directory are git-ignored.
+and checks that `.env.pilot.example` names every variable the file requires, that
+the real `.env.pilot` and key directory are git-ignored, and that no workflow or the
+demo compose file starts the pilot stack (it is prepared, not deployed).
 Exit 0 ok, 1 a check failed, 2 docker is missing or the file cannot be read.
 """
 
@@ -151,6 +152,21 @@ def check_example_and_ignores() -> list[str]:
     return problems
 
 
+def check_nothing_starts_it(root: Path = ROOT) -> list[str]:
+    """Prepared, not deployed: no workflow or the demo compose may start the pilot."""
+    problems = []
+    for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
+        if "compose.pilot.yaml" in path.read_text():
+            problems.append(
+                f"{path.relative_to(root)} references compose.pilot.yaml: "
+                "nothing may start the pilot stack"
+            )
+    demo = root / "infra" / "compose" / "compose.yaml"
+    if demo.exists() and "compose.pilot.yaml" in demo.read_text():
+        problems.append("the demo compose file pulls in the pilot stack")
+    return problems
+
+
 def main() -> int:
     if shutil.which("docker") is None:
         print("docker is not installed: cannot resolve the compose file")
@@ -160,6 +176,7 @@ def main() -> int:
         problems += check_environment_cannot_override()
         problems += check_required_values_are_required()
         problems += check_example_and_ignores()
+        problems += check_nothing_starts_it()
     except (RuntimeError, OSError, ValueError) as exc:
         print(f"cannot check the pilot compose file: {exc}")
         return 2
@@ -167,7 +184,10 @@ def main() -> int:
         print(f"FAIL {problem}")
     if problems:
         return 1
-    print("Pilot compose keeps the production posture, loopback-only ports and required secrets.")
+    print(
+        "Pilot compose keeps the production posture, loopback-only ports and required "
+        "secrets, and nothing starts it."
+    )
     return 0
 
 
