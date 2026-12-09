@@ -162,9 +162,7 @@
     const doc = { id: uid("doc"), original_filename: name, size: meta.size || 0, mime, created_at: now(), text: null };
     // Aadhaar stays on the portal: the number is dropped before anything is stored or shown.
     if (ext === "txt") {
-      doc.text = String(text || "")
-        .slice(0, MAX_TEXT_STORED)
-        .replace(/^(\s*aadhaar(?:\s+number)?\s*:\s*).*$/gim, "$1[not kept by RINAVI]");
+      doc.text = R.scrubStoredText(String(text || "").slice(0, MAX_TEXT_STORED));
     }
     process(doc, ext === "txt" ? doc.text : null);
     const s = state();

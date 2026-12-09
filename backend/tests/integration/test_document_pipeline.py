@@ -110,6 +110,29 @@ async def test_txt_document_is_processed_with_fields() -> None:
         assert "123456789012" not in aadhaar[0].value
 
 
+async def test_an_identifier_line_after_the_address_is_never_stored() -> None:
+    text = (
+        "Applicant Name: Asha Devi\n"
+        "Address: 14 Synthetic Colony\n"
+        "Aadhaar 1234 5678 9012\n"
+        "Annual Income: Rs. 1,20,000\n"
+    )
+    async with make_client() as client:
+        await sign_in(client)
+        await allow_documents(client)
+
+        response = await upload(
+            client, name="income.txt", content=text.encode(), content_type="text/plain"
+        )
+
+        assert response.status_code == 201
+        fields = await client.get(f"{API}/vault/documents/{response.json()['id']}/fields")
+        by_key = {f["field_key"]: f for f in fields.json()}
+        assert by_key["address"]["value"] == "14 Synthetic Colony"
+        for field in fields.json():
+            assert "1234" not in field["value"] and "9012" not in field["value"]
+
+
 async def test_pdf_with_text_layer_is_processed() -> None:
     async with make_client() as client:
         await sign_in(client)
