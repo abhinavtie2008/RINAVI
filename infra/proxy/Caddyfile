@@ -1,0 +1,118 @@
+# Reverse proxy for rung 3 of the pilot hosting ladder (ADR-0004): one public
+# origin in front of the web app and the API. PREPARED, NOT DEPLOYED: nothing in
+# the repo starts it, and nothing may be internet-reachable before legal item 83
+# signs off (see infra/proxy/README.md).
+#
+# One origin on purpose: the session cookie is SameSite=lax, so the web app and
+# the API must be same-site. Everything under /api goes to the backend, the rest
+# to the web app, so NEXT_PUBLIC_API_URL is this site's own https origin and no
+# CORS is involved.
+#
+# The numbers below are tied to the code, and scripts/check_proxy_config.py
+# (run in CI) fails if they drift:
+#   web client request timeout 30 s   (apps/web/src/lib/api.ts REQUEST_TIMEOUT_MS)
+#   web client upload timeout 120 s   (apps/web/src/lib/api.ts UPLOAD_TIMEOUT_MS)
+#   upload cap 10 MiB                 (backend vault/validation.py MAX_UPLOAD_BYTES)
+# A proxy that gives up before the client does turns a slow-but-fine request
+# into an opaque 502/504, so each upstream bound is a few seconds longer than
+# the client's and the backend's own 30 s PDF parse limit.
+
+{
+	# Only the ACME contact; set it before the first start.
+	email {$RINAVI_ACME_EMAIL}
+
+	servers {
+		timeouts {
+			read_header 10s
+			# Time to receive a request body: covers a 10 MiB upload on a slow link.
+			read_body 120s
+			# Time from the request being read to the response being written. It
+			# includes waiting for the backend, so it must outlast the upload bound.
+			write 130s
+			idle 2m
+		}
+	}
+}
+
+{$RINAVI_SITE_ADDRESS} {
+	log {
+		output stdout
+		format filter {
+			wrap json
+			# Never log credentials. (Pilot invite tokens travel in the URL
+			# fragment, which a browser does not send, and in a POST body.)
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+
+	header {
+		# Defaults only: the web app and API already send their own.
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	# Closed in the backend when RINAVI_ENVIRONMENT=production; refused here too
+	# so a misconfigured backend still does not publish them.
+	@closed path /docs /docs/* /redoc /redoc/* /openapi.json /api/v1/auth/dev-signin
+	respond @closed 404
+
+	@upload {
+		method POST
+		path /api/v1/vault/documents
+	}
+
+	handle @upload {
+		# 10 MiB file plus multipart framing.
+		request_body {
+			max_size 11MiB
+		}
+		reverse_proxy backend:8000 {
+			# The backend sees one client address, set here and not appended to
+			# whatever the client sent: RINAVI_TRUST_PROXY_HEADERS=true is only safe
+			# while this proxy is the sole way in.
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 125s
+				read_timeout 125s
+				write_timeout 125s
+			}
+		}
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 1MiB
+		}
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 35s
+				read_timeout 35s
+				write_timeout 35s
+			}
+		}
+	}
+
+	handle {
+		request_body {
+			max_size 1MiB
+		}
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 35s
+				read_timeout 35s
+				write_timeout 35s
+			}
+		}
+	}
+}
