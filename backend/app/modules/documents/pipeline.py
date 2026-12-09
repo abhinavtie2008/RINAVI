@@ -4,6 +4,7 @@ import logging
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.redaction import REDACTED
 from app.modules.documents.extraction import (
     UNSUPPORTED,
@@ -13,6 +14,7 @@ from app.modules.documents.extraction import (
     extract_text_from_txt,
 )
 from app.modules.documents.models import ExtractedField
+from app.modules.documents.pdf_worker import extract_text_isolated
 from app.modules.identity.models import utcnow
 from app.modules.vault.models import Document, DocumentStatus
 from app.modules.vault.storage import StorageBackend, StorageEncryptionError
@@ -20,6 +22,18 @@ from app.modules.vault.storage import StorageBackend, StorageEncryptionError
 logger = logging.getLogger(__name__)
 
 _IMAGE_TYPES = {"image/png", "image/jpeg"}
+
+
+async def _extract_pdf_text(data: bytes) -> tuple[str, str | None]:
+    settings = get_settings()
+    if settings.pdf_parse_isolated:
+        return await extract_text_isolated(
+            data,
+            memory_mb=settings.pdf_parse_memory_mb,
+            max_concurrent=settings.pdf_parse_max_concurrent,
+        )
+    # In-process: a thread, off the event loop, that nothing can stop.
+    return await asyncio.to_thread(extract_text_from_pdf, data)
 
 
 async def process_document(
@@ -51,9 +65,9 @@ async def process_document(
 
     try:
         if document.content_type == "application/pdf":
-            # PDF parsing is CPU work; neither function touches the DB, so it
-            # is safe to run off the event loop.
-            text, note = await asyncio.to_thread(extract_text_from_pdf, data)
+            # PDF parsing is CPU work and runs in a killable child process
+            # (or, when isolation is off, a thread): neither touches the DB.
+            text, note = await _extract_pdf_text(data)
         else:
             text = extract_text_from_txt(data)
             note = None
@@ -70,14 +84,12 @@ async def process_document(
         candidates = extract_candidates(text)
     except Exception as exc:
         # Log the class only: parser exception messages can embed untrusted
-        # document text, which must not reach application logs.
-        logger.error(
-            "Document processing failed for %s: %s",
-            document.id,
-            exc.__class__.__name__,
-        )
+        # document text, which must not reach application logs. An error that
+        # came back from the parser child carries the parser's own class name.
+        reason = getattr(exc, "reported_class", exc.__class__.__name__)
+        logger.error("Document processing failed for %s: %s", document.id, reason)
         document.status = DocumentStatus.NEEDS_ATTENTION
-        document.note = f"extraction_failed: {exc.__class__.__name__}"[:200]
+        document.note = f"extraction_failed: {reason}"[:200]
         await db.flush()
         return
 

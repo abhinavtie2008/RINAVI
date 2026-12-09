@@ -315,10 +315,10 @@ These are not HTTP errors. They appear inside a normal 200 response and must not
 | `ocr_not_configured` | The upload is an image and OCR is not configured. | Use a text PDF or TXT; an image will not yield fields. |
 | `no_text_layer` | The file yielded no extractable text (a PDF scan, or an empty TXT). | Use a text-based PDF or a non-empty TXT. |
 | `no_fields_detected` | Text was read, but no supported labelled fields were found. | Use the expected `Label: value` lines, or enter fields manually where the pack allows. |
-| `extraction_failed: <Class>` | The parser raised; the class is stored, not the raw message. | Try another file; if it repeats with the same class, escalate to engineering. |
+| `extraction_failed: <Class>` | The parser raised, or its child process died (`ParserCrashed`, for example after hitting the memory cap); the class is stored, not the raw message. | Try another file; if it repeats with the same class, escalate to engineering. |
 | `page_limit_exceeded` | More than 100 PDF pages. | Split the PDF. |
 | `text_limit_exceeded` | More than 2,097,152 characters of extracted text (roughly 2 MiB of ASCII). | Split or reduce the document. |
-| `parse_timeout` | PDF parsing exceeded 20 seconds. | Try a smaller or text-based PDF. |
+| `parse_timeout` | PDF parsing exceeded 20 seconds. A slow document keeps the text read so far; a parse that never finishes is killed at 30 seconds and keeps none. | Try a smaller or text-based PDF. |
 
 ## 11. Known gaps and recommendations
 
