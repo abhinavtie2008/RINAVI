@@ -8,7 +8,7 @@ import copy
 import importlib.util
 import re
 import shutil
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -109,7 +109,7 @@ def test_drift_is_caught(script, baseline, mutate, expect) -> None:
 
 
 @pytest.fixture
-def mutant_file(script, monkeypatch: pytest.MonkeyPatch) -> Iterator[callable]:
+def mutant_file(script, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str, str], None]]:
     """Point the script at an edited copy of the compose file (same directory,
     so the relative build contexts still resolve), removed afterwards."""
     made: list[Path] = []
