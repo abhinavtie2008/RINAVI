@@ -32,7 +32,8 @@ the upload cap from `backend/app/modules/vault/validation.py` and the parse limi
 `documents/extraction.py`, and fails if the Caddyfile would give up first, refuse a
 legal upload, accept a large body on the API or web routes, stop overwriting
 `X-Forwarded-For`, or stop refusing the closed paths. CI runs it, validates the Caddyfile
-with `caddy validate`, and checks that the overlay composes. If you change a client
+with `caddy validate`, and checks that the overlay composes; it also fails if a workflow
+or the demo compose would start the proxy. If you change a client
 timeout, the upload cap or the parse limit, the check tells you which proxy number to move.
 
 ## Bringing it up (when the gates allow it)

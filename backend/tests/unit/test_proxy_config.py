@@ -128,3 +128,38 @@ def test_main_exits_one_on_a_failure_and_zero_on_a_pass(tree: Path) -> None:
     assert _script().main(["--root", str(tree)]) == 0
     _edit(tree, CADDY, "write 130s", "write 100s")
     assert _script().main(["--root", str(tree)]) == 1
+
+def test_nothing_starts_the_proxy() -> None:
+    assert _script().check_nothing_starts_it(REPO) == []
+
+
+def _workflow(root: Path, line: str) -> None:
+    directory = root / ".github" / "workflows"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "ci.yml").write_text(line + "\n")
+
+
+def test_a_workflow_that_validates_the_proxy_is_allowed(tmp_path: Path) -> None:
+    _workflow(
+        tmp_path,
+        "run: docker compose -f compose.yaml -f compose.proxy.yaml config --quiet",
+    )
+
+    assert _script().check_nothing_starts_it(tmp_path) == []
+
+
+def test_a_workflow_that_starts_the_proxy_is_caught(tmp_path: Path) -> None:
+    _workflow(
+        tmp_path,
+        "run: docker compose -f compose.yaml -f compose.proxy.yaml up -d proxy",
+    )
+
+    assert any("nothing may start" in p for p in _script().check_nothing_starts_it(tmp_path))
+
+
+def test_a_demo_that_includes_the_proxy_is_caught(tmp_path: Path) -> None:
+    compose = tmp_path / "infra" / "compose"
+    compose.mkdir(parents=True)
+    (compose / "compose.yaml").write_text("include:\n  - compose.proxy.yaml\n")
+
+    assert any("demo compose" in p for p in _script().check_nothing_starts_it(tmp_path))

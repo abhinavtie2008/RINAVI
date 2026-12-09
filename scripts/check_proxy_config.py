@@ -6,7 +6,8 @@
 Reads the web client's request and upload timeouts, the backend's upload cap and
 PDF parse limit, and `infra/proxy/Caddyfile`, and fails when the proxy would give
 up before the client or the backend does, would refuse a legal upload, would let
-the API or web app take a large body, or would stop overwriting X-Forwarded-For.
+the API or web app take a large body, would stop overwriting X-Forwarded-For, or
+would be started by a workflow or the demo compose (it is prepared, not deployed).
 Pure text parsing: it does not need Caddy, so it runs anywhere. CI separately runs
 `caddy validate` for syntax. Exit 0 ok, 1 a check failed, 2 a file is unreadable.
 """
@@ -117,12 +118,32 @@ def check(root: Path) -> list[str]:
     return problems
 
 
+def check_nothing_starts_it(root: Path) -> list[str]:
+    """Prepared, not deployed: CI may validate the overlay, never start it."""
+    problems = []
+    for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            if "compose.proxy.yaml" not in line:
+                continue
+            words = line.split()
+            if "config" not in words or "up" in words or "run" in words:
+                problems.append(
+                    f"{path.relative_to(root)}:{number} uses compose.proxy.yaml outside a "
+                    "config check: nothing may start the proxy"
+                )
+    demo = root / "infra" / "compose" / "compose.yaml"
+    if demo.exists() and "compose.proxy.yaml" in demo.read_text():
+        problems.append("the demo compose file pulls in the proxy overlay")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args(argv)
     try:
         problems = check(args.root)
+        problems += check_nothing_starts_it(args.root)
     except (ValueError, OSError) as exc:
         print(f"cannot read the proxy config: {exc}")
         return 2
@@ -130,7 +151,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL {problem}")
     if problems:
         return 1
-    print("Proxy config matches the client timeouts, upload cap and parse limit.")
+    print(
+        "Proxy config matches the client timeouts, upload cap and parse limit, "
+        "and nothing starts it."
+    )
     return 0
 
 
