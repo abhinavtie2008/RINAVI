@@ -112,6 +112,9 @@ class Settings(BaseSettings):
     # Address-space cap for the child, in MB (Linux only; elsewhere the hard
     # timeout still applies). pypdf plus a 100-page document needs far less.
     pdf_parse_memory_mb: int = Field(default=1024, ge=128, le=8192)
+    # How many parse children may run at once. Each can hold its memory cap,
+    # so a burst of uploads must not turn into a burst of processes.
+    pdf_parse_max_concurrent: int = Field(default=2, ge=1, le=16)
     # Only enable behind a trusted reverse proxy that overwrites
     # X-Forwarded-For; otherwise clients can spoof their rate-limit key.
     trust_proxy_headers: bool = False

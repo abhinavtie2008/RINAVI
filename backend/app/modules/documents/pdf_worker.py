@@ -4,8 +4,9 @@ pypdf cannot be interrupted mid-page, so a thread running it cannot be stopped:
 one hostile page can hold a worker (and its memory) long after the request
 gave up. Here the parse runs in its own Python process instead:
 
-* the parent waits at most `HARD_TIMEOUT_SECONDS` and then kills the whole
-  process group, so a stuck parse is stopped rather than abandoned;
+* the parent waits at most `HARD_TIMEOUT_SECONDS` and then kills the child:
+  the whole process group on POSIX, and the process tree via `taskkill` on
+  Windows, so a stuck parse is stopped rather than abandoned;
 * where `resource` exists (Linux, which is where the image runs) the child
   sets an address-space cap and a CPU cap before it imports the parser, so a
   document that tries to allocate without bound ends the child, not the host;
@@ -31,11 +32,16 @@ import json
 import os
 import re
 import signal
+import subprocess
 import sys
 from pathlib import Path
+from weakref import WeakKeyDictionary
 
 HARD_GRACE_SECONDS = 10.0
-PARSE_FALLBACK_CPU_SECONDS = 30.0  # only when the parent passes none
+# The CPU limit must outlast the wall-clock kill, or a CPU-bound parse dies by
+# SIGXCPU first and is reported as a crash where the citizen should see a timeout.
+CPU_GRACE_SECONDS = 5.0
+PARSE_FALLBACK_CPU_SECONDS = 35.0  # only when the parent passes none; > hard timeout
 # The text limit is 2 million characters; JSON escaping and non-ASCII text can
 # multiply that, so the cap is generous but still bounded.
 OUTPUT_CAP_BYTES = 32 * 1024 * 1024
@@ -67,7 +73,7 @@ def hard_timeout_seconds() -> float:
 
 
 def worker_command(memory_mb: int, cpu_seconds: float | None = None) -> list[str]:
-    cpu = hard_timeout_seconds() if cpu_seconds is None else cpu_seconds
+    cpu = hard_timeout_seconds() + CPU_GRACE_SECONDS if cpu_seconds is None else cpu_seconds
     return [
         sys.executable,
         "-m",
@@ -83,6 +89,17 @@ def _child_env() -> dict[str, str]:
     return env
 
 
+def _taskkill_tree(pid: int) -> None:
+    """Kill a Windows process and its descendants (`/T`), best effort."""
+    subprocess.run(
+        ["taskkill", "/F", "/T", "/PID", str(pid)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=10,
+        check=False,
+    )
+
+
 def _kill(proc: asyncio.subprocess.Process) -> None:
     if os.name == "posix":
         try:
@@ -92,6 +109,11 @@ def _kill(proc: asyncio.subprocess.Process) -> None:
             return
         except (ProcessLookupError, PermissionError):
             pass  # not a group leader after all: fall back to the child alone
+    elif os.name == "nt":
+        # Windows has no killable process group: take the tree explicitly,
+        # then the direct child in case taskkill is missing or too late.
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            _taskkill_tree(proc.pid)
     with contextlib.suppress(ProcessLookupError):
         proc.kill()
 
@@ -142,21 +164,29 @@ def _decode(output: bytes, returncode: int | None) -> tuple[str, str | None]:
     return text, note
 
 
-async def extract_text_isolated(
+# One semaphore per event loop and limit. Keying by loop keeps a suite that
+# builds a new loop per test from reusing one bound to a closed loop.
+_SEMAPHORES: WeakKeyDictionary[
+    asyncio.AbstractEventLoop, tuple[int, asyncio.Semaphore]
+] = WeakKeyDictionary()
+
+
+def _semaphore(limit: int) -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    current = _SEMAPHORES.get(loop)
+    if current is None or current[0] != limit:
+        current = (limit, asyncio.Semaphore(limit))
+        _SEMAPHORES[loop] = current
+    return current[1]
+
+
+async def _parse_in_child(
     data: bytes,
     *,
-    memory_mb: int = DEFAULT_MEMORY_MB,
-    limit_seconds: float | None = None,
-    command: list[str] | None = None,
+    memory_mb: int,
+    limit: float,
+    command: list[str] | None,
 ) -> tuple[str, str | None]:
-    """Parse a PDF in a child process; same result shape as `extract_text_from_pdf`.
-
-    A parse that outlasts the hard timeout is killed and reported as
-    ``("", "parse_timeout")``. `ParserError` (the parser raised) and
-    `ParserCrashed` (the child died or misbehaved) carry the class name the
-    pipeline stores in the document's note.
-    """
-    limit = hard_timeout_seconds() if limit_seconds is None else limit_seconds
     proc = await asyncio.create_subprocess_exec(
         *(command or worker_command(memory_mb)),
         stdin=asyncio.subprocess.PIPE,
@@ -179,6 +209,35 @@ async def extract_text_isolated(
         await proc.wait()
         raise
     return _decode(output, proc.returncode)
+
+
+async def extract_text_isolated(
+    data: bytes,
+    *,
+    memory_mb: int = DEFAULT_MEMORY_MB,
+    limit_seconds: float | None = None,
+    command: list[str] | None = None,
+    max_concurrent: int | None = None,
+) -> tuple[str, str | None]:
+    """Parse a PDF in a child process; same result shape as `extract_text_from_pdf`.
+
+    A parse that outlasts the hard timeout is killed and reported as
+    ``("", "parse_timeout")``. `ParserError` (the parser raised) and
+    `ParserCrashed` (the child died or misbehaved) carry the class name the
+    pipeline stores in the document's note.
+
+    With `max_concurrent` set, at most that many children run at once; the
+    hard timeout starts when a slot is taken, not while the parse is queued.
+    """
+    limit = hard_timeout_seconds() if limit_seconds is None else limit_seconds
+    if max_concurrent is None:
+        return await _parse_in_child(
+            data, memory_mb=memory_mb, limit=limit, command=command
+        )
+    async with _semaphore(max(1, max_concurrent)):
+        return await _parse_in_child(
+            data, memory_mb=memory_mb, limit=limit, command=command
+        )
 
 
 # --------------------------------------------------------------------------

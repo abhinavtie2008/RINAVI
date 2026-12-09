@@ -8,6 +8,7 @@ The real worker with a real PDF is covered in tests/integration.
 import asyncio
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -244,3 +245,70 @@ def test_hard_timeout_is_longer_than_the_soft_deadline() -> None:
     from app.modules.documents import extraction
 
     assert pdf_worker.hard_timeout_seconds() > extraction.PARSE_TIMEOUT_SECONDS
+
+def test_the_cpu_limit_outlasts_the_wall_timeout() -> None:
+    command = pdf_worker.worker_command(512)
+
+    # A CPU-bound child must be killed by the wall clock (and reported as a
+    # timeout), not by SIGXCPU first, which would read as a crash.
+    assert float(command[-1]) > pdf_worker.hard_timeout_seconds()
+    assert pdf_worker.PARSE_FALLBACK_CPU_SECONDS > pdf_worker.hard_timeout_seconds()
+
+
+def test_the_windows_kill_takes_the_process_tree(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(args: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(pdf_worker.subprocess, "run", fake_run)
+
+    pdf_worker._taskkill_tree(4321)
+
+    assert calls == [["taskkill", "/F", "/T", "/PID", "4321"]]
+
+
+def test_the_windows_branch_kills_the_tree_and_the_child(monkeypatch: pytest.MonkeyPatch) -> None:
+    killed: list[int] = []
+    child_killed: list[bool] = []
+
+    class FakeProc:
+        pid = 9876
+
+        def kill(self) -> None:
+            child_killed.append(True)
+
+    monkeypatch.setattr(pdf_worker.os, "name", "nt")
+    monkeypatch.setattr(pdf_worker, "_taskkill_tree", killed.append)
+
+    pdf_worker._kill(FakeProc())  # type: ignore[arg-type]
+
+    assert killed == [9876]
+    assert child_killed == [True]
+
+
+async def test_the_parse_limit_bounds_children_running_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = {"running": 0, "peak": 0}
+
+    async def fake_parse(
+        _data: bytes, *, memory_mb: int, limit: float, command: list[str] | None
+    ) -> tuple[str, str | None]:
+        state["running"] += 1
+        state["peak"] = max(state["peak"], state["running"])
+        try:
+            await asyncio.sleep(0.05)
+            return "", None
+        finally:
+            state["running"] -= 1
+
+    monkeypatch.setattr(pdf_worker, "_parse_in_child", fake_parse)
+
+    results = await asyncio.gather(
+        *(extract_text_isolated(b"x", max_concurrent=2) for _ in range(6))
+    )
+
+    assert results == [("", None)] * 6
+    assert state["peak"] == 2

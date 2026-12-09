@@ -27,7 +27,11 @@ _IMAGE_TYPES = {"image/png", "image/jpeg"}
 async def _extract_pdf_text(data: bytes) -> tuple[str, str | None]:
     settings = get_settings()
     if settings.pdf_parse_isolated:
-        return await extract_text_isolated(data, memory_mb=settings.pdf_parse_memory_mb)
+        return await extract_text_isolated(
+            data,
+            memory_mb=settings.pdf_parse_memory_mb,
+            max_concurrent=settings.pdf_parse_max_concurrent,
+        )
     # In-process: a thread, off the event loop, that nothing can stop.
     return await asyncio.to_thread(extract_text_from_pdf, data)
 
