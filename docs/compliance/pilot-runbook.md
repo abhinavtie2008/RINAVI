@@ -91,6 +91,24 @@ the web build must name the API in `NEXT_PUBLIC_API_URL`, and the backend's
 `RINAVI_CORS_ORIGINS` must name the web origin, or the browser will refuse the
 sign-in request before it reaches the invite route.
 
+**The settings as code.** `infra/compose/compose.pilot.yaml` fixes the four
+sign-in settings, `RINAVI_COOKIE_SECURE=true` and the production environment in
+the file itself, so an environment file cannot loosen them, and it refuses to
+start when a hostname, the database password or the storage key file is missing.
+The database and Redis publish no port; the backend and web publish on
+`127.0.0.1` only. The storage key is a mounted file, not an environment value.
+`infra/compose/.env.pilot.example` lists what to fill in (git-ignored once
+copied to `.env.pilot`). Start it with:
+
+```bash
+cd infra/compose
+docker compose --env-file .env.pilot -f compose.pilot.yaml up --build -d
+```
+
+`python3 scripts/check_pilot_compose.py` (also run in CI) checks that the file
+still has this shape. It does not replace the closed-shape check below, which
+tests the running stack.
+
 Two more settings belong in the same file when the host is the operator's
 machine behind a Cloudflare Tunnel:
 
@@ -134,7 +152,14 @@ the incident response for "this link or session must stop now"; it does not
 delete the account or its data.
 
 Before exposing the tunnel, start the production configuration and check the
-closed shape:
+closed shape. One command runs all of the checks below (it exits 0 only when
+every one passes, and does not follow redirects):
+
+```bash
+python3 scripts/pilot_closed_shape.py "$BASE"
+```
+
+The same checks by hand:
 
 ```bash
 curl -s "$BASE/api/v1/auth/mode"

@@ -33,3 +33,8 @@ coverage/
 .DS_Store
 Thumbs.db
 .idea/
+
+# Pilot deployment settings and secrets
+.env.pilot
+infra/compose/.env.pilot
+infra/compose/secrets/
