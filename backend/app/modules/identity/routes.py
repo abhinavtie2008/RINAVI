@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import select
@@ -22,6 +23,8 @@ from app.modules.consent import service as consent_service
 from app.modules.identity import schemas, service, webauthn
 from app.modules.identity.models import Credential, User
 from app.modules.vault.storage import get_storage
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["identity"])
 
@@ -172,6 +175,11 @@ async def delete_account(
     try:
         get_storage().purge_user(user.id)
     except OSError as exc:
+        # Without this the citizen sees a 503 and the operator sees nothing.
+        # Class only: an OSError message can carry a path.
+        logger.error(
+            "Account erase failed for user %s: %s", user.id, exc.__class__.__name__
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Account data could not be erased; try again",

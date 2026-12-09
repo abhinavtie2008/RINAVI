@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 from httpx import ASGITransport, AsyncClient, Cookies
 from sqlalchemy import func, select
@@ -140,6 +142,7 @@ class FailingStorage:
 
 async def test_delete_account_keeps_account_when_storage_purge_fails(
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     import app.modules.identity.routes as identity_routes
 
@@ -149,10 +152,17 @@ async def test_delete_account_keeps_account_when_storage_purge_fails(
         await client.post(
             "/api/v1/auth/dev-signin", json={"email": "citizen@example.com"}
         )
+        caplog.clear()
+        caplog.set_level(logging.ERROR)
         response = await client.delete("/api/v1/auth/account")
         assert response.status_code == 503
         me = await client.get("/api/v1/auth/me")
         assert me.status_code == 200
+
+    # The operator has to be able to see the failure, but not its message.
+    assert "Account erase failed" in caplog.text
+    assert "OSError" in caplog.text
+    assert "storage unavailable" not in caplog.text
 
     async with async_session_factory() as db:
         assert await count(db, User) == 1
