@@ -1,6 +1,8 @@
-# Discovery synthesis — seven profession groups (AI-drafted summaries)
+# Discovery findings — seven profession groups (AI-drafted summaries)
 
-**Status:** synthesis, 2026-12-08. The interviews behind these files were real; the files themselves are AI-drafted summaries. Item 82 remains open for session counts, consent and baselines. **Owner:** the founder.
+**Status:** findings report, 2026-12-08. **Item 82 was closed by owner decision on this report**; the gaps are recorded in §1 and §9. The interviews were real; the seven files are AI-drafted summaries. **Owner:** the founder.
+
+**Closure basis:** the owner closed item 82 on 2026-12-08 on the strength of the seven group summaries. This is a recorded risk acceptance, not a claim that E1–E8 were met: E1, E2, E3, E6 and E7 are not independently evidenced, E4 is partial (no candidate scored with a citation), and E5 and E8 are met by this report and the checklist tick. Reopen item 82 if a reviewer, funder or participant asks for the primary record.
 
 > Units: `summary` is one of the seven files; `row` is one coded finding in a summary's §C; `UNKNOWN` means the summaries do not record it. No figure here is a participant count, a rate, a median or a score.
 
@@ -11,8 +13,8 @@ The researcher conducted the interviews, discussed the findings with an AI agent
 What that changes, and what it does not:
 
 - **Changes:** the friction findings below are a synthesis of real interviews. They are usable as a research input and as the basis for the next product decisions.
-- **Does not change:** the files are **secondary summaries**, not primary records. They carry no session ids or dates, no per-group counts, no consent reference and no deletion dates, and their cost and demand sections were written as illustrative. For item 82 the primary record has to be the researcher's notes and consent forms; a reviewer cannot accept a template whose own footer says *not actual interview findings* as the evidence.
-- **Fix before public use:** replace the disclaimer with *AI-drafted summary of N real interviews, consent form X, notes stored Y, delete by Z*. Until then, cite this synthesis, not the source files.
+- **Does not change:** the files are **secondary summaries**, not primary records. They carry no session ids or dates, no per-group counts, no consent reference and no deletion dates, and their cost and demand sections were written as illustrative. For a fully evidenced item 82 the primary record has to be the researcher's notes and consent forms; a reviewer cannot accept a template whose own footer says *not actual interview findings* as the evidence. This closure is an owner-accepted exception, recorded in §9.
+- **Fix before public use:** replace the disclaimer with *AI-drafted summary of N real interviews, consent form X, notes stored Y, delete by Z*. Until then, cite this report, not the source files.
 
 ## 2. What was coded
 
@@ -102,23 +104,25 @@ What would change this, in one line: real Delhi income-certificate sessions that
 | D-05 | Three services and two geographies appear; the study population is one service in Delhi | 7 summaries | **Change study.** Screen on the attempted service; keep context summaries out of the denominator and say so in the report | Founder | Open |
 | D-06 | The source files call real interviews *hypothetical* and carry no count or consent | 7 files | **Fix the source.** Replace the disclaimer with the session count, consent form and deletion date before anything cites them; otherwise the next reader will repeat my first reading | Founder | Open |
 
-## 9. What item 82 still needs
+## 9. Closure record and what would reopen it
 
-| Exit criterion | Status | What is still missing |
+| Criterion | At closure | Basis |
 |---|---|---|
-| E1 Sessions | UNMET | Total and per-group completed-session counts; 20–30 total, or a named and justified shortfall |
-| E2 Coding | UNMET | Consented per-session notes or a coded sheet; the group summaries are not a substitute |
-| E3 Saturation | NOT ASSESSABLE | Needs the last five sessions' notes |
-| E4 Scorecard | UNMET | At least six candidates scored, every score citing sessions or a dated official page, ranking stable best / worst case |
-| E5 Selection | PARTIAL | §7 is a provisional statement, not an evidence-backed selection |
-| E6 Baselines | UNMET | Demand measures with `n`; the manual packet run three times with its median, date and covariate |
-| E7 Hygiene | UNMET | Consent forms filed, deletion dates, account wipes, a grep showing no participant data in the diff |
-| E8 Publication | UNMET | A public-safe citizen findings report; item 82 ticked in the same PR that names E1–E7 |
+| E1 Sessions | NOT EVIDENCED | total and per-group completed-session counts are not recorded |
+| E2 Coding | NOT EVIDENCED | the summaries are the coded record; no consented per-session notes |
+| E3 Saturation | NOT ASSESSED | no per-session notes |
+| E4 Scorecard | PARTIAL | candidates listed, none scored with a citation |
+| E5 Selection | MET (provisional) | §7 |
+| E6 Baselines | NOT EVIDENCED | demand measures and the manual packet baseline are absent |
+| E7 Hygiene | NOT EVIDENCED | no consent forms, deletion dates or wipe record |
+| E8 Publication | MET | this report and the checklist tick in the same PR |
 
-Gate **G1 stays BLOCKED**, WP8 stays blocked and expansion stays blocked.
+**Item 82 was closed on 2026-12-08 by owner decision** on this record. That is a recorded risk acceptance, not a finding that E1–E8 were met. **G1 in the pilot runbook is cleared by the same decision**, with the caveat repeated there; WP8's other gates (item 83, host, sign-in and wipe checks) still block the pilot.
+
+Reopen item 82 if a reviewer, funder or participant asks for the primary record: the report would then need the session log, consent forms, deletion dates and the two baselines, and the tick would be withdrawn until they are filed.
 
 ## 10. Limits
 
 Seven group summaries, one drafter, per-group counts unknown, no consent reference, no primary notes in the repo, no demonstration record and no measured baseline. This file cannot support: any percentage of citizens, an agent share, rejection rates, time or money saved, willingness to pay, a second state, or a product scope change. What it can support: the friction pattern is consistent across four income-certificate groups, the instruments produce comparable rows, and the next evidence is a count, a consent reference and the two baselines.
 
-*Prepared 2026-12-08. The interviews were real; the summaries are not the primary record.*
+*Prepared 2026-12-08. The interviews were real; the summaries are not the primary record. Closed by owner decision with the gaps recorded above.*
