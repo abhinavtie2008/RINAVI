@@ -1,11 +1,13 @@
 """Pins the soft PDF parse deadline (checklist item 33, decision D3).
 
-These tests are the non-erasable half of an accepted risk: the deadline is
-checked between pages, an interrupted parse keeps the text it had read and a
-`parse_timeout` note, and retry stays available. If a change makes these fail,
-the accepted risk has been reopened - take that to the recorded decision in
-`backend/app/modules/documents/extraction.py` before rewriting the parser into
-a hard-kill subprocess.
+The deadline is checked between pages: an interrupted parse keeps the text it
+had read and a `parse_timeout` note, and retry stays available. It is the soft
+half of the bound. The hard half is the killable child process in
+`app/modules/documents/pdf_worker.py` (tests/unit/test_pdf_worker.py), which
+runs this function and takes over when a single page never finishes. D3 accepted
+the soft bound alone for the synthetic pilot; the child supersedes that, and
+these tests stay because a slow-but-finishing document must keep its partial
+text rather than be killed with nothing.
 """
 
 import itertools

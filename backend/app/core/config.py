@@ -104,6 +104,17 @@ class Settings(BaseSettings):
     # worker or instance. A Redis password belongs in this URI and nowhere in
     # a log: validation errors never echo it (hide_input_in_errors above).
     rate_limit_storage_uri: str = "memory://"
+    # PDFs are parsed in a child process that is killed at a hard timeout and
+    # capped in memory (modules/documents/pdf_worker.py). Turning it off parses
+    # in a thread of the app process instead, which cannot be stopped; that is
+    # for debugging and for tests that patch the parser in-process.
+    pdf_parse_isolated: bool = True
+    # Address-space cap for the child, in MB (Linux only; elsewhere the hard
+    # timeout still applies). pypdf plus a 100-page document needs far less.
+    pdf_parse_memory_mb: int = Field(default=1024, ge=128, le=8192)
+    # How many parse children may run at once. Each can hold its memory cap,
+    # so a burst of uploads must not turn into a burst of processes.
+    pdf_parse_max_concurrent: int = Field(default=2, ge=1, le=16)
     # Only enable behind a trusted reverse proxy that overwrites
     # X-Forwarded-For; otherwise clients can spoof their rate-limit key.
     trust_proxy_headers: bool = False

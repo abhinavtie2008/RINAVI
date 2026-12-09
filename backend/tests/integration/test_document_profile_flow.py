@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 import pytest
@@ -225,6 +226,7 @@ class DeleteFailingStorage:
 
 async def test_delete_document_keeps_record_when_unlink_fails(
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     import app.modules.vault.routes as vault_routes
 
@@ -236,8 +238,12 @@ async def test_delete_document_keeps_record_when_unlink_fails(
         await allow(client, "documents.processing")
         document_id = await upload_income_document(client)
 
+        caplog.clear()
+        caplog.set_level(logging.ERROR)
         response = await client.delete(f"{API}/vault/documents/{document_id}")
         assert response.status_code == 503
+        assert f"Document erase failed for {document_id}: OSError" in caplog.text
+        assert "storage unavailable" not in caplog.text
 
         assert (
             await client.get(f"{API}/vault/documents/{document_id}")
