@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import AccountWrite, CurrentUser, DbSession
 from app.modules.audit.service import emit_audit
 from app.modules.consent import schemas, service
 
@@ -21,6 +21,7 @@ async def list_grants(
     "/grants",
     response_model=schemas.ConsentRecordOut,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[AccountWrite],
 )
 async def grant(
     payload: schemas.ConsentGrantRequest, user: CurrentUser, db: DbSession
@@ -38,7 +39,11 @@ async def grant(
     return schemas.ConsentRecordOut.model_validate(record)
 
 
-@router.post("/grants/{consent_id}/withdraw", response_model=schemas.ConsentRecordOut)
+@router.post(
+    "/grants/{consent_id}/withdraw",
+    response_model=schemas.ConsentRecordOut,
+    dependencies=[AccountWrite],
+)
 async def withdraw_grant(
     consent_id: uuid.UUID, user: CurrentUser, db: DbSession
 ) -> schemas.ConsentRecordOut:
