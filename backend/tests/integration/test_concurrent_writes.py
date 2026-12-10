@@ -23,7 +23,11 @@ ROUNDS = 6
 
 NAME_TEXT = "Applicant Name: {name}\n"
 INCOME_TEXT = "Applicant Name: Asha Devi\nAnnual Income: Rs. 1,20,000\n"
-IDENTITY_TEXT = "Applicant Name: Asha Devi\nAddress: 14, Nehru Colony, Example Nagar\n"
+IDENTITY_TEXT = (
+    "Applicant Name: Asha Devi\n"
+    "Address: 14, Nehru Colony, Example Nagar\n"
+    "Aadhaar: 1234 5678 9012\n"
+)
 
 
 def make_client() -> AsyncClient:
@@ -155,10 +159,12 @@ async def _full_name(client: AsyncClient) -> dict[str, Any]:
 
 
 async def test_a_promotion_cannot_overwrite_a_correction_made_at_the_same_time() -> None:
-    purposes = ("documents.processing", "profile.storage")
-    async with make_client() as client:
-        await citizen(client, *purposes)
-        for round_number in range(ROUNDS):
+    # A fresh citizen each round: once a value is confirmed a later promotion leaves it
+    # alone, so only the first round of a shared account would exercise the race.
+    # Dev sign-in is limited to 5 a minute, hence 4 rounds.
+    for round_number in range(4):
+        async with make_client() as client:
+            await citizen(client, "documents.processing", "profile.storage")
             value = await _promoted_name(client, f"Alpha{round_number}")
             second = await upload(
                 client, NAME_TEXT.format(name=f"Beta{round_number}"), "beta.txt"
@@ -180,9 +186,9 @@ async def test_a_promotion_cannot_overwrite_a_correction_made_at_the_same_time()
 
 
 async def test_two_corrections_at_once_both_reach_the_history() -> None:
-    async with make_client() as client:
-        await citizen(client, "documents.processing", "profile.storage")
-        for round_number in range(ROUNDS):
+    for round_number in range(4):
+        async with make_client() as client:
+            await citizen(client, "documents.processing", "profile.storage")
             value = await _promoted_name(client, f"Gamma{round_number}")
 
             one, two = await asyncio.gather(
