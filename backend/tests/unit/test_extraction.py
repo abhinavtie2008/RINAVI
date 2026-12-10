@@ -408,3 +408,81 @@ def test_husband_label_fills_the_father_or_husband_name(label: str) -> None:
     assert [(c.field_key, c.value, c.confidence) for c in candidates] == [
         ("father_name", "Ravi Kumar", "high")
     ]
+
+
+def _values(text: str) -> dict[str, tuple[str, str]]:
+    return {c.field_key: (c.value, c.confidence) for c in extract_candidates(text)}
+
+
+@pytest.mark.parametrize(
+    "identifier_line",
+    [
+        "Aadhaar 1234 5678 9012",
+        "Aadhaar: 1234 5678 9012",
+        "Aadhar No 1234 5678 9012",
+        "UID 1234 5678 9012",
+        "123456789012",
+        "1234-5678-9012",
+        "१२३४ ५६७८ ९०१२",
+    ],
+)
+def test_an_identifier_line_never_joins_the_address(identifier_line: str) -> None:
+    values = _values(f"Address: 14 Synthetic Colony\n{identifier_line}\n")
+
+    assert values["address"] == ("14 Synthetic Colony", "high")
+
+
+def test_an_address_still_wraps_onto_ordinary_continuation_lines() -> None:
+    values = _values("Address: 14 Synthetic Colony\nBlock 4, 110085 Delhi\n")
+
+    assert values["address"] == ("14 Synthetic Colony Block 4, 110085 Delhi", "high")
+
+
+def test_the_line_after_an_identifier_line_is_not_swept_in_either() -> None:
+    values = _values("Address: 12 Lane\nAadhaar 1234 5678 9012\n7 Next Road\n")
+
+    assert values["address"] == ("12 Lane", "high")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Address: 14 Synthetic Colony 1234 5678 9012\n",
+        "Address: 14 Synthetic Colony 123456789012\n",
+        "Address: 14 Synthetic Colony 1234-5678-9012\n",
+    ],
+)
+def test_a_twelve_digit_number_inside_a_value_is_removed_and_flagged(text: str) -> None:
+    value, confidence = _values(text)["address"]
+
+    assert "1234" not in value and "5678" not in value and "9012" not in value
+    assert extraction.RESTRICTED_MARKER in value
+    assert confidence == "low"
+
+
+def test_no_extracted_value_carries_a_restricted_number() -> None:
+    text = (
+        "Name: 123456789012\nAddress: 1 Road 1234 5678 9012\n"
+        "Annual Income: 123456789012\nGender: 1234 5678 9012\n"
+    )
+
+    found = _values(text)
+    assert set(found) == {"full_name", "address", "annual_income", "gender"}
+    for value, confidence in found.values():
+        assert extraction.RESTRICTED_MARKER in value
+        assert "5678" not in value and "123456789012" not in value
+        assert confidence == "low"
+
+
+def test_ordinary_numbers_are_left_alone() -> None:
+    # A PIN code, a ten-digit phone and an eleven-digit run are not twelve digits.
+    values = _values("Address: 5 Road 110085 phone 9876543210 ref 12345678901\n")
+
+    assert values["address"] == ("5 Road 110085 phone 9876543210 ref 12345678901", "high")
+
+
+def test_the_marker_matches_the_log_redaction_marker() -> None:
+    # extraction.py cannot import it (the demo sync script loads it standalone).
+    from app.core.redaction import REDACTED
+
+    assert extraction.RESTRICTED_MARKER == REDACTED

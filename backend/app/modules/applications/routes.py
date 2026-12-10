@@ -1,10 +1,13 @@
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import ConsentRequired, CurrentUser, DbSession
+from app.core.locks import mutation_locks
 from app.modules.applications import schemas, service
 from app.modules.applications.models import ApplicationDraft
 from app.modules.applications.service import DraftError
@@ -28,6 +31,21 @@ async def _get_draft_or_404(
             status_code=status.HTTP_404_NOT_FOUND, detail="Draft not found"
         )
     return draft
+
+
+@asynccontextmanager
+async def _locked_draft(
+    db: AsyncSession, user: User, draft_id: uuid.UUID
+) -> AsyncIterator[ApplicationDraft]:
+    """Hold the draft's lock from the read to the commit.
+
+    Every handler that changes a draft reads it, edits a JSON value in Python and
+    writes the whole value back. Two requests that overlap would otherwise read the
+    same starting value and the later commit would drop the earlier one's change.
+    The draft is loaded after the lock is taken, so it is the last committed state.
+    """
+    async with mutation_locks.hold(("draft", draft_id)):
+        yield await _get_draft_or_404(db, user, draft_id)
 
 
 def _raise_draft_error(error: DraftError) -> None:
@@ -96,21 +114,21 @@ async def update_field(
     user: CurrentUser,
     db: DbSession,
 ) -> schemas.DraftOut:
-    draft = await _get_draft_or_404(db, user, draft_id)
-    try:
-        service.set_field_value(draft, field_id, payload.value)
-    except DraftError as exc:
-        _raise_draft_error(exc)
-    await emit_audit(
-        db,
-        actor_user_id=user.id,
-        action="application.draft_field_updated",
-        resource_type="application_draft",
-        resource_id=str(draft.id),
-        details={"field_id": field_id},
-    )
-    await db.commit()
-    return await service.draft_out(db, user, draft)
+    async with _locked_draft(db, user, draft_id) as draft:
+        try:
+            service.set_field_value(draft, field_id, payload.value)
+        except DraftError as exc:
+            _raise_draft_error(exc)
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="application.draft_field_updated",
+            resource_type="application_draft",
+            resource_id=str(draft.id),
+            details={"field_id": field_id},
+        )
+        await db.commit()
+        return await service.draft_out(db, user, draft)
 
 
 @router.post(
@@ -121,18 +139,18 @@ async def update_field(
 async def refresh_draft(
     draft_id: uuid.UUID, user: CurrentUser, db: DbSession
 ) -> schemas.DraftOut:
-    draft = await _get_draft_or_404(db, user, draft_id)
-    await service.refresh_draft(db, user, draft)
-    await emit_audit(
-        db,
-        actor_user_id=user.id,
-        action="application.draft_refreshed",
-        resource_type="application_draft",
-        resource_id=str(draft.id),
-        details={"service_slug": draft.service_slug},
-    )
-    await db.commit()
-    return await service.draft_out(db, user, draft)
+    async with _locked_draft(db, user, draft_id) as draft:
+        await service.refresh_draft(db, user, draft)
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="application.draft_refreshed",
+            resource_type="application_draft",
+            resource_id=str(draft.id),
+            details={"service_slug": draft.service_slug},
+        )
+        await db.commit()
+        return await service.draft_out(db, user, draft)
 
 
 @router.put(
@@ -147,21 +165,21 @@ async def link_document(
     user: CurrentUser,
     db: DbSession,
 ) -> schemas.DraftOut:
-    draft = await _get_draft_or_404(db, user, draft_id)
-    try:
-        await service.link_document(db, user, draft, document_id, payload.group_id)
-    except DraftError as exc:
-        _raise_draft_error(exc)
-    await emit_audit(
-        db,
-        actor_user_id=user.id,
-        action="application.document_linked",
-        resource_type="application_draft",
-        resource_id=str(draft.id),
-        details={"group_id": payload.group_id, "document_id": str(document_id)},
-    )
-    await db.commit()
-    return await service.draft_out(db, user, draft)
+    async with _locked_draft(db, user, draft_id) as draft:
+        try:
+            await service.link_document(db, user, draft, document_id, payload.group_id)
+        except DraftError as exc:
+            _raise_draft_error(exc)
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="application.document_linked",
+            resource_type="application_draft",
+            resource_id=str(draft.id),
+            details={"group_id": payload.group_id, "document_id": str(document_id)},
+        )
+        await db.commit()
+        return await service.draft_out(db, user, draft)
 
 
 @router.delete(
@@ -176,18 +194,18 @@ async def unlink_document(
     db: DbSession,
     group_id: str | None = None,
 ) -> schemas.DraftOut:
-    draft = await _get_draft_or_404(db, user, draft_id)
-    service.unlink_document(draft, document_id, group_id)
-    await emit_audit(
-        db,
-        actor_user_id=user.id,
-        action="application.document_unlinked",
-        resource_type="application_draft",
-        resource_id=str(draft.id),
-        details={"document_id": str(document_id), "group_id": group_id},
-    )
-    await db.commit()
-    return await service.draft_out(db, user, draft)
+    async with _locked_draft(db, user, draft_id) as draft:
+        service.unlink_document(draft, document_id, group_id)
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="application.document_unlinked",
+            resource_type="application_draft",
+            resource_id=str(draft.id),
+            details={"document_id": str(document_id), "group_id": group_id},
+        )
+        await db.commit()
+        return await service.draft_out(db, user, draft)
 
 
 @router.put(
@@ -201,18 +219,18 @@ async def update_declaration(
     user: CurrentUser,
     db: DbSession,
 ) -> schemas.DraftOut:
-    draft = await _get_draft_or_404(db, user, draft_id)
-    service.set_declaration(draft, payload.confirmed)
-    await emit_audit(
-        db,
-        actor_user_id=user.id,
-        action="application.declaration_updated",
-        resource_type="application_draft",
-        resource_id=str(draft.id),
-        details={"confirmed": payload.confirmed},
-    )
-    await db.commit()
-    return await service.draft_out(db, user, draft)
+    async with _locked_draft(db, user, draft_id) as draft:
+        service.set_declaration(draft, payload.confirmed)
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="application.declaration_updated",
+            resource_type="application_draft",
+            resource_id=str(draft.id),
+            details={"confirmed": payload.confirmed},
+        )
+        await db.commit()
+        return await service.draft_out(db, user, draft)
 
 
 @router.get(
@@ -251,46 +269,46 @@ async def export_draft(
 async def complete_draft(
     draft_id: uuid.UUID, user: CurrentUser, db: DbSession
 ) -> locker_schemas.CaseOut:
-    draft = await _get_draft_or_404(db, user, draft_id)
-    existing = await locker_service.get_case_by_draft(db, user, draft_id)
-    if existing is not None:
-        return await locker_service.case_out(db, existing)
-    issues = await service.validation_issues(db, user, draft)
-    if issues:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Draft has unresolved issues",
-        )
-    snapshot, text = await service.build_packet(db, user, draft)
-    user_id, draft_id, service_slug = user.id, draft.id, draft.service_slug
-    try:
-        case = await locker_service.create_case(db, user, draft, snapshot, text)
-        await emit_audit(
-            db,
-            actor_user_id=user.id,
-            action="application.case_created",
-            resource_type="application_case",
-            resource_id=str(case.id),
-            details={"service_slug": service_slug},
-        )
-        await db.commit()
-    except IntegrityError as exc:
-        # draft_id is unique: when two completes race, the check above can
-        # miss and the flush fails. The loser returns the winner's case rather
-        # than a 500, and both callers see the same packet.
-        await db.rollback()
-        # The rollback expires every loaded instance, so neither user nor draft
-        # may be touched again here; the ids were captured before the flush.
-        existing = await locker_service.get_case_by_user_and_draft(
-            db, user_id, draft_id
-        )
-        if existing is None:
+    async with _locked_draft(db, user, draft_id) as draft:
+        existing = await locker_service.get_case_by_draft(db, user, draft_id)
+        if existing is not None:
+            return await locker_service.case_out(db, existing)
+        issues = await service.validation_issues(db, user, draft)
+        if issues:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Case could not be created; try again",
-            ) from exc
-        return await locker_service.case_out(db, existing)
-    return await locker_service.case_out(db, case)
+                detail="Draft has unresolved issues",
+            )
+        snapshot, text = await service.build_packet(db, user, draft)
+        user_id, draft_id, service_slug = user.id, draft.id, draft.service_slug
+        try:
+            case = await locker_service.create_case(db, user, draft, snapshot, text)
+            await emit_audit(
+                db,
+                actor_user_id=user.id,
+                action="application.case_created",
+                resource_type="application_case",
+                resource_id=str(case.id),
+                details={"service_slug": service_slug},
+            )
+            await db.commit()
+        except IntegrityError as exc:
+            # draft_id is unique: when two completes race, the check above can
+            # miss and the flush fails. The loser returns the winner's case rather
+            # than a 500, and both callers see the same packet.
+            await db.rollback()
+            # The rollback expires every loaded instance, so neither user nor draft
+            # may be touched again here; the ids were captured before the flush.
+            existing = await locker_service.get_case_by_user_and_draft(
+                db, user_id, draft_id
+            )
+            if existing is None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Case could not be created; try again",
+                ) from exc
+            return await locker_service.case_out(db, existing)
+        return await locker_service.case_out(db, case)
 
 
 @router.delete("/drafts", status_code=status.HTTP_204_NO_CONTENT)
@@ -304,18 +322,22 @@ async def delete_all_drafts(user: CurrentUser, db: DbSession) -> None:
     delete, so nothing downstream has to learn a new action.
     """
     drafts = await service.list_drafts(db, user)
-    for draft in drafts:
-        draft_id, service_slug = draft.id, draft.service_slug
-        await db.delete(draft)
-        await emit_audit(
-            db,
-            actor_user_id=user.id,
-            action="application.draft_deleted",
-            resource_type="application_draft",
-            resource_id=str(draft_id),
-            details={"service_slug": service_slug, "bulk": True},
-        )
-    await db.commit()
+    # Every draft this erase will touch is locked before any of them goes, so a
+    # save that is in flight either commits first or waits and finds it gone;
+    # without this it could commit into a row being deleted and fail with a 500.
+    async with mutation_locks.hold_many(("draft", draft.id) for draft in drafts):
+        for draft in drafts:
+            draft_id, service_slug = draft.id, draft.service_slug
+            await db.delete(draft)
+            await emit_audit(
+                db,
+                actor_user_id=user.id,
+                action="application.draft_deleted",
+                resource_type="application_draft",
+                resource_id=str(draft_id),
+                details={"service_slug": service_slug, "bulk": True},
+            )
+        await db.commit()
 
 
 # Deliberately ungated, like document and account deletion: erasure must not
@@ -330,15 +352,17 @@ async def delete_all_drafts(user: CurrentUser, db: DbSession) -> None:
 async def delete_draft(
     draft_id: uuid.UUID, user: CurrentUser, db: DbSession
 ) -> None:
-    draft = await _get_draft_or_404(db, user, draft_id)
-    service_slug = draft.service_slug
-    await db.delete(draft)
-    await emit_audit(
-        db,
-        actor_user_id=user.id,
-        action="application.draft_deleted",
-        resource_type="application_draft",
-        resource_id=str(draft_id),
-        details={"service_slug": service_slug},
-    )
-    await db.commit()
+    # Same lock as an edit, so the two cannot interleave: whichever runs second
+    # reads the committed state and either edits the draft or reports it gone.
+    async with _locked_draft(db, user, draft_id) as draft:
+        service_slug = draft.service_slug
+        await db.delete(draft)
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="application.draft_deleted",
+            resource_type="application_draft",
+            resource_id=str(draft_id),
+            details={"service_slug": service_slug},
+        )
+        await db.commit()
