@@ -313,3 +313,106 @@ def test_participant_signs_in_uploads_and_reads_back_over_http() -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def _g7_record(tmp_path: Path, rows: list[str], *, header: str = "Date: 2026-12-06") -> Any:
+    record = tmp_path / "g7.md"
+    record.write_text(
+        f"# Backup and restore, blob key\n\n{header}\n\n" + "\n".join(rows) + "\n",
+        encoding="utf-8",
+    )
+    return preflight.check_g7_backup_drill({"RINAVI_BACKUP_DRILL_FILE": str(record)})
+
+
+_DOC_MISMATCH = [
+    f"Source document sha256: {'a' * 64}",
+    f"Restored document sha256: {'b' * 64}",
+]
+_DUMP_MATCH = [
+    f"Source database dump sha256: {'c' * 64}",
+    f"Restored database dump sha256: {'c' * 64}",
+]
+
+
+def test_g7_matching_dump_hashes_cannot_override_mismatched_documents(tmp_path: Path) -> None:
+    assert _g7_record(tmp_path, _DOC_MISMATCH).verdict == "FAIL"
+    assert _g7_record(tmp_path, _DOC_MISMATCH + _DUMP_MATCH).verdict == "FAIL"
+
+
+def test_g7_dump_hashes_alone_are_not_document_evidence(tmp_path: Path) -> None:
+    assert _g7_record(tmp_path, _DUMP_MATCH).verdict == "UNKNOWN"
+
+
+def test_g7_a_matching_pair_passes_with_dump_lines_beside_it(tmp_path: Path) -> None:
+    rows = [
+        f"Source document sha256: {'a' * 64}",
+        f"Restored document sha256: {'a' * 64}",
+        *_DUMP_MATCH,
+        f"| vault archive | 10 | `{'d' * 64}` |",
+    ]
+    assert _g7_record(tmp_path, rows).verdict == "PASS"
+
+
+def test_g7_a_second_different_digest_on_either_side_is_ambiguous(tmp_path: Path) -> None:
+    rows = [
+        f"Source document sha256: {'a' * 64}",
+        f"Source document sha256: {'e' * 64}",
+        f"Restored document sha256: {'a' * 64}",
+    ]
+    result = _g7_record(tmp_path, rows)
+
+    assert result.verdict == "UNKNOWN"
+    assert "more than one" in result.evidence
+
+
+def test_g7_a_line_naming_both_sides_is_not_evidence(tmp_path: Path) -> None:
+    rows = [f"Source document sha256 equals restored document sha256: {'a' * 64}"]
+
+    assert _g7_record(tmp_path, rows).verdict == "UNKNOWN"
+
+
+def test_g7_an_impossible_record_date_fails_even_with_matching_documents(tmp_path: Path) -> None:
+    rows = [f"Source document sha256: {'a' * 64}", f"Restored document sha256: {'a' * 64}"]
+    ok = "backup restore with key"
+
+    result = _g7_record(tmp_path, [ok, *rows], header="Date: 2025-99-99")
+
+    assert result.verdict == "FAIL"
+    assert "not a calendar date" in result.evidence
+
+
+def test_a_calendar_date_in_prose_does_not_replace_the_records_own_date(tmp_path: Path) -> None:
+    rows = [
+        "backup restore with key (next drill due 2027-01-01)",
+        f"Source document sha256: {'a' * 64}",
+        f"Restored document sha256: {'a' * 64}",
+    ]
+
+    result = _g7_record(tmp_path, rows, header="- **Date:** 2026-12-06")
+
+    assert result.verdict == "PASS"
+    assert "record date 2026-12-06" in result.evidence
+
+
+def test_a_record_without_a_date_label_uses_its_latest_real_date(tmp_path: Path) -> None:
+    record = tmp_path / "g6.md"
+    record.write_text(
+        "wipe verification on 2026-02-30 and again on 2026-12-06\n```\nverdict: clean\n```\n",
+        encoding="utf-8",
+    )
+
+    result = preflight.check_g6_wipe_rehearsal({"RINAVI_WIPE_RECORD_FILE": str(record)})
+
+    assert result.verdict == "PASS"
+    assert "record date 2026-12-06" in result.evidence
+
+
+def test_a_record_whose_only_dates_are_impossible_fails(tmp_path: Path) -> None:
+    record = tmp_path / "g6.md"
+    record.write_text(
+        "wipe verification 2026-13-01\n```\nverdict: clean\n```\n", encoding="utf-8"
+    )
+
+    result = preflight.check_g6_wipe_rehearsal({"RINAVI_WIPE_RECORD_FILE": str(record)})
+
+    assert result.verdict == "FAIL"
