@@ -74,17 +74,23 @@ async def delete_all_cases(user: CurrentUser, db: DbSession) -> None:
     # The consent gate offers this when listing is refused, mirroring the draft
     # collection route. It is the only erase path that works without reading
     # any case content first.
-    count = await service.delete_all_cases(db, user)
-    if count:
-        await emit_audit(
-            db,
-            actor_user_id=user.id,
-            action="locker.cases_deleted",
-            resource_type="user",
-            resource_id=str(user.id),
-            details={"count": count},
-        )
-    await db.commit()
+    cases = await service.list_cases(db, user)
+    # Lock every case this erase covers before deleting any, so an event that is
+    # in flight either commits first or waits and finds its case gone. The delete
+    # itself stays a single statement, so a case created meanwhile is still
+    # erased rather than silently surviving.
+    async with mutation_locks.hold_many(("case", case.id) for case in cases):
+        count = await service.delete_all_cases(db, user)
+        if count:
+            await emit_audit(
+                db,
+                actor_user_id=user.id,
+                action="locker.cases_deleted",
+                resource_type="user",
+                resource_id=str(user.id),
+                details={"count": count},
+            )
+        await db.commit()
 
 
 @router.get(
@@ -105,20 +111,23 @@ async def delete_case(
     # trap the record it was granted for. Ownership still gates the delete, and
     # an id that is absent or someone else's is answered with the same 204 so a
     # retry stays idempotent without confirming that the id exists.
-    case = await service.get_case_for_user(db, user, case_id)
-    if case is None:
-        return
-    service_slug = case.service_slug
-    await service.delete_case(db, case)
-    await emit_audit(
-        db,
-        actor_user_id=user.id,
-        action="locker.case_deleted",
-        resource_type="application_case",
-        resource_id=str(case_id),
-        details={"service_slug": service_slug},
-    )
-    await db.commit()
+    # Same lock as recording an event: the event either commits before the
+    # delete or finds the case gone, instead of writing into a deleted row.
+    async with mutation_locks.hold(("case", case_id)):
+        case = await service.get_case_for_user(db, user, case_id)
+        if case is None:
+            return
+        service_slug = case.service_slug
+        await service.delete_case(db, case)
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="locker.case_deleted",
+            resource_type="application_case",
+            resource_id=str(case_id),
+            details={"service_slug": service_slug},
+        )
+        await db.commit()
 
 
 @router.post(

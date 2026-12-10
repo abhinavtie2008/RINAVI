@@ -322,18 +322,22 @@ async def delete_all_drafts(user: CurrentUser, db: DbSession) -> None:
     delete, so nothing downstream has to learn a new action.
     """
     drafts = await service.list_drafts(db, user)
-    for draft in drafts:
-        draft_id, service_slug = draft.id, draft.service_slug
-        await db.delete(draft)
-        await emit_audit(
-            db,
-            actor_user_id=user.id,
-            action="application.draft_deleted",
-            resource_type="application_draft",
-            resource_id=str(draft_id),
-            details={"service_slug": service_slug, "bulk": True},
-        )
-    await db.commit()
+    # Every draft this erase will touch is locked before any of them goes, so a
+    # save that is in flight either commits first or waits and finds it gone;
+    # without this it could commit into a row being deleted and fail with a 500.
+    async with mutation_locks.hold_many(("draft", draft.id) for draft in drafts):
+        for draft in drafts:
+            draft_id, service_slug = draft.id, draft.service_slug
+            await db.delete(draft)
+            await emit_audit(
+                db,
+                actor_user_id=user.id,
+                action="application.draft_deleted",
+                resource_type="application_draft",
+                resource_id=str(draft_id),
+                details={"service_slug": service_slug, "bulk": True},
+            )
+        await db.commit()
 
 
 # Deliberately ungated, like document and account deletion: erasure must not
@@ -348,15 +352,17 @@ async def delete_all_drafts(user: CurrentUser, db: DbSession) -> None:
 async def delete_draft(
     draft_id: uuid.UUID, user: CurrentUser, db: DbSession
 ) -> None:
-    draft = await _get_draft_or_404(db, user, draft_id)
-    service_slug = draft.service_slug
-    await db.delete(draft)
-    await emit_audit(
-        db,
-        actor_user_id=user.id,
-        action="application.draft_deleted",
-        resource_type="application_draft",
-        resource_id=str(draft_id),
-        details={"service_slug": service_slug},
-    )
-    await db.commit()
+    # Same lock as an edit, so the two cannot interleave: whichever runs second
+    # reads the committed state and either edits the draft or reports it gone.
+    async with _locked_draft(db, user, draft_id) as draft:
+        service_slug = draft.service_slug
+        await db.delete(draft)
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="application.draft_deleted",
+            resource_type="application_draft",
+            resource_id=str(draft_id),
+            details={"service_slug": service_slug},
+        )
+        await db.commit()

@@ -320,3 +320,86 @@ async def test_concurrent_account_deletions_do_not_fail() -> None:
             assert {first.status_code, second.status_code} <= {204, 401}
             assert 204 in {first.status_code, second.status_code}
             assert (await client.get(f"{API}/auth/me")).status_code == 401
+
+# --------------------------------------------------------------- erasure
+
+
+async def test_a_field_save_next_to_a_draft_delete_never_errors() -> None:
+    async with make_client() as client:
+        await citizen(client, "applications.preparation")
+        for round_number in range(ROUNDS):
+            draft_id = await new_draft(client)
+            base = f"{API}/applications/drafts/{draft_id}"
+
+            saved, deleted = await asyncio.gather(
+                client.put(
+                    f"{base}/fields/applicant_name",
+                    json={"value": f"Name {round_number}"},
+                ),
+                client.delete(base),
+            )
+
+            # The save either commits before the delete or finds the draft gone;
+            # it must never fail writing into a row that no longer exists.
+            assert deleted.status_code == 204
+            assert saved.status_code in {200, 404}, saved.text
+            assert (await client.get(base)).status_code == 404
+
+
+async def test_a_field_save_next_to_erasing_every_draft_never_errors() -> None:
+    async with make_client() as client:
+        await citizen(client, "applications.preparation")
+        for round_number in range(ROUNDS):
+            draft_id = await new_draft(client)
+            await new_draft(client)
+
+            saved, erased = await asyncio.gather(
+                client.put(
+                    f"{API}/applications/drafts/{draft_id}/fields/applicant_name",
+                    json={"value": f"Name {round_number}"},
+                ),
+                client.delete(f"{API}/applications/drafts"),
+            )
+
+            assert erased.status_code == 204
+            assert saved.status_code in {200, 404}, saved.text
+            assert (await client.get(f"{API}/applications/drafts")).json() == []
+
+
+async def test_an_event_next_to_a_case_delete_never_errors() -> None:
+    async with make_client() as client:
+        user_id = await citizen(client, "locker.tracking")
+        for _ in range(ROUNDS):
+            case_id = await _case(client, user_id)
+            base = f"{API}/locker/cases/{case_id}"
+
+            recorded, deleted = await asyncio.gather(
+                client.post(
+                    f"{base}/events",
+                    json={"type": "submitted", "reference_number": "REF-1"},
+                ),
+                client.delete(base),
+            )
+
+            assert deleted.status_code == 204
+            assert recorded.status_code in {200, 404}, recorded.text
+            assert (await client.get(base)).status_code == 404
+
+
+async def test_an_event_next_to_erasing_every_case_never_errors() -> None:
+    async with make_client() as client:
+        user_id = await citizen(client, "locker.tracking")
+        for _ in range(ROUNDS):
+            case_id = await _case(client, user_id)
+
+            recorded, erased = await asyncio.gather(
+                client.post(
+                    f"{API}/locker/cases/{case_id}/events",
+                    json={"type": "submitted", "reference_number": "REF-1"},
+                ),
+                client.delete(f"{API}/locker/cases"),
+            )
+
+            assert erased.status_code == 204
+            assert recorded.status_code in {200, 404}, recorded.text
+            assert (await client.get(f"{API}/locker/cases")).json() == []
