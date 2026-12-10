@@ -117,6 +117,8 @@ check("extraction helper patterns match extraction.py", () => {
     _PERIOD_SHORT: ["PERIOD_SHORT", false, false],
     _CURRENCY_PREFIX: ["CURRENCY_PREFIX", false, false],
     _PAREN_AMOUNT: ["PAREN_AMOUNT", true, false],
+    _TWELVE_DIGITS: ["TWELVE_DIGITS", false, false],
+    _IDENTIFIER_LINE: ["IDENTIFIER_LINE", false, false],
     _ISO_DATE: ["ISO_DATE", true, true],
     _DAY_FIRST_DATE: ["DAY_FIRST_DATE", true, true],
   };
@@ -184,6 +186,22 @@ const fixtures = [
   "Address: Main Street\nplain words only\n12 Next Street",
   "Address: x\n" + "9 ".repeat(60),
   "Address: 3 Lane\nAnnual Income: 5",
+  // A restricted number must not survive inside any other field (QA report, Aadhaar in an address).
+  "Address: 14 Synthetic Colony\nAadhaar 1234 5678 9012\n",
+  "Address: 14 Synthetic Colony\nAadhaar: 1234 5678 9012\n",
+  "Address: 14 Synthetic Colony\nAadhar no 1234 5678 9012",
+  "Address: 14 Synthetic Colony\nUID 1234 5678 9012",
+  "Address: 14 Synthetic Colony\n123456789012",
+  "Address: 14 Synthetic Colony\n1234-5678-9012",
+  "Address: 14 Synthetic Colony 1234 5678 9012",
+  "Address: 14 Synthetic Colony\n\u0967\u0968\u0969\u096a \u096b\u096c\u096d\u096e \u096f\u0966\u0967\u0968",
+  "Address: 14 Synthetic Colony\n123456789012345",
+  "Address: 14 Synthetic Colony\nAadhaar on file, Block 4",
+  "Address: 14 Synthetic Colony\nBlock 4, 110085 Delhi",
+  "Name: 123456789012\nGender: 123456789012",
+  "Annual Income: 123456789012",
+  "Annual Income: 1234 5678 9012",
+  "Address: 12 Lane\nAadhaar 1234 5678 9012\nAnnual Income: Rs 1,20,000",
 ];
 
 function runPython(texts) {
@@ -469,6 +487,29 @@ check("trust page 5: an Aadhaar line never reaches profile, draft, packet or aud
     const serialized = JSON.stringify(value);
     assert.ok(!/aadhaar/i.test(serialized), `${name} mentions Aadhaar`);
     assert.ok(!serialized.includes(AADHAAR_DIGITS), `${name} carries the Aadhaar digits`);
+  }
+});
+
+check("trust page 5: an Aadhaar number without a colon, or inside an address, is not kept either", () => {
+  store.eraseAll();
+  for (const purpose of ALL_PURPOSES) store.grant(purpose);
+  const digits = "123456789012";
+  const variants = [
+    `Address: 14 Synthetic Colony\nAadhaar 1234 5678 9012\n`,
+    `Address: 14 Synthetic Colony\nAadhar No 1234 5678 9012\n`,
+    `Address: 14 Synthetic Colony\n${digits}\n`,
+    `Address: 14 Synthetic Colony 1234-5678-9012\n`,
+    `Aadhaar No: 1234 5678 9012\nAddress: 14 Synthetic Colony\n`,
+  ];
+  for (const text of variants) {
+    const document = store.addDocument({ name: "variant.txt", size: text.length }, text);
+    store.promote(document.id);
+    const stored = store.getDocumentText(document.id);
+    const surfaces = { stored, documents: store.listDocuments(), profile: store.listProfile(), audit: store.listAudit() };
+    for (const [name, value] of Object.entries(surfaces)) {
+      const flat = (typeof value === "string" ? value : JSON.stringify(value)).replace(/[ -]/g, "");
+      assert.ok(!flat.includes(digits), `${name} keeps the number for ${JSON.stringify(text)}`);
+    }
   }
 });
 

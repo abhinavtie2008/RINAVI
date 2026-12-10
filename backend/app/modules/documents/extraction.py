@@ -68,6 +68,18 @@ _PERIOD_PATTERNS = (_PER_PERIOD, _PERIOD_ADVERB, _PERIOD_SHORT)
 _CURRENCY_PREFIX = re.compile(r"^\s*(?:rs\.?|inr|₹)\s*", re.IGNORECASE)
 # A parenthesised amount is a loss ("(5,000)"), possibly with trailing text.
 _PAREN_AMOUNT = re.compile(r"\([\d,]+(?:\.\d+)?\)")
+# A twelve-digit run, contiguous or in the groups of four printed on the card,
+# is shaped like an Aadhaar number, which RINAVI never stores (it is entered
+# only at the portal). It is removed from every extracted value, not just the
+# Aadhaar field: an address that wrapped onto the identifier line used to carry
+# the whole number into the profile and the export.
+_TWELVE_DIGITS = re.compile(r"(?<!\d)(?:\d{4}[ -]\d{4}[ -]\d{4}|\d{12})(?!\d)")
+# A line that starts like an identifier label ends an address, with or without
+# the colon that the field pattern needs.
+_IDENTIFIER_LINE = re.compile(r"^(?:aadhaa?r|uid)\b", re.IGNORECASE)
+# Same text as app.core.redaction.REDACTED; this module is loaded on its own by
+# scripts/check_demo_sync.mjs, so it cannot import it. A test keeps them equal.
+RESTRICTED_MARKER = "[REDACTED]"
 _ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _DAY_FIRST_DATE = re.compile(r"(\d{2})[/-](\d{2})[/-](\d{4})")
 
@@ -182,6 +194,8 @@ def _join_address_continuation(first: str, following: list[tuple[int, str]]) -> 
             or ":" in line
             or len(line) > _MAX_CONTINUATION_CHARS
             or not (any("0" <= ch <= "9" for ch in line) or "," in line)
+            or _IDENTIFIER_LINE.match(line) is not None
+            or _TWELVE_DIGITS.search(line) is not None
         ):
             break
         parts.append(line)
@@ -214,6 +228,12 @@ def extract_candidates(text: str) -> list[Candidate]:
             if field_key == "address":
                 raw = _join_address_continuation(raw, lines[index + 1 :])
             value, confidence = _NORMALIZERS[field_key](raw)
+            if field_key != "aadhaar_number":
+                cleaned = _TWELVE_DIGITS.sub(RESTRICTED_MARKER, value)
+                if cleaned != value:
+                    # Something number-shaped was removed, so a person should
+                    # look at what is left before it is trusted.
+                    value, confidence = cleaned, CONFIDENCE_LOW
             candidates.append(
                 Candidate(field_key, value, confidence, f"line {line_number}")
             )
