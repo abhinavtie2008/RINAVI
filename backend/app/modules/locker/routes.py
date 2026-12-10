@@ -1,8 +1,11 @@
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import ConsentRequired, CurrentUser, DbSession
+from app.core.locks import mutation_locks
 from app.modules.applications import service as applications_service
 from app.modules.audit.service import emit_audit
 from app.modules.catalog.loader import CatalogError
@@ -30,6 +33,20 @@ async def _get_case_or_404(
             status_code=status.HTTP_404_NOT_FOUND, detail="Case not found"
         )
     return case
+
+
+@asynccontextmanager
+async def _locked_case(
+    db: DbSession, user: CurrentUser, case_id: uuid.UUID
+) -> AsyncIterator[ApplicationCase]:
+    """Hold the case's lock from the read to the commit.
+
+    Progress only moves forward, and that is decided by comparing the status that was
+    just read. Two events recorded at once would each compare against the same old
+    status, and the one that committed last could move the summary backwards.
+    """
+    async with mutation_locks.hold(("case", case_id)):
+        yield await _get_case_or_404(db, user, case_id)
 
 
 @router.get(
@@ -115,39 +132,39 @@ async def record_case_event(
     user: CurrentUser,
     db: DbSession,
 ) -> schemas.CaseOut:
-    case = await _get_case_or_404(db, user, case_id)
-    if isinstance(payload, schemas.SubmittedEventIn):
-        event_payload = {"reference_number": _clean(payload.reference_number)}
-    elif isinstance(payload, schemas.AcknowledgedEventIn):
-        event_payload = {
-            "acknowledgement_number": _clean(payload.acknowledgement_number)
-        }
-    elif isinstance(payload, schemas.OutcomeReceivedEventIn):
-        event_payload = {"outcome_notes": _clean(payload.outcome_notes)}
-    elif isinstance(payload, schemas.DeadlineUpdatedEventIn):
-        event_payload = {
-            "deadline_at": payload.deadline_at.isoformat()
-            if payload.deadline_at
-            else None
-        }
-    else:
-        event_payload = {}
-    try:
-        await service.record_event(db, case, payload.type, event_payload)
-    except CaseError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=exc.code
-        ) from exc
-    await emit_audit(
-        db,
-        actor_user_id=user.id,
-        action="locker.event_recorded",
-        resource_type="application_case",
-        resource_id=str(case.id),
-        details={"event_type": payload.type},
-    )
-    await db.commit()
-    return await service.case_out(db, case)
+    async with _locked_case(db, user, case_id) as case:
+        if isinstance(payload, schemas.SubmittedEventIn):
+            event_payload = {"reference_number": _clean(payload.reference_number)}
+        elif isinstance(payload, schemas.AcknowledgedEventIn):
+            event_payload = {
+                "acknowledgement_number": _clean(payload.acknowledgement_number)
+            }
+        elif isinstance(payload, schemas.OutcomeReceivedEventIn):
+            event_payload = {"outcome_notes": _clean(payload.outcome_notes)}
+        elif isinstance(payload, schemas.DeadlineUpdatedEventIn):
+            event_payload = {
+                "deadline_at": payload.deadline_at.isoformat()
+                if payload.deadline_at
+                else None
+            }
+        else:
+            event_payload = {}
+        try:
+            await service.record_event(db, case, payload.type, event_payload)
+        except CaseError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=exc.code
+            ) from exc
+        await emit_audit(
+            db,
+            actor_user_id=user.id,
+            action="locker.event_recorded",
+            resource_type="application_case",
+            resource_id=str(case.id),
+            details={"event_type": payload.type},
+        )
+        await db.commit()
+        return await service.case_out(db, case)
 
 
 @router.post(
