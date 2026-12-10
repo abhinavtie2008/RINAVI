@@ -18,9 +18,17 @@
 
   const AMOUNT = /\d[\d,]*(?:\.\d+)?/;
   const SCALE_WORD = /\b(?:lakhs?|lacs?|crores?|million|billion)\b/i;
-  const PER_PERIOD = /\bper\s+(?:month|week|day|quarter)\b/i;
-  const PERIOD_ADVERB = /\b(?:monthly|weekly|daily|quarterly)\b/i;
-  const PERIOD_SHORT = /\bp\.?\s?m\b|[/]\s*(?:month|mo)\b/i;
+  const PER_PERIOD = /\b(?:per|a|each|every)\s+(?:month|week|day|quarter|fortnight|hour)\b/i;
+  const PERIOD_ADVERB = /\b(?:monthly|weekly|daily|quarterly|fortnightly|fortnight|hourly|bi-?weekly|bi-?monthly|half-?yearly|semi-?annual(?:ly)?)\b/i;
+  const PERIOD_SHORT = /\bp\.?\s?m\b|[/]\s*(?:month|mo|week|wk|day|fortnight|hour|hr|quarter|qtr)\b/i;
+  // A figure that wrapped: "Income: Rs 12,000" then "per month" on the next line.
+  const PERIOD_UNIT_LINE = /^[/]?\s*(?:month|mo|week|wk|day|fortnight|hour|hr|quarter|qtr)\b/i;
+  // Another currency is not rupees: "$5,000" or "USD 5000" must not pass as INR.
+  const FOREIGN_CURRENCY = /[$\u20ac\u00a3\u00a5]|\b(?:usd|eur|gbp|aed|sgd|cad|aud|jpy|dollars?|euros?|pounds?)\b/i;
+  // A minus sign in any shape documents use: hyphen-minus, U+2212, U+2012 to U+2014, small and full-width.
+  const LEADING_MINUS = /^[-\u2212\u2012\u2013\u2014\ufe63\uff0d]/;
+  // The whole supported expression: optional rupee marker, one amount, optional "/-", optional "only"/"per annum".
+  const INR_EXPRESSION = /^(?:(?:rs\.?|inr|\u20b9)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[/][-=])?\s*(?:only|per\s+annum|p\.?\s?a\.?|annually|yearly|per\s+year|a\s+year)?\s*\.?$/i;
   const CURRENCY_PREFIX = /^\s*(?:rs\.?|inr|₹)\s*/i;
   const PAREN_AMOUNT = /^\([\d,]+(?:\.\d+)?\)/;
   // Twelve digits, contiguous or in groups of four, look like an Aadhaar number, which is never kept.
@@ -90,15 +98,16 @@
   function normIncome(raw) {
     const original = raw.trim();
     const value = asciiDigits(original); // matched and computed on ASCII digits; `original` is what a low result keeps
-    if (SCALE_WORD.test(value) || [PER_PERIOD, PERIOD_ADVERB, PERIOD_SHORT].some((re) => re.test(value))) {
+    if (SCALE_WORD.test(value) || FOREIGN_CURRENCY.test(value) || [PER_PERIOD, PERIOD_ADVERB, PERIOD_SHORT].some((re) => re.test(value))) {
       return [original, "low"]; // a monthly or daily figure is not the annual income
     }
     const rest = value.replace(CURRENCY_PREFIX, "").trim();
-    if ((value.startsWith("(") && value.endsWith(")")) || rest.startsWith("-") || PAREN_AMOUNT.test(rest)) {
+    if ((value.startsWith("(") && value.endsWith(")")) || LEADING_MINUS.test(rest) || PAREN_AMOUNT.test(rest)) {
       return [original, "low"]; // accounting negatives are losses, never income
     }
     const amounts = value.match(new RegExp(AMOUNT.source, "g")) || [];
     if (amounts.length !== 1) return [original, "low"]; // none, or a range / several figures: a guess
+    if (!INR_EXPRESSION.test(value)) return [original, "low"]; // one figure with other words around it: not accepted silently
     const rupees = amounts[0].split(".")[0].replace(/,/g, "").replace(/^0+(?=\d)/, "");
     if (Number(rupees) === 0) return [original, "low"]; // zero income: a claim to check, not a figure to accept
     return [rupees, "high"];
@@ -134,6 +143,17 @@
     return parts.join(" ");
   }
 
+  // Mirrors _income_with_wrapped_qualifier: only the very next line, short, unlabelled and clearly a qualifier.
+  const MAX_QUALIFIER_CHARS = 40;
+  function incomeWithWrappedQualifier(raw, following) {
+    const line = following[0];
+    if (!line || line.includes(":") || line.length > MAX_QUALIFIER_CHARS) return raw;
+    const qualifier =
+      PERIOD_UNIT_LINE.test(line) || SCALE_WORD.test(line) || FOREIGN_CURRENCY.test(line) ||
+      [PER_PERIOD, PERIOD_ADVERB, PERIOD_SHORT].some((re) => re.test(line));
+    return qualifier ? `${raw} ${line}` : raw;
+  }
+
   function classify(keys) {
     if (keys.has("annual_income")) return "income";
     if (keys.has("aadhaar_number")) return "identity";
@@ -155,7 +175,9 @@
         if (seen.has(key)) continue;
         const match = PATTERNS[key].exec(stripped);
         if (!match) continue;
-        const raw = key === "address" ? joinAddress(match[1], normalized.slice(index + 1)) : match[1];
+        let raw = match[1];
+        if (key === "address") raw = joinAddress(raw, normalized.slice(index + 1));
+        else if (key === "annual_income") raw = incomeWithWrappedQualifier(raw, normalized.slice(index + 1));
         let [value, confidence] = NORMALIZERS[key](raw);
         seen.add(key);
         if (key !== "aadhaar_number") {
@@ -175,7 +197,7 @@
 
   // The rule tables are exposed so scripts/check_demo_sync.mjs can compare them with
   // backend/app/modules/documents/extraction.py. Keep them in step with that file.
-  extract.rules = { PATTERNS, AMOUNT, SCALE_WORD, PER_PERIOD, PERIOD_ADVERB, PERIOD_SHORT, CURRENCY_PREFIX, PAREN_AMOUNT, ISO_DATE, DAY_FIRST_DATE, TWELVE_DIGITS, IDENTIFIER_LINE };
+  extract.rules = { PATTERNS, AMOUNT, SCALE_WORD, PER_PERIOD, PERIOD_ADVERB, PERIOD_SHORT, PERIOD_UNIT_LINE, FOREIGN_CURRENCY, LEADING_MINUS, INR_EXPRESSION, CURRENCY_PREFIX, PAREN_AMOUNT, ISO_DATE, DAY_FIRST_DATE, TWELVE_DIGITS, IDENTIFIER_LINE };
 
   /** Text safe to keep: Aadhaar-labelled lines lose their number, and so does any other twelve-digit run. */
   function scrubStoredText(text) {

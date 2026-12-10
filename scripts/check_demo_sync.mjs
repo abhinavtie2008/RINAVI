@@ -115,6 +115,10 @@ check("extraction helper patterns match extraction.py", () => {
     _PER_PERIOD: ["PER_PERIOD", false, false],
     _PERIOD_ADVERB: ["PERIOD_ADVERB", false, false],
     _PERIOD_SHORT: ["PERIOD_SHORT", false, false],
+    _PERIOD_UNIT_LINE: ["PERIOD_UNIT_LINE", false, false],
+    _FOREIGN_CURRENCY: ["FOREIGN_CURRENCY", false, false],
+    _LEADING_MINUS: ["LEADING_MINUS", false, false],
+    _INR_EXPRESSION: ["INR_EXPRESSION", true, true],
     _CURRENCY_PREFIX: ["CURRENCY_PREFIX", false, false],
     _PAREN_AMOUNT: ["PAREN_AMOUNT", true, false],
     _TWELVE_DIGITS: ["TWELVE_DIGITS", false, false],
@@ -122,8 +126,12 @@ check("extraction helper patterns match extraction.py", () => {
     _ISO_DATE: ["ISO_DATE", true, true],
     _DAY_FIRST_DATE: ["DAY_FIRST_DATE", true, true],
   };
-  const re = new RegExp(String.raw`^(_[A-Z_]+)\s*=\s*re\.compile\(${QUOTED}(?:,\s*re\.IGNORECASE)?\)`, "gm");
-  const fromPython = Object.fromEntries([...python.matchAll(re)].map((m) => [m[1], m[2]]));
+  // A pattern may be split over adjacent raw string literals to stay inside the line length; join them.
+  const re = new RegExp(String.raw`^(_[A-Z_]+)\s*=\s*re\.compile\(\s*((?:${QUOTED}\s*)+)(?:,\s*re\.IGNORECASE\s*,?\s*)?\)`, "gm");
+  const pieces = new RegExp(QUOTED, "g");
+  const fromPython = Object.fromEntries(
+    [...python.matchAll(re)].map((m) => [m[1], [...m[2].matchAll(pieces)].map((p) => p[1]).join("")]),
+  );
   for (const [pyName, [jsName, anchoredStart, anchoredEnd]] of Object.entries(table)) {
     assert.ok(pyName in fromPython, `${pyName} not found in extraction.py; update this script`);
     let source = unescapeU(rules[jsName].source);
@@ -166,6 +174,24 @@ const fixtures = [
     "0", "Rs 0", "0.00", "Rs 0.50", "000", "007", "abc", "12,34,567", "Rs 1000.50", "about 5000 per year", "", "Rs",
   ].map((v) => `Annual income: ${v}`),
   "Income: 240000",
+  // Income edge cases: other minus signs, other currencies, other periods, a wrapped qualifier, extra words.
+  ...[
+    "\u22125,000", "Rs \u22125,000", "\u20135000", "Rs \u20145,000", "\uff0d5000", "\ufe635000", "Rs 5,000\u20137,000",
+    "$5,000", "USD 5000", "Rs 5,000 USD", "\u20ac5000", "\u00a35000", "5000 dollars", "EUR 120000",
+    "Rs 6,000 fortnightly", "Rs 6,000 per fortnight", "Rs 6,000 biweekly", "Rs 6,000 bi-weekly", "Rs 100 hourly", "Rs 100 per hour",
+    "Rs 6,000 / week", "Rs 6,000/hr", "Rs 6,000 a month", "Rs 6,000 every month", "Rs 6,000 half-yearly",
+    "Rs 1,20,000/-", "Rs. 1,20,000 only", "Rs 1,20,000 annually", "INR 120000 p.a.", "120000 per year", "Rs 1,20,000.",
+    "about 5000 per year", "approx 120000", "Rs 120000 (approx)", "Rs 120000 net", "5000 rupees",
+  ].map((v) => `Annual income: ${v}`),
+  "Income: Rs 12,000\nper month",
+  "Income: Rs 12,000 /\nmonth",
+  "Income: Rs 12,000\nfortnightly",
+  "Income: Rs 1,20,000\nlakh",
+  "Income: 5000\nUSD",
+  "Income: Rs 1,20,000\nIssued by the Tehsildar",
+  "Income: Rs 1,20,000\nAddress: 5 Lane",
+  "Income: Rs 1,20,000\n\nper month",
+  "Income: Rs 1,20,000\n" + "per month ".repeat(8),
   // Decimal digits of other scripts: Python's \d and int() read them, so the demo must too.
   ...[
     "\u20b9 \u0967,\u0968\u0966,\u0966\u0966\u0966", "\u0967\u0968\u0966\u0966\u0966\u0966", "\u0966", "\u0967,\u0968\u0966,\u0966\u0966\u0966 or \u096e\u0966,\u0966\u0966\u0966",
