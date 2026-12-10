@@ -433,18 +433,22 @@ def _matching_document_digest_validator(text: str) -> tuple[str, str] | None:
 
 
 def _record_date(text: str) -> tuple[date | None, str]:
-    """The date of the record: its own "Date:" line when it has one, else the latest real date.
+    """The date of the record: its latest "Date:" line when it has one, else the latest real date.
 
-    A string such as 2025-99-99 is not a date, and is not accepted as one. No age limit is
-    applied here; how fresh a record must be is a rule for the owner to write down.
+    A record that has been appended to carries one dated line per drill, and the latest
+    is the drill being certified. A string such as 2025-99-99 is not a date, and is not
+    accepted as one. No age limit is applied here; how fresh a record must be is a rule
+    for the owner to write down.
     """
-    labelled = _DATE_LINE_RE.search(text)
-    if labelled is not None:
-        raw = labelled.group("date")
+    labelled: list[date] = []
+    for match in _DATE_LINE_RE.finditer(text):
+        raw = match.group("date")
         try:
-            return date.fromisoformat(raw), ""
+            labelled.append(date.fromisoformat(raw))
         except ValueError:
             return None, f"the record's date '{raw}' is not a calendar date"
+    if labelled:
+        return max(labelled), ""
     valid: list[date] = []
     invalid: list[str] = []
     for raw in ISO_DATE_RE.findall(text):

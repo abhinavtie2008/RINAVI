@@ -416,3 +416,30 @@ def test_a_record_whose_only_dates_are_impossible_fails(tmp_path: Path) -> None:
     result = preflight.check_g6_wipe_rehearsal({"RINAVI_WIPE_RECORD_FILE": str(record)})
 
     assert result.verdict == "FAIL"
+
+def test_a_record_appended_to_after_several_drills_uses_its_latest_date(
+    tmp_path: Path,
+) -> None:
+    rows = [
+        "backup restore with key",
+        f"Source document sha256: {'a' * 64}",
+        f"Restored document sha256: {'a' * 64}",
+    ]
+
+    result = _g7_record(tmp_path, rows, header="Date: 2026-06-01\n\nDate: 2026-12-06")
+
+    assert result.verdict == "PASS"
+    assert "record date 2026-12-06" in result.evidence
+
+
+def test_an_impossible_date_on_any_dated_line_still_fails(tmp_path: Path) -> None:
+    rows = [
+        "backup restore with key",
+        f"Source document sha256: {'a' * 64}",
+        f"Restored document sha256: {'a' * 64}",
+    ]
+
+    result = _g7_record(tmp_path, rows, header="Date: 2026-12-06\nDate: 2027-02-30")
+
+    assert result.verdict == "FAIL"
+    assert "2027-02-30" in result.evidence
