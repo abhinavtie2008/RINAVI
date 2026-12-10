@@ -25,12 +25,17 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Callable
 
 VALID_ENVIRONMENTS = frozenset({"development", "test", "production"})
 TRUTHY_VALUES = frozenset({"1", "true", "yes", "on"})
 ISO_DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+# The record's own date: a line that is labelled "Date" (the drill writes "- **Date:** ...").
+_DATE_LINE_RE = re.compile(
+    r"^[\s>*#|-]*date[\s*:|]+(?P<date>\d{4}-\d{2}-\d{2})\b", re.IGNORECASE | re.MULTILINE
+)
 
 
 @dataclass(frozen=True)
@@ -374,30 +379,86 @@ def _wipe_verdict_validator(text: str) -> tuple[str, str] | None:
     return None
 
 
-def _matching_document_digest_validator(text: str) -> tuple[str, str] | None:
-    """G7: a source-document and a restored-document sha256 line must carry one digest."""
+# Lines about the database dump, the vault archive or the key file also carry a sha256, and a
+# dump taken before and restored after will match even when the document did not come back.
+_NOT_A_DOCUMENT_WORDS = ("dump", "database", "archive", "vault", "key file")
+
+
+def _document_digests(text: str) -> tuple[set[str], set[str]]:
+    """The sha256 values on source-document lines and on restored-document lines.
+
+    Only a line that names a *document* counts, and a line that names both sides or
+    something other than a document (a dump, an archive, the key) is not evidence.
+    """
     source: set[str] = set()
     restored: set[str] = set()
     for line in text.splitlines():
         lowered = line.lower()
-        if not _SHA256_RE.search(lowered):
+        if not _SHA256_RE.search(lowered) or "document" not in lowered:
+            continue
+        if any(word in lowered for word in _NOT_A_DOCUMENT_WORDS):
             continue
         digests = {d.lower() for d in _HEX64_RE.findall(line)}
         if not digests:
             continue
-        if any(word in lowered for word in _RESTORED_WORDS):
+        is_restored = any(word in lowered for word in _RESTORED_WORDS)
+        is_source = any(word in lowered for word in _SOURCE_WORDS)
+        if is_restored and is_source:
+            continue
+        if is_restored:
             restored |= digests
-        elif any(word in lowered for word in _SOURCE_WORDS):
+        elif is_source:
             source |= digests
-    if source & restored:
-        return None
+    return source, restored
+
+
+def _matching_document_digest_validator(text: str) -> tuple[str, str] | None:
+    """G7: exactly one source-document and one restored-document sha256, and they match."""
+    source, restored = _document_digests(text)
+    if len(source) > 1 or len(restored) > 1:
+        return (
+            "UNKNOWN",
+            "lists more than one sha256 for the source or the restored document; "
+            "the record must carry exactly one of each so the comparison is unambiguous",
+        )
     if source and restored:
+        if source == restored:
+            return None
         return "FAIL", "the source and restored document sha256 values in the record differ"
     return (
         "UNKNOWN",
         "has no matching pair of sha256 lines for the source document and the restored "
         "document; the restore must read a document back and compare its bytes",
     )
+
+
+def _record_date(text: str) -> tuple[date | None, str]:
+    """The date of the record: its latest "Date:" line when it has one, else the latest real date.
+
+    A record that has been appended to carries one dated line per drill, and the latest
+    is the drill being certified. A string such as 2025-99-99 is not a date, and is not
+    accepted as one. No age limit is applied here; how fresh a record must be is a rule
+    for the owner to write down.
+    """
+    labelled: list[date] = []
+    for match in _DATE_LINE_RE.finditer(text):
+        raw = match.group("date")
+        try:
+            labelled.append(date.fromisoformat(raw))
+        except ValueError:
+            return None, f"the record's date '{raw}' is not a calendar date"
+    if labelled:
+        return max(labelled), ""
+    valid: list[date] = []
+    invalid: list[str] = []
+    for raw in ISO_DATE_RE.findall(text):
+        try:
+            valid.append(date.fromisoformat(raw))
+        except ValueError:
+            invalid.append(raw)
+    if valid:
+        return max(valid), ""
+    return None, f"the only date(s) in the record are not calendar dates: {', '.join(invalid)}"
 
 
 def _check_dated_record(
@@ -439,13 +500,21 @@ def _check_dated_record(
             evidence=f"could not read {path}: {exc}",
         )
 
-    dates = ISO_DATE_RE.findall(text)
-    if not text.strip() or not dates:
+    found = ISO_DATE_RE.findall(text)
+    if not text.strip() or not found:
         return GateResult(
             gate=gate,
             description=desc,
             verdict="UNKNOWN",
             evidence=f"{path} exists but contains no dated {label} entry (expected YYYY-MM-DD)",
+        )
+    record_date, date_problem = _record_date(text)
+    if record_date is None:
+        return GateResult(
+            gate=gate,
+            description=desc,
+            verdict="FAIL",
+            evidence=f"{path}: {date_problem}",
         )
 
     lowered = text.lower()
@@ -484,7 +553,7 @@ def _check_dated_record(
         gate=gate,
         description=desc,
         verdict="PASS",
-        evidence=f"found {label} record in {path} (latest date {dates[-1]})",
+        evidence=f"found {label} record in {path} (record date {record_date.isoformat()})",
     )
 
 
