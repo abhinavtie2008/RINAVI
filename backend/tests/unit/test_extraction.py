@@ -360,6 +360,95 @@ def test_income_per_annum_still_normalises() -> None:
     assert [(c.value, c.confidence) for c in candidates] == [("120000", "high")]
 
 
+def _income(raw: str) -> list[tuple[str, str]]:
+    found = extract_candidates(f"Annual Income: {raw}\n")
+    return [(c.value, c.confidence) for c in found]
+
+
+def test_income_with_a_unicode_minus_or_dash_is_low_confidence() -> None:
+    # U+2212 and the other dashes are minus signs on real documents; only the
+    # ASCII hyphen used to be recognised, so "\u22125,000" became 5000 and high.
+    for raw in (
+        "\u22125,000",
+        "Rs \u22125,000",
+        "\u20135000",
+        "Rs \u20145,000",
+        "\uff0d5000",
+        "\ufe635000",
+    ):
+        assert _income(raw) == [(raw, "low")], raw
+
+
+def test_income_in_another_currency_is_low_confidence() -> None:
+    for raw in ("$5,000", "USD 5000", "Rs 5,000 USD", "\u20ac5000", "\u00a35000", "5000 dollars"):
+        assert _income(raw) == [(raw, "low")], raw
+
+
+def test_income_in_other_periods_is_low_confidence() -> None:
+    for raw in (
+        "Rs 6,000 fortnightly",
+        "Rs 6,000 per fortnight",
+        "Rs 6,000 biweekly",
+        "Rs 6,000 bi-weekly",
+        "Rs 100 hourly",
+        "Rs 6,000 / week",
+        "Rs 6,000/hr",
+        "Rs 6,000 a month",
+        "Rs 6,000 every month",
+        "Rs 6,000 half-yearly",
+    ):
+        assert _income(raw) == [(raw, "low")], raw
+
+
+def test_income_with_other_words_around_the_figure_is_low_confidence() -> None:
+    # One amount is not enough: the whole expression has to be a plain rupee
+    # figure, optionally "/-", "only" or "per annum".
+    for raw in ("about 5000 per year", "Rs 120000 (approx)", "Rs 120000 net", "5000 rupees"):
+        assert _income(raw) == [(raw, "low")], raw
+
+
+def test_plain_annual_rupee_expressions_still_normalise() -> None:
+    for raw in (
+        "Rs 1,20,000/-",
+        "Rs. 1,20,000 only",
+        "Rs 1,20,000 annually",
+        "INR 120000 p.a.",
+        "120000 per year",
+        "Rs 1,20,000.",
+        "Rs 1,20,000 per annum",
+    ):
+        assert _income(raw) == [("120000", "high")], raw
+
+
+def test_income_qualifier_wrapped_onto_the_next_line_is_seen() -> None:
+    for text, expected in (
+        ("Income: Rs 12,000\nper month\n", "Rs 12,000 per month"),
+        ("Income: Rs 12,000 /\nmonth\n", "Rs 12,000 / month"),
+        ("Income: Rs 12,000\nfortnightly\n", "Rs 12,000 fortnightly"),
+        ("Income: Rs 1,20,000\nlakh\n", "Rs 1,20,000 lakh"),
+        ("Income: 5000\nUSD\n", "5000 USD"),
+    ):
+        found = extract_candidates(text)
+
+        assert [(c.value, c.confidence) for c in found] == [(expected, "low")], text
+
+
+def test_income_wrap_look_ahead_is_bounded() -> None:
+    # Only the very next line, only a short unlabelled qualifier: a sentence, a
+    # following field, a blank line before the qualifier or a long line must not
+    # change a plain figure.
+    for text in (
+        "Income: Rs 1,20,000\nIssued by the Tehsildar\n",
+        "Income: Rs 1,20,000\nAddress: 5 Lane\n",
+        "Income: Rs 1,20,000\n\nper month\n",
+        "Income: Rs 1,20,000\n" + "per month " * 8 + "\n",
+        "Income: Rs 1,20,000\nOther: per month\n",
+    ):
+        income = next(c for c in extract_candidates(text) if c.field_key == "annual_income")
+
+        assert (income.value, income.confidence) == ("120000", "high"), text
+
+
 def test_wrapped_address_keeps_its_continuation_lines() -> None:
     text = (
         "Address: House 12, Gali 4, Block B\n"
