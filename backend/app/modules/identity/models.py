@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Uuid
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -61,5 +61,7 @@ class Credential(Base):
     )
     credential_id: Mapped[str] = mapped_column(String(512), unique=True, index=True)
     public_key: Mapped[str] = mapped_column(String(512))
-    sign_count: Mapped[int] = mapped_column(Integer, default=0)
+    # An authenticator's counter is an unsigned 32-bit number; a PostgreSQL
+    # INTEGER stops at 2**31 - 1, so a counter past that would fail the sign-in.
+    sign_count: Mapped[int] = mapped_column(BigInteger, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
