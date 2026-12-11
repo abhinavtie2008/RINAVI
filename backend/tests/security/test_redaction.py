@@ -103,6 +103,48 @@ def test_redact_scrubs_numeric_scalars() -> None:
     assert redact(-9876543210) == REDACTED
 
 
+def test_redact_scrubs_identifying_dict_keys() -> None:
+    # An email or an Aadhaar-shaped number used as a key identifies a person
+    # exactly as the same text does as a value.
+    assert redact({"citizen@example.com": "ok", "plain": 1}) == {
+        REDACTED: "ok",
+        "plain": 1,
+    }
+    assert redact({"1234 5678 9012": "x"}) == {REDACTED: "x"}
+    assert redact({123456789012: "x"}) == {REDACTED: "x"}
+    assert redact({"outer": {"a@b.co": [1, {"9876543210": 2}]}}) == {
+        "outer": {REDACTED: [1, {REDACTED: 2}]}
+    }
+
+
+def test_redact_keeps_both_values_when_two_keys_redact_to_the_same_text() -> None:
+    result = redact({"a@b.co": 1, "c@d.co": 2, "e@f.co": 3})
+
+    assert isinstance(result, dict)
+    assert sorted(result.values()) == [1, 2, 3]
+    assert set(result) == {REDACTED, f"{REDACTED}#2", f"{REDACTED}#3"}
+
+
+def test_redact_leaves_ordinary_keys_alone() -> None:
+    payload = {
+        "method": "passkey",
+        "count": 2,
+        "ratio": 0.5,
+        "id": "0f8fad5b-d9cb-469f-a165-6ba9d5c8e001",
+    }
+
+    assert redact(payload) == payload
+
+
+def test_redact_scrubs_float_scalars() -> None:
+    assert redact(123456789012.0) == REDACTED
+    assert redact(9876543210.5) == REDACTED
+    assert redact(-123456789012.25) == REDACTED
+    assert redact(0.5) == 0.5
+    assert redact(3.14159) == 3.14159
+    assert redact(True) is True
+
+
 def test_redacting_filter_scrubs_message_and_args() -> None:
     record = logging.LogRecord(
         name="test",
