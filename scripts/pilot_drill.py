@@ -29,6 +29,9 @@ The two record files the preflight looks for are written only if every check
 passed: `g7-backup-restore-record.md` (RINAVI_BACKUP_DRILL_FILE) and
 `g6-wipe-record.md` (RINAVI_WIPE_RECORD_FILE). On any failure it writes
 `drill-FAILED.md` instead and exits 1, so a failed rehearsal cannot clear a gate.
+Exit 3 means the records were written (or the failure was reported) but the
+throwaway containers, volumes or network could not all be removed; the last
+lines name them.
 
 It proves the procedure on a throwaway local stack (ADR-0004 rung 1). It does not
 prove anything about a hosted pilot's disk, network or key custody, and the timings
@@ -39,7 +42,6 @@ from __future__ import annotations
 
 import argparse
 import base64
-import contextlib
 import hashlib
 import http.cookiejar
 import json
@@ -326,31 +328,78 @@ def render_g6_record(ev: Evidence) -> str:
 # --------------------------------------------------------------------------
 
 
+# A command that has produced nothing for this long is hung, not slow: the
+# slowest step on a normal machine is the image build.
+DEFAULT_TIMEOUT_S = 600
+BUILD_TIMEOUT_S = 1800
+CLEANUP_TIMEOUT_S = 60
+# Exit status when the drill ran (or failed) and then could not remove its own
+# containers, volumes or network: they hold a database dump of synthetic data
+# and must not be left behind unnoticed.
+EXIT_CLEANUP_INCOMPLETE = 3
+
 def run(
     args: list[str],
     *,
     stdin_path: Path | None = None,
     stdout_path: Path | None = None,
     check: bool = True,
+    timeout: float | None = DEFAULT_TIMEOUT_S,
 ) -> subprocess.CompletedProcess[bytes]:
-    """Run a command without a shell. Bytes in and out, so dumps are never mangled."""
+    """Run a command without a shell. Bytes in and out, so dumps are never mangled.
+
+    Output meant for a file goes to `<name>.part` first and replaces the real
+    file only when the command succeeded. Opening the real path for writing
+    truncated the previous good backup before the new command had produced a
+    byte, so a failed or timed-out dump destroyed the only copy. A command that
+    does not finish within `timeout` seconds is killed and reported, so a hung
+    docker call cannot hold the drill (and its containers) forever.
+    """
     stdin = stdin_path.open("rb") if stdin_path else None
-    stdout: Any = stdout_path.open("wb") if stdout_path else subprocess.PIPE
+    partial = stdout_path.with_name(stdout_path.name + ".part") if stdout_path else None
+    stdout: Any = partial.open("wb") if partial else subprocess.PIPE
+    succeeded = False
     try:
-        result = subprocess.run(args, stdin=stdin, stdout=stdout, stderr=subprocess.PIPE)
+        result = subprocess.run(
+            args, stdin=stdin, stdout=stdout, stderr=subprocess.PIPE, timeout=timeout
+        )
+        succeeded = result.returncode == 0
+    except subprocess.TimeoutExpired as error:
+        raise DrillError(
+            f"`{' '.join(args[:4])} ...` did not finish within {timeout:.0f}s and was stopped"
+        ) from error
     finally:
         if stdin:
             stdin.close()
-        if stdout_path and hasattr(stdout, "close"):
+        if partial is not None and stdout_path is not None:
             stdout.close()
+            if succeeded:
+                os.replace(partial, stdout_path)
+            else:
+                partial.unlink(missing_ok=True)
     if check and result.returncode != 0:
-        error = result.stderr.decode(errors="replace").strip()[-800:]
-        raise DrillError(f"`{' '.join(args[:4])} ...` exited {result.returncode}: {error}")
+        error_text = result.stderr.decode(errors="replace").strip()[-800:]
+        raise DrillError(f"`{' '.join(args[:4])} ...` exited {result.returncode}: {error_text}")
     return result
 
 
 def docker(*args: str, **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
     return run(["docker", *args], **kwargs)
+
+
+def remove_docker_object(kind: str, name: str) -> bool:
+    """Remove a container, volume or network. True once it no longer exists."""
+    remove = {
+        "container": ["rm", "-f"],
+        "volume": ["volume", "rm", "-f"],
+        "network": ["network", "rm"],
+    }[kind]
+    try:
+        docker(*remove, name, check=False, timeout=CLEANUP_TIMEOUT_S)
+        probe = docker(kind, "inspect", name, check=False, timeout=CLEANUP_TIMEOUT_S)
+    except (DrillError, OSError):
+        return False
+    return probe.returncode != 0
 
 
 def text(result: subprocess.CompletedProcess[bytes]) -> str:
@@ -604,15 +653,26 @@ class Drill:
         ):
             (self.out / name).unlink(missing_ok=True)
 
-    def cleanup(self) -> None:
+    def cleanup(self) -> list[str]:
+        """Remove what the drill created and return what could not be removed.
+
+        Removal is confirmed by asking Docker whether the object still exists,
+        not by the exit status of the remove command: `network rm` fails for a
+        network that was never created, which is not a leftover.
+        """
         if self.args.keep:
             print(f"--keep: leaving containers {self.containers} and volumes {self.volumes}")
-            return
+            return []
+        leftovers: list[str] = []
         for name in reversed(self.containers):
-            docker("rm", "-f", name, check=False)
+            if not remove_docker_object("container", name):
+                leftovers.append(f"container {name}")
         for volume in self.volumes:
-            docker("volume", "rm", "-f", volume, check=False)
-        docker("network", "rm", self.network, check=False)
+            if not remove_docker_object("volume", volume):
+                leftovers.append(f"volume {volume}")
+        if not remove_docker_object("network", self.network):
+            leftovers.append(f"network {self.network}")
+        return leftovers
 
     # -- the drill -------------------------------------------------------
 
@@ -625,7 +685,15 @@ class Drill:
         ev.docker_version = text(docker("version", "--format", "{{.Server.Version}}")).strip()
         if not self.args.skip_build:
             print("building the backend image (first run takes a few minutes)...")
-            docker("build", "-f", str(ROOT / "backend" / "Dockerfile"), "-t", IMAGE_TAG, str(ROOT))
+            docker(
+                "build",
+                "-f",
+                str(ROOT / "backend" / "Dockerfile"),
+                "-t",
+                IMAGE_TAG,
+                str(ROOT),
+                timeout=BUILD_TIMEOUT_S,
+            )
         docker("image", "inspect", IMAGE_TAG)
         docker("pull", POSTGRES_IMAGE, check=False)
         ev.postgres_image_id = text(
@@ -939,20 +1007,33 @@ def main(argv: list[str] | None = None) -> int:
             "key copy. The default pilot-drill-*/ path is gitignored.",
             file=sys.stderr,
         )
+    code = 0
+    leftovers: list[str] = []
     try:
-        drill.execute()
-        drill.write_records()
-    except Exception as error:  # noqa: BLE001 - every failure must leave a FAILED marker
-        print(f"FAIL  {error}", file=sys.stderr)
-        drill.out.mkdir(parents=True, exist_ok=True)
-        drill.write_failure(str(error))
-        print(f"No gate record was written; see {drill.out / 'drill-FAILED.md'}", file=sys.stderr)
-        return 1
+        try:
+            drill.execute()
+            drill.write_records()
+        except Exception as error:  # noqa: BLE001 - every failure must leave a FAILED marker
+            print(f"FAIL  {error}", file=sys.stderr)
+            drill.out.mkdir(parents=True, exist_ok=True)
+            drill.write_failure(str(error))
+            print(
+                f"No gate record was written; see {drill.out / 'drill-FAILED.md'}", file=sys.stderr
+            )
+            code = 1
     finally:
-        with contextlib.suppress(Exception):
-            drill.cleanup()
-    return 0
-
+        try:
+            leftovers = drill.cleanup()
+        except Exception as error:  # noqa: BLE001 - report it, do not lose the drill's own result
+            leftovers = [f"cleanup stopped early: {error}"]
+    if leftovers:
+        print(
+            "WARNING  cleanup is incomplete; remove these by hand (they hold synthetic data): "
+            + ", ".join(leftovers),
+            file=sys.stderr,
+        )
+        code = code or EXIT_CLEANUP_INCOMPLETE
+    return code
 
 if __name__ == "__main__":
     raise SystemExit(main())

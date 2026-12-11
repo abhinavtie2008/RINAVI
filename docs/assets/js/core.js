@@ -48,12 +48,20 @@
     }
     return mem;
   }
-  function save() {
+  // Every change is written straight away. If the browser refuses (storage blocked, private
+  // window, quota full), the change is discarded and the caller gets an error instead of a
+  // success the next page would not remember. Signing out and erasing pass strict=false:
+  // those must still work when storage is unavailable.
+  function save(strict = true) {
     try {
       globalThis.localStorage.setItem(KEY, JSON.stringify(mem));
       storageFailed = false;
     } catch (e) {
       storageFailed = true;
+      if (strict) {
+        mem = null;
+        throw new ApiError(507, "Your browser blocked saving, so this change was not kept. Allow site data for this page (or leave private browsing) and try again.", "storage_unavailable");
+      }
     }
   }
   if (globalThis.addEventListener) {
@@ -91,7 +99,7 @@
     const s = state();
     audit("auth.sign_out");
     s.user = null;
-    save();
+    save(false);
   };
 
   /* ---------- consent ---------- */
@@ -337,6 +345,20 @@
     save();
     return withValidation(draft);
   };
+  // The shape YYYY-MM-DD and a date that exists: 2026-02-30 and 9999-99-99 are refused, as the
+  // backend does (its validator uses date.fromisoformat).
+  function isRealDate(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!m) return false;
+    const year = Number(m[1]);
+    const month = Number(m[2]);
+    const day = Number(m[3]);
+    if (year < 1) return false;
+    const dt = new Date(0);
+    dt.setUTCFullYear(year, month - 1, day);
+    return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+  }
+  S._isRealDate = isRealDate;
   function validate(draft) {
     const s = state();
     const issues = [];
@@ -350,8 +372,8 @@
       if (f.format === "numeric" && !/^\d+$/.test(value)) {
         issues.push({ code: "bad_format", field_id: f.id, group_id: null, message: `${f.label} must be a whole number, like 240000.` });
       }
-      if (f.format === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-        issues.push({ code: "bad_format", field_id: f.id, group_id: null, message: `${f.label} must look like 1994-03-12.` });
+      if (f.format === "date" && !isRealDate(value)) {
+        issues.push({ code: "bad_format", field_id: f.id, group_id: null, message: `${f.label} must be a real date that looks like 1994-03-12.` });
       }
     });
     draft.template_snapshot.checklist_groups.forEach((g) => {

@@ -194,6 +194,14 @@ async def refresh_draft(
             continue
         if current is None or current["origin"] == "profile":
             values[field["id"]] = {"value": profile[binding], "origin": "profile"}
+        elif current["value"].strip() == profile[binding].strip():
+            # The citizen typed this value before the profile had it, and the
+            # profile has since confirmed exactly the same thing. The validator
+            # reports a citizen-origin value for a bound field with "correct it
+            # in your profile, then refresh", but a refresh used to leave it
+            # citizen-origin, so the error could never clear. A value that
+            # differs stays the citizen's own and is never overwritten.
+            values[field["id"]] = {"value": profile[binding], "origin": "profile"}
     draft.values = values
     draft.updated_at = utcnow()
 

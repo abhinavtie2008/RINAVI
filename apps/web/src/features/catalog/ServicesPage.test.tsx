@@ -127,4 +127,23 @@ describe("ServicesPage", () => {
       expect(push).toHaveBeenCalledWith("/applications/draft-1"),
     );
   });
+
+  it("says so when the catalog is empty instead of loading forever", async () => {
+    mockApi([["/api/v1/catalog/services", () => jsonResponse([])]]);
+
+    render(<ServicesPage />);
+
+    expect(await screen.findByTestId("catalog-empty")).toBeInTheDocument();
+    expect(screen.queryByTestId("catalog-loading")).not.toBeInTheDocument();
+  });
+
+  it("shows the error, not an empty catalog, when the request fails", async () => {
+    mockApi([["/api/v1/catalog/services", () => jsonResponse({ detail: "boom" }, 503)]]);
+
+    render(<ServicesPage />);
+
+    expect(await screen.findByTestId("catalog-error")).toBeInTheDocument();
+    expect(screen.queryByTestId("catalog-empty")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("catalog-loading")).not.toBeInTheDocument();
+  });
 });
