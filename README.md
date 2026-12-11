@@ -32,6 +32,21 @@ Data in development is synthetic only. Real documents are out of scope until
 the legal/privacy review and security gate pass — that is a deliberate
 policy, not a missing feature.
 
+## Status and scope
+
+V1 is **assist-only** and **synthetic-data only**: the build for the first service
+(the Delhi e-District income certificate) is code-complete, and the work now is
+hardening and the gates before any controlled pilot. RINAVI does not submit
+applications, log in to government portals, or handle portal passwords, OTPs or
+CAPTCHAs. Anything beyond that, including every future product track, is planned
+and not built.
+
+- [Feature status](docs/product/feature-status.md): what is built, partial, planned and deferred
+- [Module registry](docs/product/modules.md): the V1 modules and the planned tracks
+- [Build masterplan](docs/planning/build-masterplan.md) and [V1 execution plan](docs/planning/v1-execution-plan.md): what comes next and why
+- [Architecture decisions](docs/architecture/decisions/), [compliance](docs/compliance/) and [evaluation evidence](docs/evaluation/)
+- [Contributing](CONTRIBUTING.md), [definition of done](docs/development/definition-of-done.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md)
+
 ## Layout
 
 - `apps/web` — Next.js web app (TypeScript); responsive and tested on a slow connection, but not yet an installable PWA (no web manifest or service worker, so it needs a connection to load)
