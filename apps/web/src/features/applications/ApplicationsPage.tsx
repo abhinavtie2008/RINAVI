@@ -28,16 +28,43 @@ export function ApplicationsPage() {
   const [serviceSlug, setServiceSlug] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The two lists load independently, so each has its own result: a failed
+  // catalog must not hide drafts that did load, and a failed drafts request
+  // must not be shown as "No applications yet."
+  const [draftsLoaded, setDraftsLoaded] = useState(false);
+  const [draftsError, setDraftsError] = useState<string | null>(null);
+  const [servicesError, setServicesError] = useState<string | null>(null);
   const [draftsDeleted, setDraftsDeleted] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   async function loadApplicationData() {
-    const [loadedDrafts, loadedServices] = await Promise.all([
+    setDraftsError(null);
+    setServicesError(null);
+    const [draftsResult, servicesResult] = await Promise.allSettled([
       listDrafts(),
       listServices(),
     ]);
-    setDrafts(loadedDrafts);
-    setServices(loadedServices);
+    if (draftsResult.status === "fulfilled") {
+      setDrafts(draftsResult.value);
+      setDraftsLoaded(true);
+    } else {
+      setDraftsLoaded(false);
+      setDraftsError("Could not load your drafts.");
+    }
+    if (servicesResult.status === "fulfilled") {
+      setServices(servicesResult.value);
+    } else {
+      setServicesError("Could not load the list of services.");
+    }
+  }
+
+  async function handleRetry() {
+    setBusy(true);
+    try {
+      await loadApplicationData();
+    } finally {
+      setBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -220,7 +247,9 @@ export function ApplicationsPage() {
           onChange={(event) => setServiceSlug(event.target.value)}
           className="min-w-0 flex-1 rounded border border-neutral-300 px-2 py-1 text-sm"
         >
-          <option value="">Choose a service…</option>
+          <option value="">
+            {servicesError === null ? "Choose a service…" : "Services unavailable"}
+          </option>
           {services.map((service) => (
             <option key={service.slug} value={service.slug}>
               {service.name}
@@ -237,10 +266,29 @@ export function ApplicationsPage() {
         </button>
       </div>
 
+      {servicesError !== null ? (
+        <StatusMessage testId="services-load-error">{servicesError}</StatusMessage>
+      ) : null}
+      {draftsError !== null ? (
+        <StatusMessage testId="drafts-load-error">{draftsError}</StatusMessage>
+      ) : null}
+      {draftsError !== null || servicesError !== null ? (
+        <button
+          type="button"
+          onClick={() => void handleRetry()}
+          disabled={busy}
+          className="self-start rounded border border-neutral-300 px-3 py-1"
+        >
+          Try again
+        </button>
+      ) : null}
+
       {drafts.length === 0 ? (
-        <p data-testid="applications-empty" className="text-sm text-neutral-600">
-          No applications yet.
-        </p>
+        draftsLoaded ? (
+          <p data-testid="applications-empty" className="text-sm text-neutral-600">
+            No applications yet.
+          </p>
+        ) : null
       ) : (
         <ul className="flex flex-col gap-2">
           {drafts.map((draft) => (
