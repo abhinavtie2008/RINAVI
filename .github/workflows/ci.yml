@@ -160,7 +160,7 @@ jobs:
               exit 0
             fi
           fi
-          if git diff --name-only "$base" HEAD | grep -Eq '^(backend/|apps/web/|infra/compose/|infra/proxy/|scripts/check_proxy_config\.py|\.github/workflows/ci\.yml)'; then
+          if git diff --name-only "$base" HEAD | grep -Eq '^(backend/|apps/web/|catalog/|infra/compose/|infra/proxy/|scripts/check_proxy_config\.py|\.dockerignore|\.github/workflows/ci\.yml)'; then
             echo "images=true" >> "$GITHUB_OUTPUT"
           else
             echo "images=false" >> "$GITHUB_OUTPUT"
@@ -227,8 +227,10 @@ jobs:
         run: python3 scripts/check_pilot_compose.py
 
   # The journeys need the whole compose stack, so they do not run on every PR.
-  # This gate uses the same predicate as the docker job below: anything that can
-  # change the built images, or the catalogue they serve, can change the journeys.
+  # This gate uses the same predicate as the docker job above, minus the proxy
+  # files the journeys do not go through: anything that can change the built
+  # images, or the catalogue they serve, can change the journeys, and the docker
+  # job must build for every change that this gate runs the journeys for.
   changes:
     runs-on: ubuntu-latest
     outputs:

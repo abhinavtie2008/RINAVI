@@ -76,7 +76,11 @@ jobs:
             const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
               owner, repo, run_id: run.id, per_page: 100,
             });
-            const failed = jobs.filter((job) => job.conclusion === "failure").map((job) => `\`${job.name}\``);
+            // A job that hit its time limit is as red as one that failed, and the
+            // issue would otherwise say "failed before any job reported a result".
+            const failed = jobs
+              .filter((job) => ["failure", "timed_out"].includes(job.conclusion))
+              .map((job) => `\`${job.name}\`${job.conclusion === "timed_out" ? " (timed out)" : ""}`);
             const where = failed.length
               ? `Failed: ${failed.join(", ")}.`
               : "It failed before any job reported a result.";
