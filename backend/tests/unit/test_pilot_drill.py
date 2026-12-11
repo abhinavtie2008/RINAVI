@@ -10,6 +10,7 @@ that no record can be rendered from a failed run.
 import base64
 import importlib.util
 import json
+import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -443,3 +444,121 @@ def test_an_impossible_date_on_any_dated_line_still_fails(tmp_path: Path) -> Non
 
     assert result.verdict == "FAIL"
     assert "2027-02-30" in result.evidence
+
+
+def _python(code: str) -> list[str]:
+    return [sys.executable, "-c", code]
+
+
+def test_a_failed_dump_leaves_the_previous_backup_untouched(tmp_path: Path) -> None:
+    target = tmp_path / "db.dump"
+    target.write_bytes(b"previous good backup")
+
+    with pytest.raises(drill.DrillError):
+        drill.run(
+            _python("import sys; sys.stdout.buffer.write(b'half a dump'); sys.exit(3)"),
+            stdout_path=target,
+        )
+
+    assert target.read_bytes() == b"previous good backup"
+    assert list(tmp_path.glob("*.part")) == []
+
+
+def test_a_successful_dump_replaces_the_previous_backup(tmp_path: Path) -> None:
+    target = tmp_path / "db.dump"
+    target.write_bytes(b"old")
+
+    drill.run(_python("import sys; sys.stdout.buffer.write(b'new dump')"), stdout_path=target)
+
+    assert target.read_bytes() == b"new dump"
+    assert list(tmp_path.glob("*.part")) == []
+
+
+def test_a_failed_command_that_is_allowed_to_fail_does_not_publish_its_output(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "out.bin"
+
+    result = drill.run(
+        _python("import sys; sys.stdout.buffer.write(b'partial'); sys.exit(1)"),
+        stdout_path=target,
+        check=False,
+    )
+
+    assert result.returncode == 1
+    assert not target.exists()
+    assert list(tmp_path.glob("*.part")) == []
+
+
+def test_a_hung_command_is_stopped_and_leaves_the_previous_backup(tmp_path: Path) -> None:
+    target = tmp_path / "db.dump"
+    target.write_bytes(b"previous good backup")
+
+    with pytest.raises(drill.DrillError, match="did not finish within"):
+        drill.run(_python("import time; time.sleep(60)"), stdout_path=target, timeout=0.5)
+
+    assert target.read_bytes() == b"previous good backup"
+    assert list(tmp_path.glob("*.part")) == []
+
+
+def _cleanup_drill(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, present: set[str]) -> Any:
+    """A drill whose Docker calls are faked: `present` names objects that survive removal."""
+    args = drill.argparse.Namespace(
+        out_dir=str(tmp_path), keep=False, skip_build=True, rung="rung 1"
+    )
+    run = drill.Drill(args)
+    run.containers = ["api-1", "db-1"]
+    run.volumes = ["vol-1"]
+
+    def fake_docker(*cmd: str, **_kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+        if "inspect" in cmd:
+            return subprocess.CompletedProcess(list(cmd), 0 if cmd[-1] in present else 1, b"", b"")
+        return subprocess.CompletedProcess(list(cmd), 1, b"", b"refused")
+
+    monkeypatch.setattr(drill, "docker", fake_docker)
+    return run
+
+
+def test_cleanup_reports_nothing_when_everything_is_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _cleanup_drill(tmp_path, monkeypatch, present=set())
+
+    # Every remove command "failed" above, but nothing exists any more.
+    assert run.cleanup() == []
+
+
+def test_cleanup_names_what_could_not_be_removed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _cleanup_drill(tmp_path, monkeypatch, present={"db-1", "vol-1"})
+
+    assert run.cleanup() == ["container db-1", "volume vol-1"]
+
+
+def test_main_exits_with_the_cleanup_status_when_leftovers_remain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(drill.shutil, "which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr(drill.Drill, "execute", lambda self: None)
+    monkeypatch.setattr(drill.Drill, "write_records", lambda self: None)
+    monkeypatch.setattr(drill.Drill, "cleanup", lambda self: ["volume vol-1"])
+
+    code = drill.main(["--out-dir", str(tmp_path)])
+
+    assert code == drill.EXIT_CLEANUP_INCOMPLETE
+    assert "volume vol-1" in capsys.readouterr().err
+
+
+def test_a_failed_drill_keeps_exit_one_even_when_cleanup_also_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(self: Any) -> None:
+        raise drill.DrillError("restore failed")
+
+    monkeypatch.setattr(drill.shutil, "which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr(drill.Drill, "execute", boom)
+    monkeypatch.setattr(drill.Drill, "cleanup", lambda self: ["network n"])
+
+    assert drill.main(["--out-dir", str(tmp_path)]) == 1
+    assert (tmp_path / "drill-FAILED.md").exists()

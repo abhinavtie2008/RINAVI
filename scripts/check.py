@@ -239,6 +239,14 @@ def main(argv: list[str]) -> int:
                 run(
                     [py, "-m", "alembic", "check"], BACKEND, env={**env, "RINAVI_DATABASE_URL": url}
                 )
+                # Same as CI's "Migration round trip": the newest migration's
+                # downgrade and upgrade on Postgres, where batch mode takes a
+                # different path than on SQLite. Not the full chain to base: the
+                # Aadhaar cleanup migration is irreversible by design.
+                migrate_env = {**env, "RINAVI_DATABASE_URL": url}
+                run([py, "-m", "alembic", "downgrade", "-1"], BACKEND, env=migrate_env)
+                run([py, "-m", "alembic", "upgrade", "head"], BACKEND, env=migrate_env)
+                run([py, "-m", "alembic", "check"], BACKEND, env=migrate_env)
                 run([py, "-m", "pytest", "-q"], BACKEND, env=env)
             finally:
                 subprocess.run(["docker", "rm", "-f", name], capture_output=True, check=False)
