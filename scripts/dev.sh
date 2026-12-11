@@ -21,11 +21,23 @@ pids+=($!)
 (cd apps/web && exec npm run dev) &
 pids+=($!)
 
+# Signals a process and everything it started (uvicorn --reload and npm both
+# spawn their own children). Only the processes started here are touched, not
+# the whole process group, which would also hit the shell or tool that ran us.
+kill_tree() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null || true); do
+    kill_tree "$child"
+  done
+  kill "$1" 2>/dev/null || true
+}
+
 stop_children() {
-  # Ignore the signal we are about to send to our own process group, then wait
-  # for the children to go away.
   trap '' TERM INT HUP
-  kill 0 2>/dev/null || true
+  local pid
+  for pid in "${pids[@]}"; do
+    kill_tree "$pid"
+  done
   wait 2>/dev/null || true
 }
 trap stop_children EXIT
