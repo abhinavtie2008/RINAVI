@@ -120,4 +120,58 @@ describe("CasesPage", () => {
     expect(screen.getByText("Submitted")).toBeInTheDocument();
     expect(screen.getByText(/REF-42/)).toBeInTheDocument();
   });
+
+  it("does not call a failed case list an empty locker, and retries it", async () => {
+    let listCalls = 0;
+    mockApi([
+      ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+      [
+        "/api/v1/locker/cases",
+        () => {
+          listCalls += 1;
+          return listCalls === 1
+            ? jsonResponse({ detail: "boom" }, 500)
+            : jsonResponse([caseSummary({ id: "case-3" })]);
+        },
+      ],
+    ]);
+
+    render(<CasesPage />);
+
+    expect(await screen.findByTestId("locker-load-error")).toHaveTextContent(
+      "Could not load your cases.",
+    );
+    expect(screen.queryByTestId("locker-empty")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByTestId("case-row")).toBeInTheDocument();
+    expect(screen.queryByTestId("locker-load-error")).not.toBeInTheDocument();
+  });
+
+  it("does not blame consent when the list fails after it was recorded", async () => {
+    mockApi([
+      [
+        "/api/v1/consent/grants",
+        (init) =>
+          init?.method === "POST"
+            ? jsonResponse(ACTIVE_GRANT, 201)
+            : jsonResponse([]),
+      ],
+      [
+        "/api/v1/locker/cases",
+        () => jsonResponse({ detail: "boom" }, 500),
+      ],
+    ]);
+
+    render(<CasesPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Allow application tracking" }),
+    );
+
+    expect(await screen.findByTestId("locker-load-error")).toBeInTheDocument();
+    expect(screen.queryByText("Could not record consent.")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("locker-empty")).not.toBeInTheDocument();
+  });
 });

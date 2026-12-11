@@ -91,6 +91,63 @@ export function DraftDetail({ draftId }: { draftId: string }) {
     setExportText(null);
   }
 
+  /**
+   * Fields whose typed text differs from what is saved. The input shows the
+   * typed text, so Preview and Finish must act on it or say they could not:
+   * otherwise the screen shows one value and the preview or the finished
+   * packet silently uses an older one.
+   */
+  function dirtyFieldIds(current: Draft): string[] {
+    return current.template_snapshot.fields
+      .filter((field) => {
+        const typed = drafting[field.id];
+        return (
+          typed !== undefined &&
+          current.values[field.id]?.origin !== "profile" &&
+          typed !== (current.values[field.id]?.value ?? "")
+        );
+      })
+      .map((field) => field.id);
+  }
+
+  /** Saves every edited field in order. Returns the saved draft, or null
+   * after reporting the first failure (the caller then stops). */
+  async function saveDirtyFields(current: Draft): Promise<Draft | null> {
+    let latest = current;
+    const savedIds: string[] = [];
+    for (const fieldId of dirtyFieldIds(current)) {
+      try {
+        latest = await updateField(latest.id, fieldId, drafting[fieldId]);
+        savedIds.push(fieldId);
+      } catch {
+        const label =
+          current.template_snapshot.fields.find((field) => field.id === fieldId)
+            ?.label ?? "a field";
+        if (savedIds.length > 0) {
+          applyDraft(latest);
+          clearDrafting(savedIds);
+        }
+        setError(`Could not save your change to ${label}. Save it, then try again.`);
+        return null;
+      }
+    }
+    if (savedIds.length > 0) {
+      applyDraft(latest);
+      clearDrafting(savedIds);
+    }
+    return latest;
+  }
+
+  function clearDrafting(fieldIds: string[]) {
+    setDrafting((existing) => {
+      const next = { ...existing };
+      for (const fieldId of fieldIds) {
+        delete next[fieldId];
+      }
+      return next;
+    });
+  }
+
   async function handleSave(fieldId: string) {
     if (draft === null) {
       return;
@@ -119,8 +176,19 @@ export function DraftDetail({ draftId }: { draftId: string }) {
     setBusy(true);
     setError(null);
     try {
-      applyDraft(await refreshDraft(draft.id));
-      setDrafting({});
+      const refreshed = await refreshDraft(draft.id);
+      applyDraft(refreshed);
+      // Only text typed into a field that now comes from the profile is
+      // replaced; edits to the other fields are not thrown away.
+      setDrafting((existing) => {
+        const next = { ...existing };
+        for (const fieldId of Object.keys(next)) {
+          if (refreshed.values[fieldId]?.origin === "profile") {
+            delete next[fieldId];
+          }
+        }
+        return next;
+      });
     } catch {
       setError("Could not refresh profile values.");
     } finally {
@@ -186,7 +254,11 @@ export function DraftDetail({ draftId }: { draftId: string }) {
     setBusy(true);
     setError(null);
     try {
-      const result = await exportDraft(draft.id);
+      const saved = await saveDirtyFields(draft);
+      if (saved === null) {
+        return;
+      }
+      const result = await exportDraft(saved.id);
       setExportText(result.text);
     } catch (exportError) {
       if (exportError instanceof ApiError && exportError.status === 409) {
@@ -206,7 +278,12 @@ export function DraftDetail({ draftId }: { draftId: string }) {
     setBusy(true);
     setError(null);
     try {
-      const completed = await completeDraft(draft.id);
+      const saved = await saveDirtyFields(draft);
+      if (saved === null) {
+        setBusy(false);
+        return;
+      }
+      const completed = await completeDraft(saved.id);
       router.push(`/locker/${completed.id}`);
     } catch (completeError) {
       if (completeError instanceof ApiError && completeError.status === 409) {

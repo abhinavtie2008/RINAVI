@@ -319,9 +319,13 @@ it implements that paragraph.
 form, and that is the one the wipe log records:
 
 ```
-scripts/wipe_session.py --user <participant-uuid>
-scripts/verify_wipe.py --user <participant-uuid> --label P07
+python scripts/wipe_session.py --user <participant-uuid>
+python scripts/verify_wipe.py --user <participant-uuid> --label P07
 ```
+
+Run them with `python` as shown: it works the same on Windows, macOS and Linux,
+and does not depend on the file's executable bit (a checkout that lost it
+answers "permission denied", exit 126, before the wipe has started).
 
 `wipe_session.py` takes `--user` (or `--all` at close-out) and an optional
 `--storage-dir`; both default their storage root to `RINAVI_STORAGE_DIR`, and

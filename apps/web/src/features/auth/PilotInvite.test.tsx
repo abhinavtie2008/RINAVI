@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PilotInvite } from "./PilotInvite";
@@ -90,5 +91,93 @@ describe("PilotInvite", () => {
     expect(await screen.findByTestId("invite-error")).toHaveTextContent(
       "Too many sign-in attempts"
     );
+  });
+
+  function postedTokens(): string[] {
+    return vi
+      .mocked(fetch)
+      .mock.calls.map(([, init]) => (JSON.parse(String(init?.body)) as { token: string }).token);
+  }
+
+  it("removes the fragment before the request is sent", async () => {
+    window.location.hash = "#token=one-time-token";
+    let hashWhenSent: string | null = null;
+    vi.mocked(fetch).mockImplementation(async () => {
+      hashWhenSent = window.location.hash;
+      return jsonResponse({});
+    });
+
+    render(<PilotInvite />);
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/consent"));
+    expect(hashWhenSent).toBe("");
+  });
+
+  it("sends the token once under StrictMode", async () => {
+    window.location.hash = "#token=one-time-token";
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse({}));
+
+    render(
+      <StrictMode>
+        <PilotInvite />
+      </StrictMode>
+    );
+
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(postedTokens()).toEqual(["one-time-token"]);
+    expect(screen.queryByTestId("invite-missing")).not.toBeInTheDocument();
+  });
+
+  it("exchanges a link pasted into the tab after the page is already open", async () => {
+    window.location.hash = "#token=first";
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse({}));
+
+    render(<PilotInvite />);
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+
+    window.location.hash = "#token=second";
+
+    await waitFor(() => expect(postedTokens()).toEqual(["first", "second"]));
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(2));
+    expect(window.location.hash).toBe("");
+  });
+
+  it("does not send the same token twice", async () => {
+    window.location.hash = "#token=same";
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse({}));
+
+    render(<PilotInvite />);
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+
+    window.location.hash = "#token=same";
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    expect(postedTokens()).toEqual(["same"]);
+  });
+
+  it("ignores the answer to an older link once a newer one was sent", async () => {
+    window.location.hash = "#token=slow";
+    let releaseSlow: (response: Response) => void = () => {};
+    vi.mocked(fetch).mockImplementation(async (_url, init) => {
+      const { token } = JSON.parse(String(init?.body)) as { token: string };
+      if (token === "slow") {
+        return new Promise<Response>((resolve) => {
+          releaseSlow = resolve;
+        });
+      }
+      return jsonResponse({});
+    });
+
+    render(<PilotInvite />);
+    await waitFor(() => expect(postedTokens()).toEqual(["slow"]));
+
+    window.location.hash = "#token=fast";
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+
+    releaseSlow(jsonResponse({ detail: "Invite is invalid or has expired" }, 401));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    expect(screen.queryByTestId("invite-error")).not.toBeInTheDocument();
+    expect(replace).toHaveBeenCalledTimes(1);
   });
 });
