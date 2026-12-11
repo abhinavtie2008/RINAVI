@@ -21,7 +21,8 @@ jobs:
         working-directory: backend
         run: |
           pip install --require-hashes -r requirements-dev.lock
-          pip install --no-deps -e .
+          pip install --require-hashes -r build-requirements.lock
+          pip install --no-deps --no-build-isolation -e .
       - name: Security audit
         working-directory: backend
         run: pip-audit --skip-editable
@@ -66,7 +67,8 @@ jobs:
         working-directory: backend
         run: |
           pip install --require-hashes -r requirements-dev.lock
-          pip install --no-deps -e .
+          pip install --require-hashes -r build-requirements.lock
+          pip install --no-deps --no-build-isolation -e .
       - name: Assert Postgres test target
         working-directory: backend
         run: >-
