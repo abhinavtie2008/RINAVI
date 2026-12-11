@@ -146,3 +146,25 @@ def test_upgrade_names_a_purpose_it_cannot_keep(tmp_path: Path) -> None:
 
     with pytest.raises(RuntimeError, match=r"'marketing' \(1 rows\)"):
         command.upgrade(cfg, _HEAD)
+
+
+def test_downgrade_refuses_to_truncate_a_large_sign_count(tmp_path: Path) -> None:
+    """The counter column is 64-bit so a counter past 2**31 - 1 can be stored; the
+    way back to 32 bits must stop and say so rather than cut a security counter."""
+    db_path = tmp_path / "counter.db"
+    cfg = _alembic_config(db_path)
+    command.upgrade(cfg, _HEAD)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            "INSERT INTO credentials (id, user_id, credential_id, public_key, "
+            "sign_count, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            ("00000000-0000-0000-0000-000000000010", "u", "c", "k", 3_000_000_000, "now"),
+        )
+
+    with pytest.raises(RuntimeError, match=r"1 credential\(s\) hold a sign_count above"):
+        command.downgrade(cfg, "-1")
+
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("DELETE FROM credentials")
+    command.downgrade(cfg, "-1")
+    command.upgrade(cfg, _HEAD)

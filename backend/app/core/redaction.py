@@ -76,14 +76,37 @@ def redact_text(value: str) -> str:
     return "".join(parts)
 
 
+def _redact_key(key: object, seen: set[object]) -> object:
+    """Redact a mapping key the way a value is redacted.
+
+    An email or an Aadhaar-shaped number used as a key (`{"asha@example.com":
+    ...}`) is as identifying as the same text as a value. Two different keys
+    can redact to the same text; the later one is numbered so neither value is
+    silently dropped.
+    """
+    redacted = redact(key) if isinstance(key, (str, int, float)) else key
+    if redacted == key or redacted not in seen:
+        return redacted
+    number = 2
+    while f"{redacted}#{number}" in seen:
+        number += 1
+    return f"{redacted}#{number}"
+
+
 def redact(value: object) -> object:
     if isinstance(value, str):
         return redact_text(value)
-    if isinstance(value, int):
+    if isinstance(value, (int, float)):
+        # A float is checked through its text too: `123456789012.0` is a
+        # twelve-digit number with a fraction, and it used to pass unchanged.
+        # `bool` is an int and never matches, so it is returned as it is.
         text = redact_text(str(value))
         return REDACTED if REDACTED in text else value
     if isinstance(value, dict):
-        return {key: redact(item) for key, item in value.items()}
+        out: dict[object, object] = {}
+        for key, item in value.items():
+            out[_redact_key(key, set(out))] = redact(item)
+        return out
     if isinstance(value, (list, tuple)):
         return [redact(item) for item in value]
     return value

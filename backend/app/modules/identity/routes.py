@@ -1,5 +1,6 @@
 import json
 import logging
+import uuid
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import select
@@ -257,6 +258,11 @@ async def passkey_register_finish(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     credential = Credential(
+        # Assigned here, not at flush, so the audit row below can name this
+        # record. The audit `resource_id` is 120 characters; the authenticator's
+        # credential id may be 512, and cutting a security identifier short
+        # would make two credentials look alike.
+        id=uuid.uuid4(),
         user_id=user.id,
         credential_id=bytes_to_base64url(verification.credential_id),
         public_key=bytes_to_base64url(verification.credential_public_key),
@@ -271,7 +277,7 @@ async def passkey_register_finish(
             actor_user_id=user.id,
             action="identity.passkey_registered",
             resource_type="credential",
-            resource_id=credential.credential_id,
+            resource_id=str(credential.id),
         )
         await db.commit()
     except IntegrityError as exc:
