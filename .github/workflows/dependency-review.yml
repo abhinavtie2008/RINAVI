@@ -1,0 +1,35 @@
+name: Dependency review
+
+# Blocks a pull request that adds a dependency with a known high or critical
+# vulnerability. It reads the PR's dependency diff from GitHub's dependency
+# graph, so it needs no install and sees manifests the audits do not: the
+# GitHub Actions workflows and both lock files. It complements, and does not
+# replace, `pip-audit` and `npm audit` in ci.yml, which audit what is already
+# installed.
+#
+# Not a required check yet: add it to the ruleset after it
+# has run on a few PRs and has proved quiet.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
+        with:
+          fail-on-severity: high
+          # The summary comment would need pull-requests: write, which a PR from
+          # a fork does not get. The job summary shows the same table.
+          comment-summary-in-pr: never
