@@ -1,5 +1,7 @@
 [build-system]
-requires = ["setuptools>=75"]
+# Exact, and hashed in build-requirements.lock, which every install step uses
+# with --no-build-isolation. Bump both together (a test checks they agree).
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
