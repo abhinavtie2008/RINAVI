@@ -197,6 +197,55 @@ async def test_refresh_updates_profile_origin_but_never_citizen_origin() -> None
         }
 
 
+async def test_refresh_adopts_a_citizen_value_the_profile_now_confirms_exactly() -> None:
+    # The validator tells the citizen to "correct it in your profile, then
+    # refresh", so a refresh has to be able to clear that issue.
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        draft = await service.create_draft(db, user, SLUG)
+        service.set_field_value(draft, "applicant_name", "  Asha Devi ")
+        assert draft.values["applicant_name"]["origin"] == "citizen"
+        db.add(
+            ProfileValue(
+                user_id=user.id,
+                field_key="full_name",
+                value="Asha Devi",
+                status=ProfileStatus.CONFIRMED,
+            )
+        )
+        await db.flush()
+
+        await service.refresh_draft(db, user, draft)
+
+        assert draft.values["applicant_name"] == {
+            "value": "Asha Devi",
+            "origin": "profile",
+        }
+
+
+async def test_refresh_keeps_a_different_citizen_value_over_the_profile() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        draft = await service.create_draft(db, user, SLUG)
+        service.set_field_value(draft, "applicant_name", "Asha D. Sharma")
+        db.add(
+            ProfileValue(
+                user_id=user.id,
+                field_key="full_name",
+                value="Asha Devi",
+                status=ProfileStatus.CONFIRMED,
+            )
+        )
+        await db.flush()
+
+        await service.refresh_draft(db, user, draft)
+
+        assert draft.values["applicant_name"] == {
+            "value": "Asha D. Sharma",
+            "origin": "citizen",
+        }
+
+
 async def test_refresh_clears_profile_values_that_are_no_longer_confirmed() -> None:
     # A profile-origin input is locked in the UI, so a value whose profile
     # entry went stale used to leave an error that Refresh could not clear.
