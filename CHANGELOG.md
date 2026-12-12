@@ -13,6 +13,9 @@ they change something a user, an operator or a reviewer would notice
 
 ### Privacy and safety
 
+- New and refreshed drafts pre-fill from the profile only while profile storage
+  is allowed; existing draft values stay, and allowing it again restores
+  pre-filling. Nothing is deleted (backend and demo).
 - An Aadhaar-shaped number is never persisted inside another extracted field, in
   the backend or the demo (#240).
 - Audit details redact identifying dictionary keys and float values (#250).

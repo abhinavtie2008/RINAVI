@@ -162,7 +162,7 @@ data — a table can be touched under more than one purpose.
 |---|---|---|
 | `documents.processing` | `/vault`: upload, list, get, content, fields, retry | `documents`, `extracted_fields`, blob store |
 | `profile.storage` | Every `/profile` route except reject: read, promote, confirm, correct. Reject is deliberately ungated so erasure survives withdrawal. Promote also requires `documents.processing` | `profile_values`, reads `documents` to promote |
-| `applications.preparation` | Every `/applications` route except the two draft-erasure routes (`DELETE /drafts/{id}` and `DELETE /drafts`): drafts, values, links, validation, export, packet. Completion also requires `locker.tracking` | `application_drafts`, reads `profile_values` and `documents` |
+| `applications.preparation` | Every `/applications` route except the two draft-erasure routes (`DELETE /drafts/{id}` and `DELETE /drafts`): drafts, values, links, validation, export, packet. Completion also requires `locker.tracking` | `application_drafts`, reads `profile_values` only while `profile.storage` is also active, and `documents` |
 | `locker.tracking` | `/locker` routes: cases, events | `application_cases`, `case_events` |
 
 Two consent-scope questions remain open for the reviewer; the third point below

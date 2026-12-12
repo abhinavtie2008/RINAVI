@@ -301,6 +301,11 @@
     return { pack, service };
   };
   function seedFromProfile(draft) {
+    // Drafts read the stored profile only while profile storage is allowed (the backend's
+    // rule). Without it nothing is added and nothing already in the draft is removed; stored
+    // values stay until the visitor deletes them, and allowing profile storage again restores
+    // pre-filling.
+    if (!S.hasConsent(PURPOSE.profile)) return;
     const s = state();
     draft.template_snapshot.fields.forEach((f) => {
       if (!f.binding) return;
