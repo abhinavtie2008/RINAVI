@@ -89,6 +89,15 @@ in the document the line was — and the number itself still sits in the documen
 bytes (§3.2, asset A1) until the document is deleted. Real documents still need
 the encryption-at-rest decision; the extracted-value half of that gap is closed.
 
+**Fields after a failed retry.** A retry that fails (the file cannot be read, no
+text layer, a parser error) leaves the document in `needs_attention` and does not
+delete the `extracted_fields` rows from the earlier successful read; the next
+successful read replaces them. `GET /vault/documents/{id}/fields` returns a list
+only while the document is `processed` and an empty list otherwise, so a value
+from an earlier read is never shown beside a warning as if it were current.
+Promotion already refused a document that is not processed. Deleting the document
+still removes the rows.
+
 ### 3.4 Profile
 
 | Table | Holds | Personal data | Retention |
