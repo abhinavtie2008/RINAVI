@@ -28,6 +28,9 @@ they change something a user, an operator or a reviewer would notice
   dates are rejected (#242).
 - The web app saves typed edits before Preview or Finish, and list pages show a
   separate error for each failed load (#245).
+- A document that needs attention after a failed retry no longer offers the
+  extracted fields from its earlier read (they are kept and replaced on the next
+  successful read).
 - A draft refresh adopts a value the profile now confirms exactly (#248).
 - Passkeys: audit by credential row id and a 64-bit sign counter, for PostgreSQL
   (#249).
