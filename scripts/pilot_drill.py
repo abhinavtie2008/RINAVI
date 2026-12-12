@@ -533,12 +533,14 @@ class Drill:
             return "unknown"
 
     def start_db(self, name: str) -> None:
+        # Registered before the create command: if it times out, Docker may still have made
+        # the container, and cleanup has to know its name (removing an absent one is fine).
+        self.containers.append(name)
         docker(
             "run", "-d", "--name", name, "--network", self.network,
             "-e", "POSTGRES_USER=rinavi", "-e", "POSTGRES_PASSWORD=rinavi",
             "-e", "POSTGRES_DB=rinavi", POSTGRES_IMAGE,
         )  # fmt: skip
-        self.containers.append(name)
         self._wait(
             lambda: (
                 docker(
@@ -563,10 +565,11 @@ class Drill:
         )
 
     def start_api(self, name: str, db: str, vault: str, key_file: Path) -> str:
-        docker("volume", "create", vault, check=False)
         if vault not in self.volumes:
-            self.volumes.append(vault)
+            self.volumes.append(vault)  # before the create command, as for containers below
+        docker("volume", "create", vault, check=False)
         key_file.chmod(0o644)  # the container user (uid 10001) must be able to read it
+        self.containers.append(name)
         docker(
             "run", "-d", "--name", name, "--network", self.network, "-p", "127.0.0.1::8000",
             "-e", "RINAVI_ENVIRONMENT=development",
@@ -583,7 +586,6 @@ class Drill:
             "--mount", f"type=bind,source={ROOT / 'scripts'},target=/app/scripts,readonly",
             IMAGE_TAG,
         )  # fmt: skip
-        self.containers.append(name)
         port = text(docker("port", name, "8000/tcp")).strip().splitlines()[0].rsplit(":", 1)[1]
         base = f"http://127.0.0.1:{port}"
 
@@ -821,8 +823,8 @@ class Drill:
                 stdin_path=dump,
             ),  # fmt: skip
         )
-        docker("volume", "create", dst_vault)
         self.volumes.append(dst_vault)
+        docker("volume", "create", dst_vault)
         timed(
             ev,
             "vault restore",
