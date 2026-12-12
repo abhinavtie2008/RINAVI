@@ -14,13 +14,17 @@ what is not.
 pilot** described by the eight documents in this folder, plus the Hindi comprehension text below. They describe the system;
 this page states what we need you to decide. Not legal advice.
 
-**Scope.** Assist-only income-certificate assistant: nine backend modules, one
+**Scope.** Assist-only income-certificate assistant: nine domain modules, one
 service pack, a Next.js web app — RINAVI prepares, the citizen submits on the official
 portal. Synthetic `SPECIMEN` documents only: no real Aadhaar, no portal
-credentials, no mobile numbers. One machine, loopback ports, an unencrypted
-database with encrypted document files, no host chosen, **no portal access at
-all** (every register row is A0). Adult supervised
-volunteers, one at a time, recorded only under separate consent. Never: submission,
+credentials, no mobile numbers. The operator's machine, loopback ports today, an
+unencrypted database with encrypted document files. The host is decided —
+rung 2 of the ladder, a Cloudflare Tunnel on that machine for supervised remote
+sessions — and **not yet provisioned**, so nothing is reachable from the internet
+until the readiness gate clears (ADR-0004).
+**No portal access at all** (every register row is A0). Adult supervised
+volunteers, one at a time, and notes only — no audio, video or screen recording
+(decision G9). Never: submission,
 OTP or CAPTCHA handling, portal calls, outbound transfer of user data, or any claim
 of government affiliation. A static, synthetic-only demo of the web UI is also
 published from `docs/` on GitHub Pages; it stores nothing outside the visitor's own
@@ -60,11 +64,13 @@ longer leave only with the account — see `data-map.md` §4, §8. Is that cover
 acceptable for phase A, and should audit retention have a fixed duration?
 
 **Q4 — What must a processor agreement establish before hosting leaves this machine?**
-The pilot has no host. D1 fixes a ladder: a Cloudflare Tunnel for supervised
-remote sessions, then a free VM, then a paid or managed platform. Each rung makes
-an infrastructure provider a processor, `data-map.md` §1 says a processor is
-recorded before it is used, and there is no processing agreement today because
-there is no processor. We are not asking you to pick a vendor. We are asking for
+The pilot has no provisioned host yet. D1 fixes a ladder: a Cloudflare Tunnel for
+supervised remote sessions, then a free VM, then a paid or managed platform.
+Rung 2 is the decided one (2026-12-05): the operator's machine plus a Cloudflare
+Tunnel, brought up only when the readiness gate clears. Every rung after the
+first puts a third party in the path of participant traffic; `data-map.md` §1
+says a processor is recorded before it is used, and no processing agreement
+exists today. We are not asking you to pick a vendor. We are asking for
 the test: the questions a processor agreement must answer — where data sits, who
 can reach it, how deletion and breach notice work, what the provider may do with
 metadata — so that the choice at rung 4 is defensible against the same standard
@@ -137,9 +143,9 @@ mirrors this list and adds no question.
    review the Hindi layer yourself, or need a Hindi-fluent second reader.
 2. **Q1–Q3.** For each: current implementation, the alternative, or a third. A sentence
    of reasoning is enough; a citation is welcome, not required. One question
-   from outside the eight documents: the discovery sessions (item 82) record
-   interviews under `recording-consent.md` — may they reuse it unchanged, or
-   does an interview need its own form?
+   from outside the eight documents: the discovery sessions (item 82) took
+   interview notes under `recording-consent.md` — may those notes be reused under
+   the notes-only form, or does an interview need its own form?
    **Q4–Q5.** A sentence each; they are horizon questions, and a reply that
    leaves them open still closes item 83.
 3. **The eight risks.** For 6.1–6.8: accept, accept with a condition, or

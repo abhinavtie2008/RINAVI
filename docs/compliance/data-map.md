@@ -251,8 +251,10 @@ portal, by the citizen.
   passes, the encrypted removable drive; nothing is hosted yet (readiness
   decision 7). The
   one hosted artifact is the static demo site in §10, which holds no pilot data.
-- **Cross-border transfer:** none today. Host selection is unrecorded, so this
-  section must be rewritten before any host is chosen.
+- **Cross-border transfer:** none today. Host selection is recorded — rung 2, the
+  operator's machine plus a Cloudflare Tunnel
+  (ADR-0004) — but nothing is provisioned, so this
+  section must be rewritten before the tunnel carries a session.
 - **Retention:** per-table above; the policy and its gaps are in
   `retention-policy.md`.
 - **Deletion:** immediate and hard — no soft delete, no tombstone. Blobs are

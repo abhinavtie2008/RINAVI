@@ -124,8 +124,8 @@ values are no longer only removed with the account — `data-map.md` §4, §8.
 
 ### The discovery-session question — one question from outside the eight documents
 
-Discovery sessions (item 82) record interviews under `recording-consent.md`. May
-they reuse it unchanged, or does an interview need its own form? The answer
+Discovery sessions (item 82) took interview notes under `recording-consent.md`. May
+they reuse the form unchanged, or does an interview need its own form? The answer
 changes one line, not the study.
 
 **Your answer:** ☐ reuse unchanged ☐ an interview needs its own form ☐ other (below)
@@ -141,11 +141,12 @@ does not wait on them: a reply that leaves them open still closes item 83.
 
 ### Q4 — What must a processor agreement establish before hosting leaves this machine?
 
-The pilot has no host. The ladder is decided: a Cloudflare Tunnel for supervised
-remote sessions, then a free VM, then a paid or managed platform. Each rung makes
-an infrastructure provider a processor, `data-map.md` §1 says a processor is
-recorded before it is used, and there is no processing agreement today because
-there is no processor. We are not asking you to pick a vendor; we are asking for
+The pilot has no provisioned host yet. The ladder is decided: a Cloudflare
+Tunnel for supervised remote sessions (rung 2, chosen 2026-12-05), then a free
+VM, then a paid or managed platform. Every rung after the first puts a third
+party in the path of participant traffic; `data-map.md` §1 says a processor is
+recorded before it is used, and there is no processing agreement today. We are
+not asking you to pick a vendor; we are asking for
 the test a processor agreement must pass — where data sits, who can reach it, how
 deletion and breach notice work, what the provider may do with metadata.
 
