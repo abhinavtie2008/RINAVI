@@ -236,6 +236,11 @@ async def document_fields(
     document = await service.get_own_document(db, user, document_id)
     if document is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    # Fields from an earlier successful read stay stored while a retry has failed (the next
+    # success replaces them), but only a processed document has fields to offer: a document
+    # that needs attention must not show values beside its warning as if they were current.
+    if document.status != DocumentStatus.PROCESSED:
+        return []
     fields = await service.list_fields(db, document)
     return [schemas.ExtractedFieldOut.model_validate(f) for f in fields]
 
