@@ -2,7 +2,7 @@
 
 Two kinds of content live in this folder.
 
-**Project documents**: `architecture/`, `compliance/`, `discovery/`, `evaluation/`, `handbook/`, `planning/` and `services/`.
+**Project documents**: `architecture/`, `compliance/`, `development/`, `discovery/`, `evaluation/`, `handbook/`, `planning/`, `product/` and `services/`. Start with [`product/feature-status.md`](product/feature-status.md) for what is built and [`development/definition-of-done.md`](development/definition-of-done.md) for when a change is finished.
 
 For the forward-looking build sequence, see [`planning/build-masterplan.md`](planning/build-masterplan.md) and the scoped [`planning/v1-execution-plan.md`](planning/v1-execution-plan.md) (engineering/operations plan; G1 and G2 are excluded). The older [`planning/v1-checklist.md`](planning/v1-checklist.md) is a detailed historical snapshot; refresh its statuses before using it as a live tracker. `compliance/wp8-pilot-readiness.md` remains authoritative for compliance gates.
 
