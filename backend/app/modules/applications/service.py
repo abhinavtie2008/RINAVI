@@ -15,6 +15,7 @@ from app.modules.applications.schemas import DraftOut, ValidationIssueOut
 from app.modules.applications.validator import validate_draft
 from app.modules.catalog import loader
 from app.modules.catalog.loader import CatalogError, ServicePack
+from app.modules.consent import service as consent_service
 from app.modules.identity.models import User, utcnow
 from app.modules.profile.models import ProfileStatus, ProfileValue
 from app.modules.vault import service as vault_service
@@ -55,9 +56,21 @@ def _snapshot(pack: ServicePack) -> dict[str, Any]:
     }
 
 
+async def _profile_prefill_allowed(db: AsyncSession, user: User) -> bool:
+    """Drafts read stored profile values only while the citizen keeps profile storage allowed.
+
+    Preparing an application is one purpose and keeping a profile is another: someone who
+    withdraws the second must not see new drafts filled from it. The stored values stay until
+    the citizen deletes them (erasure is never gated), and re-granting restores pre-filling.
+    """
+    return await consent_service.has_active_consent(db, user, "profile.storage")
+
+
 async def _confirmed_profile_values(
     db: AsyncSession, user: User
 ) -> dict[str, str]:
+    if not await _profile_prefill_allowed(db, user):
+        return {}
     result = await db.execute(
         select(ProfileValue).where(
             ProfileValue.user_id == user.id,
@@ -176,6 +189,10 @@ def set_field_value(draft: ApplicationDraft, field_id: str, value: str) -> None:
 async def refresh_draft(
     db: AsyncSession, user: User, draft: ApplicationDraft
 ) -> None:
+    if not await _profile_prefill_allowed(db, user):
+        # Nothing to refresh from, and an empty profile must not read as "the values went
+        # stale": the draft keeps the values it already holds.
+        return
     profile = await _confirmed_profile_values(db, user)
     values = dict(draft.values)
     for field in draft.template_snapshot["fields"]:

@@ -4,11 +4,13 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.db import async_session_factory
 from app.modules.applications import service
 from app.modules.applications.models import ApplicationDraft
 from app.modules.applications.service import DraftError
 from app.modules.catalog.loader import CatalogError, FormField, ServicePack
+from app.modules.consent.models import ConsentRecord
 from app.modules.identity.models import User
 from app.modules.profile.models import ProfileStatus, ProfileValue
 from app.modules.vault.models import Document, DocumentStatus
@@ -64,10 +66,20 @@ def restricted_draft(user: User) -> ApplicationDraft:
     )
 
 
-async def make_user(db: AsyncSession) -> User:
+async def make_user(db: AsyncSession, *, profile_storage: bool = True) -> User:
     user = User(email="citizen@example.com", display_name="Citizen")
     db.add(user)
     await db.flush()
+    if profile_storage:
+        # Drafts read the stored profile only while profile storage is allowed.
+        db.add(
+            ConsentRecord(
+                user_id=user.id,
+                purpose="profile.storage",
+                policy_version=get_settings().consent_policy_version,
+            )
+        )
+        await db.flush()
     return user
 
 
@@ -462,3 +474,95 @@ async def test_export_and_packet_hide_restricted_fields() -> None:
         assert "123456789012" not in text
         assert [field["id"] for field in snapshot["fields"]] == ["applicant_name"]
         assert "123456789012" not in packet_text
+
+
+async def _confirmed_name(db: AsyncSession, user: User) -> None:
+    db.add(
+        ProfileValue(
+            user_id=user.id,
+            field_key="full_name",
+            value="Asha Devi",
+            status=ProfileStatus.CONFIRMED,
+        )
+    )
+    await db.flush()
+
+
+async def test_create_draft_does_not_prefill_without_profile_storage_consent() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db, profile_storage=False)
+        await _confirmed_name(db, user)
+
+        draft = await service.create_draft(db, user, SLUG)
+
+        assert draft.values == {}
+
+
+async def test_create_draft_ignores_a_profile_grant_from_an_older_policy_version() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db, profile_storage=False)
+        db.add(ConsentRecord(user_id=user.id, purpose="profile.storage", policy_version="0.0"))
+        await _confirmed_name(db, user)
+
+        draft = await service.create_draft(db, user, SLUG)
+
+        assert draft.values == {}
+
+
+async def test_create_draft_does_not_prefill_after_profile_storage_is_withdrawn() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        await _confirmed_name(db, user)
+        before = await service.create_draft(db, user, SLUG)
+        assert before.values["applicant_name"]["origin"] == "profile"
+
+        grant = (await db.execute(select(ConsentRecord))).scalars().one()
+        grant.withdrawn_at = grant.granted_at
+        await db.flush()
+
+        after = await service.create_draft(db, user, SLUG)
+        assert after.values == {}
+
+
+async def test_refresh_leaves_the_draft_alone_when_profile_storage_is_not_allowed() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        await _confirmed_name(db, user)
+        draft = await service.create_draft(db, user, SLUG)
+        draft.values = {
+            **draft.values,
+            "purpose": {"value": "School admission", "origin": "citizen"},
+        }
+        expected = dict(draft.values)
+
+        grant = (await db.execute(select(ConsentRecord))).scalars().one()
+        grant.withdrawn_at = grant.granted_at
+        await db.flush()
+
+        await service.refresh_draft(db, user, draft)
+
+        assert draft.values == expected  # profile-origin values are kept, not treated as stale
+
+
+async def test_regranting_profile_storage_restores_prefill() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        await _confirmed_name(db, user)
+        grant = (await db.execute(select(ConsentRecord))).scalars().one()
+        grant.withdrawn_at = grant.granted_at
+        await db.flush()
+        assert (await service.create_draft(db, user, SLUG)).values == {}
+
+        db.add(
+            ConsentRecord(
+                user_id=user.id,
+                purpose="profile.storage",
+                policy_version=get_settings().consent_policy_version,
+            )
+        )
+        await db.flush()
+
+        assert (await service.create_draft(db, user, SLUG)).values["applicant_name"] == {
+            "value": "Asha Devi",
+            "origin": "profile",
+        }
