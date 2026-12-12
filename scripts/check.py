@@ -255,6 +255,7 @@ def main(argv: list[str]) -> int:
     print("== web ==")
     # CI job: web
     run([node, ROOT / "scripts" / "check_demo_sync.mjs"], ROOT, dry=dry)
+    run([py, ROOT / "scripts" / "check_doc_links.py"], ROOT, dry=dry)
     run([npm, "audit", "--omit=dev"], WEB, dry=dry)
     run([npm, "run", "lint"], WEB, dry=dry)
     run([npx, "next", "typegen"], WEB, dry=dry)

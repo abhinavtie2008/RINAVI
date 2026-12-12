@@ -562,3 +562,28 @@ def test_a_failed_drill_keeps_exit_one_even_when_cleanup_also_fails(
 
     assert drill.main(["--out-dir", str(tmp_path)]) == 1
     assert (tmp_path / "drill-FAILED.md").exists()
+
+
+def test_a_container_or_volume_is_registered_before_its_create_command_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A create command that times out may still have made the object; cleanup must know it."""
+    args = drill.argparse.Namespace(
+        out_dir=str(tmp_path), keep=False, skip_build=True, rung="rung 1"
+    )
+    run = drill.Drill(args)
+    key_file = tmp_path / "blob.key"
+    key_file.write_text("x")
+
+    def hung(*cmd: str, **_kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+        if cmd[0] == "volume":  # the volume is made; the container's create command hangs
+            return subprocess.CompletedProcess(list(cmd), 0, b"", b"")
+        raise drill.DrillError(f"docker {cmd[0]} timed out")
+
+    monkeypatch.setattr(drill, "docker", hung)
+    with pytest.raises(drill.DrillError):
+        run.start_db("db-x")
+    with pytest.raises(drill.DrillError):
+        run.start_api("api-x", "db-x", "vault-x", key_file)
+    assert run.containers == ["db-x", "api-x"]
+    assert run.volumes == ["vault-x"]
