@@ -48,5 +48,4 @@ they change something a user, an operator or a reviewer would notice
   (#247, #253); drill output is written atomically with timeouts (#247).
 - Dependency locks: the Python build backend is hash-locked (#252).
 - Contributor workflow: contributing guide, definition of done, feature status,
-  module registry, a research issue template, dependency review on PRs and a
-  Markdown link check.
+  module registry and a research issue template.

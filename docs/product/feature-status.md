@@ -57,12 +57,12 @@ legal and privacy review and the security gate clear
 
 ## Planned (not built)
 
-These are the project's intended directions. None of them exists in the code, and
-each one waits on its own gate. See [`modules.md`](modules.md).
+These are the project's intended directions. None of them is served by the app,
+and each one waits on its own gate. See [`modules.md`](modules.md).
 
 | Track | Notes |
 |---|---|
-| Second service pack | Domicile certificate first, then others, each behind its own evidence gate (checklist item 86) |
+| Second service pack | Domicile certificate first, then others, each behind its own evidence gate (checklist item 86). A draft pack exists under `catalog/candidates/` with no way to reach the app, because the loader reads only `catalog/services/`; promoting one is a separate pull request |
 | Resolve | Error taxonomy and recovery playbooks, advisory only (item 88; [`../services/error-taxonomy.md`](../services/error-taxonomy.md)) |
 | Guided-fill browser extension ("Companion") | Restricted extension and one permitted portal adapter; needs an approved portal-permission register and its own security review (item 87) |
 | Hindi comprehension layer | Decided in [ADR-0006](../architecture/decisions/0006-localisation.md); not built (item 100) |
