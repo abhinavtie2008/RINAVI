@@ -474,6 +474,19 @@ async def test_a_failed_retry_hides_the_earlier_fields_until_a_retry_succeeds(
         owner_document = uuid.UUID(document_id)
         assert len((await client.get(url)).json()) == 6
 
+        async def stored_rows() -> int:
+            # Counts every stored row, including the restricted-key row the API never lists.
+            async with async_session_factory() as db:
+                rows = (
+                    await db.execute(
+                        select(ExtractedField).where(ExtractedField.document_id == owner_document)
+                    )
+                ).scalars()
+                return len(list(rows))
+
+        stored_before = await stored_rows()
+        assert stored_before >= 6
+
         real_storage = vault_routes.get_storage
         monkeypatch.setattr(vault_routes, "get_storage", lambda: _SealedStorage())
         retried = await client.post(f"{API}/vault/documents/{document_id}/retry")
@@ -481,13 +494,7 @@ async def test_a_failed_retry_hides_the_earlier_fields_until_a_retry_succeeds(
 
         # Nothing is offered while the document needs attention, and nothing is deleted.
         assert (await client.get(url)).json() == []
-        async with async_session_factory() as db:
-            stored = (
-                await db.execute(
-                    select(ExtractedField).where(ExtractedField.document_id == owner_document)
-                )
-            ).scalars().all()
-        assert len(stored) == 6
+        assert await stored_rows() == stored_before
 
         monkeypatch.setattr(vault_routes, "get_storage", real_storage)
         recovered = await client.post(f"{API}/vault/documents/{document_id}/retry")
