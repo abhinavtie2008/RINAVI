@@ -53,8 +53,9 @@ documents safely.
 
 ### 5. Your account
 
-Keep your passkey and your device secure. You are responsible for activity under
-your account. Do not share your sign-in with another participant. You can delete
+Keep your sign-in link and your device secure: the link works once and should
+not be forwarded. You are responsible for activity under your account. Do not
+share your sign-in with another participant. You can delete
 your account at any time from the app; deletion is immediate and permanent.
 
 ### 6. What you must not do
@@ -81,8 +82,8 @@ permission to store and process it to run the pilot, limited to the four
 purposes in the privacy notice. Withdrawing a permission stops future use;
 deleting the item or the account removes it.
 
-Interview notes and any recording are covered by a separate consent form, and
-you can decline that and still take part.
+Interview notes are covered by a separate consent form, and you can decline that
+and still take part; no audio, video or screen recording is made.
 
 ### 9. No payment
 
