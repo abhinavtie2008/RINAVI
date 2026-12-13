@@ -1,8 +1,9 @@
 # Exit criteria
 
-**Status:** draft instrument, 2026-11-24. These are the pass conditions for
-checklist item 82. The box stays unticked until every one holds; the PR that
-ticks it links the evidence for each.
+**Status:** draft instrument, 2026-11-24; closure recorded 2026-12-08. These are
+the pass conditions for checklist item 82. The box closes when every one holds,
+or by a recorded owner decision that names the gaps; the PR that ticks it links
+the evidence for each.
 
 ## The conditions
 
@@ -16,6 +17,20 @@ ticks it links the evidence for each.
 | E6 | Baselines | Demand baseline computed with `n`; manual packet baseline run three times, median recorded with date and covariate | 07's records |
 | E7 | Hygiene | Recordings deleted or dated; consent forms filed; every pilot account wiped and logged; no participant data in the repository | Deletion log, account log, a grep of the diff |
 | E8 | Publication | Public-safe findings report in `docs/evaluation/`, private annex indexed privately, item 82 ticked in the same PR with a note naming E1–E7 | The PR |
+
+## Closure record (2026-12-08)
+
+Item 82 was closed by owner decision on seven AI-drafted group summaries of real
+interviews, before this table was satisfied. E5 (provisional selection) and E8
+(the public findings report and the checklist tick) are present; E4 is partial
+(no candidate scored with a citation). E1 (session counts), E2 (consented
+per-session notes), E3 (saturation), E6 (measured baselines) and E7
+(consent/deletion records) are **not evidenced** in the repository.
+
+The owner accepts that the WP8 gate is cleared without them. This is a recorded
+risk acceptance, not a finding that E1–E8 were met. **Reopen** item 82 if a
+reviewer, funder or participant asks for the primary record; the findings report
+lists what to collect. The stop rule below still applies to any future study.
 
 ## What does not close item 82
 
@@ -31,6 +46,10 @@ ticks it links the evidence for each.
   is not "the founder's friends would use this".
 - **A satisfaction score.** Nothing in this kit measures satisfaction, and
   adding a rating at the end does not convert opinions into evidence.
+
+The 2026-12-08 closure recorded above is the exception to this list, and it does
+not change it: the same gaps would block a future study from calling itself
+evidence-backed.
 
 ## The stop rule
 
