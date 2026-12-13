@@ -147,6 +147,13 @@ Actions recorded: `identity.signed_in`, `identity.signed_out`,
 `application.declaration_updated`, `application.case_created`,
 `locker.event_recorded`, `locker.apply_again`, `account.deleted`.
 
+Which keys an action may carry is fixed in
+`backend/app/modules/audit/details.py`. `emit_audit` drops any key not listed for
+its action (and every key of an action that is not listed), still records the
+event, and logs only the dropped key names. A test reads every `emit_audit` call
+in the source and fails if one writes an unlisted action or key, so a new call
+site cannot start recording something unreviewed.
+
 Document content, field values and PII never reach `details`; the redaction
 tests (`tests/security/test_redaction.py`) cover email addresses and 12-digit
 runs. Audit rows are deliberately kept after erasure — they are the security

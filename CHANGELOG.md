@@ -15,6 +15,9 @@ they change something a user, an operator or a reviewer would notice
 
 - An Aadhaar-shaped number is never persisted inside another extracted field, in
   the backend or the demo (#240).
+- Audit events store only the detail keys listed for their action; an unlisted
+  key is dropped (names logged, never values) and a test fails if a call site
+  writes one.
 - Audit details redact identifying dictionary keys and float values (#250).
 - Documents are parsed in a killable, memory-capped child process (#235).
 
