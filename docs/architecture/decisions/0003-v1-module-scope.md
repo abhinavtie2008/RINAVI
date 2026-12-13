@@ -4,9 +4,15 @@
 
 ## Decision
 
-V1 ships the nine modules implemented under `backend/app/modules`:
+V1 ships the nine domain modules implemented under `backend/app/modules`:
 `identity`, `consent`, `vault`, `documents`, `profile`, `catalog`,
 `applications`, `locker` and `audit`.
+
+A tenth package, `retention`, was added on 2026-12-09 for the cleanup runner
+(#234). It owns no route and no citizen-facing surface: it sweeps dead sessions,
+unused invites and orphaned blobs, and is run by `scripts/run_retention.py`, not
+by a request. This ADR's scope decision is about domain modules; `retention` is
+maintenance for them.
 
 `execution` and `integrations` are post-pilot work. They are not stubbed in
 V1, and no API contract promises them. ADR-0001 remains the target
