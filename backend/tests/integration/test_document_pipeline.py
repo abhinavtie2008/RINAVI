@@ -458,3 +458,45 @@ async def test_unreadable_blob_gives_503_on_download_and_needs_attention_on_retr
         assert retried.status_code == 200
         assert retried.json()["status"] == "needs_attention"
         assert retried.json()["note"] == "content_unavailable"
+
+
+async def test_a_failed_retry_hides_the_earlier_fields_until_a_retry_succeeds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        await allow_documents(client)
+        uploaded = await upload(
+            client, name="income.txt", content=INCOME_TEXT.encode(), content_type="text/plain"
+        )
+        document_id = uploaded.json()["id"]
+        url = f"{API}/vault/documents/{document_id}/fields"
+        owner_document = uuid.UUID(document_id)
+        assert len((await client.get(url)).json()) == 6
+
+        async def stored_rows() -> int:
+            # Counts every stored row, including the restricted-key row the API never lists.
+            async with async_session_factory() as db:
+                rows = (
+                    await db.execute(
+                        select(ExtractedField).where(ExtractedField.document_id == owner_document)
+                    )
+                ).scalars()
+                return len(list(rows))
+
+        stored_before = await stored_rows()
+        assert stored_before >= 6
+
+        real_storage = vault_routes.get_storage
+        monkeypatch.setattr(vault_routes, "get_storage", lambda: _SealedStorage())
+        retried = await client.post(f"{API}/vault/documents/{document_id}/retry")
+        assert retried.json()["status"] == "needs_attention"
+
+        # Nothing is offered while the document needs attention, and nothing is deleted.
+        assert (await client.get(url)).json() == []
+        assert await stored_rows() == stored_before
+
+        monkeypatch.setattr(vault_routes, "get_storage", real_storage)
+        recovered = await client.post(f"{API}/vault/documents/{document_id}/retry")
+        assert recovered.json()["status"] == "processed"
+        assert len((await client.get(url)).json()) == 6

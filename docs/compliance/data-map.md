@@ -89,6 +89,15 @@ in the document the line was — and the number itself still sits in the documen
 bytes (§3.2, asset A1) until the document is deleted. Real documents still need
 the encryption-at-rest decision; the extracted-value half of that gap is closed.
 
+**Fields after a failed retry.** A retry that fails (the file cannot be read, no
+text layer, a parser error) leaves the document in `needs_attention` and does not
+delete the `extracted_fields` rows from the earlier successful read; the next
+successful read replaces them. `GET /vault/documents/{id}/fields` returns a list
+only while the document is `processed` and an empty list otherwise, so a value
+from an earlier read is never shown beside a warning as if it were current.
+Promotion already refused a document that is not processed. Deleting the document
+still removes the rows.
+
 ### 3.4 Profile
 
 | Table | Holds | Personal data | Retention |
@@ -169,7 +178,7 @@ data — a table can be touched under more than one purpose.
 |---|---|---|
 | `documents.processing` | `/vault`: upload, list, get, content, fields, retry | `documents`, `extracted_fields`, blob store |
 | `profile.storage` | Every `/profile` route except reject: read, promote, confirm, correct. Reject is deliberately ungated so erasure survives withdrawal. Promote also requires `documents.processing` | `profile_values`, reads `documents` to promote |
-| `applications.preparation` | Every `/applications` route except the two draft-erasure routes (`DELETE /drafts/{id}` and `DELETE /drafts`): drafts, values, links, validation, export, packet. Completion also requires `locker.tracking` | `application_drafts`, reads `profile_values` and `documents` |
+| `applications.preparation` | Every `/applications` route except the two draft-erasure routes (`DELETE /drafts/{id}` and `DELETE /drafts`): drafts, values, links, validation, export, packet. Completion also requires `locker.tracking` | `application_drafts`, reads `profile_values` only while `profile.storage` is also active, and `documents` |
 | `locker.tracking` | `/locker` routes: cases, events | `application_cases`, `case_events` |
 
 Two consent-scope questions remain open for the reviewer; the third point below
