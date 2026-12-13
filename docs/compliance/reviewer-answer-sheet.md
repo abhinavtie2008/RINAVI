@@ -196,8 +196,9 @@ D-2); `pilot-plan.md` and the runbook were written for remote sessions.
 
 ## 2b. Q4–Q5 — horizon questions
 
-A sentence each is enough. They say what the next step needs, and the decision
-does not wait on them: a reply that leaves them open still closes item 83.
+A sentence each is enough. These are later-horizon questions and may remain
+open for the Phase A assessment. Any condition counsel identifies as necessary
+before Phase A must still be fulfilled before the pilot can proceed.
 
 ### Q4 — What must a processor agreement establish before hosting leaves this machine?
 
