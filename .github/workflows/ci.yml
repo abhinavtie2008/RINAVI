@@ -38,6 +38,20 @@ jobs:
         # that lost a test or a branch, not an honest PR adding untested code.
         run: pytest -q --cov=app --cov-report=term-missing --cov-fail-under=95
 
+  # Proves the hashed lock installs from a wheelhouse with the package index off
+  # (scripts/check_offline_install.py). It is not a required check: it needs the
+  # network once, to download the pinned wheels, and a registry outage should not
+  # block a merge. A failure here means the lock or the build-isolation claim broke.
+  offline-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install from a wheelhouse, offline
+        run: python scripts/check_offline_install.py
   backend-postgres:
     runs-on: ubuntu-latest
     services:
