@@ -49,6 +49,8 @@ they change something a user, an operator or a reviewer would notice
 - CI proves the hashed lock installs offline from a wheelhouse, with the package
   index off (`scripts/check_offline_install.py`, job `offline-install`; not a
   required check).
+- Design note for write safety with more than one worker (proposal only, nothing
+  implemented): `docs/architecture/multi-worker-concurrency.md`.
 - Retention: one runner for dead sessions, unused invites and orphaned files
   (#234).
 - Pilot deployment configuration as code, with a closed-shape probe and drift
