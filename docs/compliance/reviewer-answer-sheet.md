@@ -2,12 +2,12 @@
 
 **To:** the qualified legal/privacy reviewer (not yet engaged) · **From:** the
 pilot owner · **Date:** 2026-12-13 · **Against:** `main` @
-`efc716bba0b9e58555a5db2182fe185b3c16859d` — the same commit as the brief
+`8f6c89fc0c928c1956da7253db6cc7bb31aa9379` — the same commit as the brief
 (re-stamped with the brief at each re-cut).
 
 **Companion to:** `reviewer-brief.md` (the ask). **Public:** this blank template
 only — the completed sheet is returned privately and is not a repository file.
-**Status:** fillable capture sheet, draft for the reviewer. Not legal advice.
+**Status:** printable reviewer response template, draft for the reviewer. This PDF is not an interactive form; the Markdown source is editable. Not legal advice.
 
 **Phase A as it now stands — the arrangement you are assessing.** One
 operator-controlled local machine, **local-only: no internet-facing deployment and
@@ -24,16 +24,16 @@ minors and the Hindi text are later, separate reviews.
 This restates the answer sheet in `reviewer-brief.md` §"What we need back" as a
 form: one place to see every answer the review needs and to record it. The brief
 remains the ask; the eight documents govern. If this sheet and the brief differ,
-the brief wins. The brief's "Where our own documents disagree" table (D-1 to D-6)
+the brief wins. The brief's "Where our own documents disagree" table (D-1 to D-7)
 lists where the repository documents are not yet reconciled with the phase A
 scope; read it first.
 
-**How to answer.** Blank means not yet answered; "not answered" is a valid answer
-only for the horizon questions Q4, Q4(b) and Q5, and for the Hindi question. Write under each question — a sentence is
-enough, and a citation is welcome, not required. For the risks, tick one verdict
-per row and write the condition where there is one. For the portal items, answer
-yes / no / silent and add the one line. Fill the five values in §5 if you can
-settle them; if not, say who must. Sign §6. Return the completed sheet by the
+**How to answer.** Blank means not yet answered; "not answered" is valid only for
+the horizon questions Q4, Q4(b), Q5 and the Hindi question. Write under each
+question — a sentence is enough, and a citation is welcome, not required. For the
+risks, tick one verdict per row and record any condition. For the portal items,
+answer yes / no / silent and add one line. Distinguish counsel's guidance on
+required disclosures from project facts the founders must supply. Sign §6. Return the completed sheet by the
 private channel the owner named — do not commit it, open a pull request with it,
 or put your name or contact details in this repository. If you would rather reply
 in prose, that is fine: this sheet is a convenience, not a requirement.
@@ -51,13 +51,15 @@ in prose, that is fine: this sheet is a convenience, not a requirement.
 | 7 | The six portal items: yes or no plus a line | §4 |
 | 8 | Six documents: sufficient / edits / not sufficient | §5 |
 | 9 | The Hindi layer: whether a separate review is needed before non-English sessions | §5 |
-| 10 | The five values only you can settle | §5 |
+| 10 | Project details: counsel guidance / founder confirmation | §5 |
 | 11 | What you would identify: requirements, gaps, edits, conditions, recommendations, deferrals | §5 |
 | 12 | The decision, name, date, reference | §6 |
 
-The owner treats a reply that covers items 1–12 plus the decision box as closing
-item 83, except that the horizon questions (Q4, Q4(b), Q5) and the Hindi
-question may be left open. This sheet does not itself close item 83.
+Completing this sheet does not itself close item 83. The owner's WP2 determination
+requires the formal written assessment and evidence that any conditions required
+before Phase A have been fulfilled. A positive assessment alone does not authorise
+the pilot: discovery evidence (item 82), WP8 operations (item 84), WP11 launch
+readiness (item 85) and the applicable runbook gates remain separate requirements.
 
 ## 1. Reviewer
 
@@ -199,15 +201,16 @@ does not wait on them: a reply that leaves them open still closes item 83.
 
 ### Q4 — What must a processor agreement establish before hosting leaves this machine?
 
-Phase A has no host and no processor, so there is no processing agreement today.
-The decided ladder (ADR-0004) is a Cloudflare Tunnel for supervised remote
-sessions, then a free VM, then a paid or managed platform. **None of those is
-configured, built or tested, and none is part of this assessment**; the tunnel in
-particular is a decision only. Each rung would make an infrastructure provider a
-processor, and `data-map.md` §1 says a processor is recorded before it is used.
-We are not asking you to pick a vendor; we are asking for the test a processor
-agreement must pass — where data sits, who can reach it, how deletion and breach
-notice work, what the provider may do with metadata.
+Phase A has no hosted infrastructure and no external infrastructure provider
+processing Phase A application data, so there is no hosting-related processing
+agreement in force today. ADR-0004 records an earlier planning direction for a
+Cloudflare Tunnel, followed by a free VM and then a paid or managed platform. None
+is configured, built or tested, and none is part of this assessment. Do not assume
+every provider automatically has the same legal role. Please assess whether a
+proposed provider would be a Data Processor / processor, a separate or joint Data
+Fiduciary / controller, or another role under applicable law, based on its actual
+service, access, data flows, contractual terms and operating arrangement. Please
+identify what agreement, notice and controls would be required before it is used.
 
 **Your answer (a sentence is enough):**
 
@@ -226,34 +229,36 @@ model).
 
 ### Q5 — What has to be true before a minor's session?
 
-An income certificate is used for scholarships and other schemes where the
-applicant is often a minor, and the DPDP Act requires verifiable parental consent
-for a child's personal data. `pilot-runbook.md` G11 keeps the pilot adults-only
-and participants are told so. What must be true before a minor's session may run
-at all — who verifies the parent, what is recorded, what may never be recorded?
-Is "adults only until you answer, with the gate written into the runbook" an
-acceptable position for the synthetic phase?
+An income certificate may relate to a minor applying for scholarships or other
+schemes. `pilot-runbook.md` G11 keeps Phase A adults-only, and no minor will
+participate in this phase. Please identify the Indian legal requirements that
+would apply before any future minor's session, including whether and when
+verifiable parental consent is required, how a parent or guardian should be
+verified, what should be recorded, and what must never be recorded. Is keeping
+the pilot adults-only until those requirements are assessed and written into the
+runbook an adequate position for Phase A?
 
 **Your answer (a sentence is enough):**
 
 > 
 
-## 3. The eight risks — synthetic only
+## 3. Eight Identified Residual Risks for Independent Assessment — Synthetic-Only Phase A
 
-From `threat-model.md` §6. Each is accepted *because* every document is fake, and
-each names what reopens it. Tick one verdict per row; write the condition where
-there is one, saying what the code must do, not how.
+These risks are drawn from `threat-model.md` §6 and the current repository. Please
+independently assess each as acceptable, acceptable subject to conditions, or not
+acceptable for the synthetic-only Phase A arrangement. Tick one verdict per row;
+write any condition and say what the code must do, not how.
 
 | # | Risk | Reopens when | Verdict (accept / condition / reject) | Condition |
 |---|---|---|---|---|
-| 6.1 | The database is plaintext and the blob key sits on the same host; the blobs themselves are AES-GCM (item 101) | First real document, or storage leaves the founder's machine | | |
-| 6.2 | No admin barrier against the facilitator | Any hosted or multi-operator deployment | | |
-| 6.3 | Audit rows editable and permanent | Real documents, or an incident-response requirement | | |
-| 6.4 | No backup, so deletion is also loss | Any real document, or a promised restore | | |
-| 6.5 | No automatic retention or session sweep; the between-session wipe is manual (`scripts/wipe_session.py`) | Real documents (item 68) | | |
-| 6.6 | Dev sign-in creates accounts for any email | Any environment where a participant can reach it. The pilot runs invite-only instead (D10, item 103), and no session starts before that mode exists | | |
-| 6.7 | An Aadhaar line is still recognised, though the value is stored as `[REDACTED]` | Real documents (item 35 residual) | | |
-| 6.8 | Parsing inside the upload request (thread-offloaded), single worker | Concurrent users, or a job queue with a worker-level timeout | | |
+| 6.1 | Plaintext database; document blobs support AES-GCM. The pilot production configuration requires a mounted key file, but key installation/custody on the intended host remain pending under G5. The local demo does not set the key. | Real documents, storage leaving the operator's machine, shared/hosted host or changed key custody | | |
+| 6.2 | No separate admin barrier against the facilitator controlling the single operator machine | Hosted or multi-operator deployment | | |
+| 6.3 | Audit rows are editable and permanent; they contain no document contents | Real documents or an incident-response requirement | | |
+| 6.4 | Local Docker backup/restore and key drill passed, as did local wipe rehearsal; these do not verify the intended pilot machine | G6 pilot-host wipe and G7 pilot-host backup/restore including encrypted-drive/key custody remain pending | | |
+| 6.5 | No automatic retention sweep; between-session participant-data wipe is manual and must be verified | Real documents, missed wipe or retention automation becoming necessary | | |
+| 6.6 | Invite-only mode is built; production-config smoke passed 2026-12-05 and operator command review completed 2026-12-06; participant-flow verification remains pending | G4 still assumes a non-facilitator/off-network device, inconsistent with local-only; arrangement remains unfixed (D-2/R2) | | |
+| 6.7 | New writes redact Aadhaar-shaped values; older pre-#240 rows may remain. Read-only scanner exists but execution is not confirmed; it makes no changes and reports counts only | Run `scripts/scan_restricted_values.py` before any pilot. Phone/reference values may false-positive; flagged counts require owner review and a separate remediation decision | | |
+| 6.8 | PDF parser runs in child process with a 30-second hard-kill timeout, memory cap and default concurrency limit 2; upload request still waits, no async queue | Concurrent users/real docs may need an async worker; some source docs retain outdated parser notes (D-7) | | |
 
 ## 4. The six portal items
 
@@ -307,9 +312,13 @@ non-English participant session?** ☐ yes ☐ no ☐ depends (below)
 
 > 
 
-**The five values only you can settle.** These clear the bracketed placeholders in
-`privacy-notice-draft.md`, `terms-draft.md` and `retention-policy.md`. The address
-includes the city, which also fills the courts' city in the terms.
+**Project Details Requiring Counsel Guidance and Founder Confirmation.** These
+fields correspond to placeholders in `privacy-notice-draft.md`, `terms-draft.md`
+and `retention-policy.md`. Please advise which details are legally required and
+how they should be disclosed. The founders must supply genuine entity, address,
+contact and grievance-officer details; counsel should not invent them. Assess the
+proposed retention periods separately, with founders confirming operational
+feasibility.
 
 | Value | Answer |
 |---|---|
@@ -339,20 +348,18 @@ recommendations (which do not).
 
 ## 6. The decision
 
-**Sign-off means** the owner may treat item 83 as closing for phase A, and the
-pilot may run as `pilot-plan.md` describes, **under the local-only scope above**.
-It brings no host, no tunnel or other remote access, no hosted deployment, no
-real documents, no portal access, no Aadhaar handling, no claim of government
-approval or faster processing. **A positive assessment does not authorise hosted
-deployment, remote access or the use of real citizen documents.** The owner
-records item 83's closure in `wp8-pilot-readiness.md`; this sheet does not.
+Your written assessment is evidence for the project owner's WP2 / item 83
+decision; it does not itself close item 83 or authorise a pilot. The owner may
+record item 83 as closed only after receiving the formal assessment and
+establishing that any conditions required before Phase A have been fulfilled and
+evidenced. A positive assessment alone does not authorise the pilot: discovery
+evidence (item 82), WP8 operations (item 84), WP11 launch readiness (item 85) and
+the applicable runbook gates must still be completed and reconciled with the
+local-only arrangement.
 
-Equivalent wording is fine: *supportable*, *supportable subject to conditions*,
-*not advisable*.
-
-- [ ] **Approved** for phase A (synthetic, local-only) as described
-- [ ] **Approved with conditions** — below
-- [ ] **Declined**
+- [ ] **Supportable**
+- [ ] **Supportable subject to conditions** — below
+- [ ] **Not advisable**
 
 **Conditions:**
 
@@ -362,8 +369,8 @@ Equivalent wording is fine: *supportable*, *supportable subject to conditions*,
 
 > 
 
-Answers and conditions are recorded in `data-map.md` §4 and
-`wp8-pilot-readiness.md`; a change that moves a trust boundary reopens
+Answers and conditions are recorded by the project owner in the appropriate
+compliance records. A change that moves a trust boundary reopens
 `threat-model.md` — rewritten, not amended.
 
 **Reviewer:** ______________________  **Date:** __________  **Reference:** __________
