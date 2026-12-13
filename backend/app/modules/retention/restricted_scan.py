@@ -82,7 +82,7 @@ class ScanReport:
                 f"{self.flagged} row(s) hold something shaped like an Aadhaar number "
                 "(twelve digits; a phone number or reference number looks the same). "
                 "Nothing was changed. Decide how to remediate before any pilot "
-                "(docs/runbooks/pre-pilot.md)."
+                "(docs/compliance/data-map.md §3.3, 'Values stored before #240')."
             )
         else:
             out.append("Nothing shaped like an Aadhaar number was found.")
