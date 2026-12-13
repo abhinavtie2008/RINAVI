@@ -37,6 +37,7 @@ legal and privacy review and the security gate clear
 | Application locker | Freeze a completed packet, track its journey with your own notes and reference numbers, re-apply with earlier evidence | `backend/app/modules/locker` |
 | Erasure | Deleting a document or the account works even after consent is withdrawn and removes the stored files | `identity`, `vault`, [`../evaluation/`](../evaluation/) |
 | Redacted audit trail | Account activity is logged; document contents and personal details never reach it | `backend/app/modules/audit`, `backend/app/core/redaction.py` |
+| Aadhaar-shape scan | Read-only check for twelve-digit values stored before #240; counts only, exit 1 if found; run before a pilot, remediation is an owner decision | `backend/app/modules/retention/restricted_scan.py`, `scripts/scan_restricted_values.py` |
 | Retention runner | One command clears dead sessions, unused invites and orphaned files (run by hand; no scheduler) | `backend/app/modules/retention`, `scripts/run_retention.py` |
 | Web app | Next.js app for the whole flow, with unit tests and browser journeys (keyboard, mobile, low bandwidth, failure recovery) | `apps/web`, `apps/web/e2e` |
 | Local demo | `docker compose up` runs the full stack on PostgreSQL; a smoke script walks the citizen flow | `infra/compose`, `scripts/smoke_demo.py` |

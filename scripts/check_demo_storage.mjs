@@ -102,4 +102,32 @@ export function runStorageChecks(check, root) {
     flags.broken = false;
     assert.equal(Object.keys(store).length, 0, "erase should leave nothing stored");
   });
+
+  check("demo: a twelve-digit number saved by an older version is scrubbed when the state loads", () => {
+    const { S, store } = load(root);
+    const number = "123412341234"; // synthetic, not a real number
+    const old = {
+      v: 1,
+      user: { name: "Check" },
+      consents: [],
+      audit: [],
+      documents: [{
+        id: "doc_" + number, created_at: "2026-12-01T10:00:00.000Z", original_filename: "a.txt",
+        text: "Address: 4 Lane " + number, status: "processed", classification: "income",
+        fields: [{ key: "address", value: "4 Lane, 1234 1234 1234", confidence: "low" }],
+      }],
+      profile: [{ id: "p_1", field_key: "address", value: "4 Lane " + number, corrections: [{ before: number }] }],
+      drafts: [{ id: "d_1", values: { address: { value: "x " + number, origin: "profile" }, name: { value: "Asha Devi" } } }],
+      cases: [{ id: "c_1", packet_text: "Address: " + number }],
+    };
+    store["rinavi.demo.v1"] = JSON.stringify(old);
+
+    S.listDocuments(); // loading the state is what scrubs it
+    const saved = JSON.parse(store["rinavi.demo.v1"]);
+    const text = JSON.stringify({ d: saved.documents[0].text, f: saved.documents[0].fields, p: saved.profile, r: saved.drafts, c: saved.cases });
+    assert.ok(!/\d{12}|\d{4}[ -]\d{4}[ -]\d{4}/.test(text), "a twelve-digit number is still in the saved state");
+    assert.equal(saved.drafts[0].values.name.value, "Asha Devi", "ordinary values must be left alone");
+    assert.equal(saved.documents[0].id, "doc_" + number, "generated ids must not be rewritten");
+    assert.equal(saved.documents[0].created_at, "2026-12-01T10:00:00.000Z");
+  });
 }

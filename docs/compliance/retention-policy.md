@@ -144,6 +144,11 @@ script is built against them:
   without deleting. Each row is a SHA-256 hash and two timestamps, so the
   volume is small; the privacy exposure is minimal, but the rows are still
   personal data linked to a user id.
+- `scripts/scan_restricted_values.py` is a read-only check, not a deletion: it
+  counts stored values shaped like an Aadhaar number (twelve digits) per table
+  and column, prints no value, and exits 1 if it flags any. Run it before a
+  pilot, once, on a database that existed before #240; it changes nothing, and
+  what to do with a hit is the owner's decision (`data-map.md` §3.3).
 - `scripts/run_retention.py` is the one command for the whole pass: the same
   session sweep, plus pilot invites that were never used and are expired or
   revoked, plus orphaned blobs (a file under the storage directory with no
