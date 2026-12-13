@@ -98,6 +98,21 @@ from an earlier read is never shown beside a warning as if it were current.
 Promotion already refused a document that is not processed. Deleting the document
 still removes the rows.
 
+**Values stored before #240.** Until #240, an address that wrapped onto the
+identifier line could carry a twelve-digit, Aadhaar-shaped number into
+`extracted_fields.value`, and from there into `profile_values`, a draft or a
+prepared packet. New writes no longer do that, and nothing rewrites rows that
+were already stored. `scripts/scan_restricted_values.py` finds out whether any
+exist: it reads `extracted_fields.value`, `profile_values.value` and
+`correction_history`, `application_drafts.values`, and
+`application_cases.packet_text` and `packet_snapshot`, prints a count per table
+and column (never a value, a row id or a user), writes nothing, and exits 1 if
+it flags a row. Twelve digits is the shape of a phone number with a country code
+too, so a count is a reason to look. **Run it before any pilot.** If it flags
+rows, what to do with them (scrub in place, or re-extract the source document)
+is a separate decision for the owner; the script does not choose. The static
+demo scrubs its own saved state in the browser when it loads.
+
 ### 3.4 Profile
 
 | Table | Holds | Personal data | Retention |
