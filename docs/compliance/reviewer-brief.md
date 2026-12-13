@@ -13,10 +13,12 @@ The reviewer's identity and engagement terms are held privately, not in this
 repository; the note in `docs/compliance/README.md` records what is public and
 what is not.
 
-**The ask:** approve, approve with conditions, or decline the **phase A synthetic
-pilot as it now stands** — local-only, English-only, notes-only, synthetic
-documents — described by the eight documents in this folder. They describe the
-system; this page states what we need you to decide. Not legal advice.
+**The ask:** provide a written assessment of whether the **Phase A synthetic
+pilot** is **Supportable**, **Supportable subject to conditions**, or **Not
+advisable** — for the local-only, English-only, notes-only arrangement described
+by the eight documents in this folder. This assesses the defined scope; it does
+not authorise a pilot. The project owner makes that separate decision after all
+remaining conditions and readiness gates are satisfied. Not legal advice.
 
 We are **not** asking you to approve the wider RINAVI ecosystem, any hosted or
 remote arrangement, the Hindi layer, or anything involving real citizen
@@ -278,12 +280,14 @@ any expansion needs a separate review.
 
 ## What we need back
 
-Answer in whatever format suits you. This is the shape we can act on, and a
-reply that covers 1–6 plus the box below is what the owner will treat as closing
-item 83. One page is enough, though the extra items in 2 and 5 take a little
-more. A printable reviewer response template is available as `reviewer-answer-sheet.pdf`;
-the Markdown source is editable. The PDF is not an interactive form. You may
-annotate the PDF or reply in prose; it mirrors this list and asks nothing beyond it.
+Answer in whatever format suits you. This is the shape we can act on. The written
+response is evidence for the project owner's WP2 / item 83 decision; it does not
+itself close item 83 or authorise a pilot. The owner must also establish that any
+conditions required before Phase A have been fulfilled and that the separate
+discovery, operational and launch-readiness gates are complete. An accompanying
+Reviewer Answer Sheet is provided as a printable PDF; its Markdown source is
+editable. The PDF is not an interactive form. You may annotate it or reply in
+prose; it mirrors this list and asks nothing beyond this brief.
 
 1. **You.** Name, capacity (advocate, firm, in-house counsel, DPO), and whether
    you have any current or former relationship with the Delhi Revenue
@@ -296,8 +300,9 @@ annotate the PDF or reply in prose; it mirrors this list and asks nothing beyond
    interview notes under `recording-consent.md` — may those notes be reused under
    the notes-only form, or does an interview need its own form? Then **R1 and
    R2**, the two arrangement questions above.
-   **Q4, Q4(b) and Q5.** A sentence each; they are horizon questions, and a reply
-   that leaves them open still closes item 83.
+   **Q4, Q4(b) and Q5.** A sentence each; they are horizon questions and may
+   remain open for the Phase A assessment. Any conditions counsel identifies as
+   necessary before Phase A must still be fulfilled before the pilot can proceed.
 3. **The eight risks.** For 6.1–6.8: accept, accept with a condition, or
    reject. Where a condition is code, say what it must do, not how.
 4. **The portal items.** `portal-permission-register.md` §8 — six items, each a
@@ -305,9 +310,11 @@ annotate the PDF or reply in prose; it mirrors this list and asks nothing beyond
 5. **The documents.** For `privacy-notice-draft.md`, `terms-draft.md`,
    `retention-policy.md`, `recording-consent.md`, `portal-permission-register.md`
    and `threat-model.md` §6: sufficient, sufficient with edits, or not
-   sufficient — and which sentence. Then the five values only you can settle:
-   entity name, address, contact email, grievance officer (name and email), and
-   whether the retention periods stand as written. Then the **Hindi** question
+   sufficient — and which sentence. Then the **project details requiring counsel
+   guidance and founder confirmation**: entity name, address, contact email,
+   grievance-officer details, and whether the retention periods stand as written.
+   Counsel advises what is legally required; the founders supply genuine project
+   facts. Then the **Hindi** question
    above (whether a separate review is needed before any non-English session),
    and the list under "What we ask you to identify": requirements, missing
    documents, edits, conditions, recommendations, deferrals.
@@ -316,15 +323,25 @@ annotate the PDF or reply in prose; it mirrors this list and asks nothing beyond
 
 ## Decision
 
-Equivalent wording is fine: *supportable*, *supportable subject to conditions*,
-*not advisable*.
+The reviewer's written assessment is evidence for the project owner's WP2 / item
+83 decision; it does not itself close item 83 or authorise a pilot. The owner may
+record item 83 as closed only after receiving the formal assessment and
+establishing that any conditions required before Phase A have been fulfilled and
+evidenced. A positive assessment alone does not authorise the pilot: discovery
+evidence (item 82), WP8 operations (item 84), WP11 launch readiness (item 85) and
+all applicable runbook gates must still be completed and reconciled with the
+local-only arrangement.
 
-- [ ] Approved for phase A (synthetic, local-only) as described
-- [ ] Approved with conditions — below
-- [ ] Declined
+- [ ] **Supportable**
+- [ ] **Supportable subject to conditions** — below
+- [ ] **Not advisable**
 
-Answers to Q1–Q5 and any conditions are recorded in `data-map.md` §4 and
-`wp8-pilot-readiness.md`; a change that moves a trust boundary reopens the threat
-model. Please give your reasons, whichever box you tick.
+**Conditions:**
+
+**Reasons for the decision:**
+
+The owner records the outcome and any conditions in the appropriate compliance
+records. A change that moves a trust boundary reopens `threat-model.md`; it must
+be rewritten, not amended.
 
 Reviewer: ______________________  Date: __________  Reference: __________
