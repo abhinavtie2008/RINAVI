@@ -251,13 +251,18 @@ async def test_emit_audit_redacts_details() -> None:
             action="document.uploaded",
             resource_type="document",
             resource_id="doc-1",
-            details={"contact": "citizen@example.com", "aadhaar": 123456789012},
+            # Allowlisted keys (app/modules/audit/details.py) holding identifying values:
+            # the allowlist decides the keys, redaction still decides the values.
+            details={"content_type": "citizen@example.com", "size_bytes": 123456789012},
         )
         await db.commit()
 
         fetched = await db.get(AuditEvent, event.id)
         assert fetched is not None
-        assert fetched.details == {"contact": "[REDACTED]", "aadhaar": "[REDACTED]"}
+        assert fetched.details == {
+            "content_type": "[REDACTED]",
+            "size_bytes": "[REDACTED]",
+        }
 
 
 async def test_audit_event_survives_actor_deletion_with_null_actor() -> None:
