@@ -102,4 +102,27 @@ export function runStorageChecks(check, root) {
     flags.broken = false;
     assert.equal(Object.keys(store).length, 0, "erase should leave nothing stored");
   });
+
+  check("demo: a draft is pre-filled from the profile only while profile storage is allowed", () => {
+    const { R, S } = load(root);
+    S.signIn("Check");
+    for (const purpose of Object.keys(R.LABELS.purpose)) S.grant(purpose);
+    const slug = R.catalog.services[0].slug;
+    const document = S.addDocument({ name: "income.txt", size: 40 }, "Applicant Name: Asha Devi\n");
+    S.promote(document.id);
+    S.listProfile().forEach((v) => S.confirmValue(v.id));
+    const prefilled = (draft) => Object.values(S.getDraft(draft.id).values).filter((v) => v.origin === "profile");
+
+    const first = S.createDraft(slug);
+    assert.ok(prefilled(first).length > 0, "the draft should be pre-filled while profile storage is allowed");
+
+    S.withdraw(S.activeGrant("profile.storage").id);
+    assert.equal(prefilled(S.createDraft(slug)).length, 0, "a new draft must not read the withdrawn profile");
+    const before = JSON.stringify(S.getDraft(first.id).values);
+    S.refreshDraft(first.id);
+    assert.equal(JSON.stringify(S.getDraft(first.id).values), before, "refresh must leave the draft's values alone");
+
+    S.grant("profile.storage");
+    assert.ok(prefilled(S.createDraft(slug)).length > 0, "allowing profile storage again restores pre-filling");
+  });
 }
