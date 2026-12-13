@@ -16,6 +16,9 @@ they change something a user, an operator or a reviewer would notice
 - New and refreshed drafts pre-fill from the profile only while profile storage
   is allowed; existing draft values stay, and allowing it again restores
   pre-filling. Nothing is deleted (backend and demo).
+- `scripts/scan_restricted_values.py` counts Aadhaar-shaped values stored before
+  #240 (read-only, counts per table and column, never a value); the demo scrubs
+  its own saved state when it loads.
 - An Aadhaar-shaped number is never persisted inside another extracted field, in
   the backend or the demo (#240).
 - Audit events store only the detail keys listed for their action; an unlisted

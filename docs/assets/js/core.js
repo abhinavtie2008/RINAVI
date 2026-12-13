@@ -38,6 +38,28 @@
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const short = (id) => String(id).slice(-6);
 
+  // State saved by an older version could hold a twelve-digit, Aadhaar-shaped number inside
+  // another value (an address that wrapped onto the identifier line). New writes drop it; this
+  // removes what an earlier version left in this browser, once, when the state is loaded. It
+  // mirrors scripts/scan_restricted_values.py for the real backend. Identifier and timestamp
+  // keys are skipped so a generated id is never rewritten.
+  const NOT_TEXT_KEY = /(^|_)id$|(^|_)at$/;
+  function scrubSaved(s) {
+    let changed = false;
+    const visit = (parent, key) => {
+      const v = parent[key];
+      if (typeof v === "string") {
+        if (NOT_TEXT_KEY.test(key)) return;
+        const clean = R.scrubStoredText(v);
+        if (clean !== v) { parent[key] = clean; changed = true; }
+      } else if (v && typeof v === "object") {
+        Object.keys(v).forEach((k) => visit(v, k));
+      }
+    };
+    ["documents", "profile", "drafts", "cases"].forEach((part) => visit(s, part));
+    return changed;
+  }
+
   function state() {
     if (mem) return mem;
     try {
@@ -46,6 +68,7 @@
     } catch (e) {
       mem = blank();
     }
+    if (scrubSaved(mem)) save(false);
     return mem;
   }
   // Every change is written straight away. If the browser refuses (storage blocked, private
