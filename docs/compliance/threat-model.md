@@ -45,7 +45,7 @@ Ordered by what the pilot would have to stop for.
 | A5 | Accounts and sessions | `users`, `sessions` | Medium-high: email + a working session is the account | Participant re-enrolls |
 | A6 | Consent history | `consent_records` | Medium: purpose and timestamps | Loss of the proof of what was agreed |
 | A7 | Audit trail | `audit_events` | Low: actions, UUIDs, redacted details | Loss of the security record |
-| A8 | Pilot folder — notes, recordings | Outside the system, facilitator's machine | High: unscripted interview content | Findings lost |
+| A8 | Pilot folder — notes and screenshots | Outside the system, facilitator's machine | High: unscripted interview content | Findings lost |
 
 Integrity matters less than confidentiality here: the product's output is a
 draft the citizen reads and files themselves, so a tampered draft is caught by
@@ -78,7 +78,7 @@ power of the OS account — which is the honest way to describe it.
                                           +--B4-- [ logs / stdout ]
 
  [ facilitator ] --B5-- [ OS account: database file, vault, logs ]
- [ pilot folder, notes, recordings ] --B6-- (outside the system entirely)
+ [ pilot folder, notes, screenshots ] --B6-- (outside the system entirely)
  [ portal ] ......B7...... (does not exist: no connection)
  [ CI / npm / pip ] --B8-- [ build outputs ]
 ```
@@ -228,10 +228,11 @@ phase A rather than a launch.
 
 ## 7. What this model does not cover
 
-- **Hosted deployment.** No host is chosen (readiness decision 7). A hosting
-  provider becomes a processor, adds a network boundary at B1, and makes TLS,
-  browser-session hardening, log retention and possibly a WAF in scope. This
-  document must be rewritten, not amended, at that point.
+- **Hosted deployment.** The host is decided but not provisioned (readiness
+  decision 7; rung 2 of the ladder, the operator's machine plus a Cloudflare
+  Tunnel). A hosting provider becomes a processor, adds a network boundary at B1,
+  and makes TLS, browser-session hardening, log retention and possibly a WAF in
+  scope. This document must be rewritten, not amended, at that point.
 - **The public static demo and the rest of `docs/`.** GitHub Pages publishes
   `docs/`, including a synthetic-only demo that stores data in the visitor's own
   browser and never calls the API or any server (`data-map.md` §10), alongside
@@ -245,7 +246,7 @@ phase A rather than a launch.
 - **The portal side.** What the citizen does in their own browser is outside the
   system; `portal-permission-register.md` records what RINAVI may do with a
   portal, which today is nothing.
-- **The pilot folder.** Notes, recordings and screenshots live outside the
+- **The pilot folder.** Notes and screenshots live outside the
   system and are governed by `recording-consent.md`, not by any control here.
 - **Mobile, accessibility and localisation.** Not modelled; the pilot is
   desktop, English and supervised.
