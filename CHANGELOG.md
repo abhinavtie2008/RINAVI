@@ -13,6 +13,9 @@ they change something a user, an operator or a reviewer would notice
 
 ### Privacy and safety
 
+- New and refreshed drafts pre-fill from the profile only while profile storage
+  is allowed; existing draft values stay, and allowing it again restores
+  pre-filling. Nothing is deleted (backend and demo).
 - `scripts/scan_restricted_values.py` counts Aadhaar-shaped values stored before
   #240 (read-only, counts per table and column, never a value); the demo scrubs
   its own saved state when it loads.
@@ -34,6 +37,9 @@ they change something a user, an operator or a reviewer would notice
   dates are rejected (#242).
 - The web app saves typed edits before Preview or Finish, and list pages show a
   separate error for each failed load (#245).
+- A document that needs attention after a failed retry no longer offers the
+  extracted fields from its earlier read (they are kept and replaced on the next
+  successful read).
 - A draft refresh adopts a value the profile now confirms exactly (#248).
 - Passkeys: audit by credential row id and a 64-bit sign counter, for PostgreSQL
   (#249).
@@ -49,6 +55,8 @@ they change something a user, an operator or a reviewer would notice
 - CI proves the hashed lock installs offline from a wheelhouse, with the package
   index off (`scripts/check_offline_install.py`, job `offline-install`; not a
   required check).
+- Design note for write safety with more than one worker (proposal only, nothing
+  implemented): `docs/architecture/multi-worker-concurrency.md`.
 - Retention: one runner for dead sessions, unused invites and orphaned files
   (#234).
 - Pilot deployment configuration as code, with a closed-shape probe and drift
