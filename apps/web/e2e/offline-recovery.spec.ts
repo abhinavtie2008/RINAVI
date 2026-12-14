@@ -95,6 +95,40 @@ test("a failed upload shows an alert and can be retried without a reload", async
   await expect(error).toHaveCount(0);
 });
 
+// A vault that cannot be loaded must not look empty or ask for consent again,
+// and its Try again button must bring the real list back once the API returns.
+test("a vault that cannot be loaded offers Try again and recovers", async ({
+  page,
+}) => {
+  await signIn(page, `e2e-offline-vault-${Date.now()}@example.com`);
+  await page.goto("/vault");
+  await page
+    .getByRole("button", { name: "Allow document processing" })
+    .click();
+  await expect(page.getByLabel("Document file")).toBeVisible();
+
+  let apiReachable = false;
+  await page.route("**/api/v1/vault/documents", async (route) => {
+    if (apiReachable) {
+      await route.continue();
+      return;
+    }
+    await route.abort("failed");
+  });
+
+  await page.reload();
+  const error = page.getByTestId("vault-error");
+  await expect(error).toContainText("Could not load your vault.");
+  await expect(error).toHaveAttribute("role", "alert");
+  await expect(page.getByTestId("vault-empty")).toHaveCount(0);
+  await expect(page.getByTestId("consent-gate")).toHaveCount(0);
+
+  apiReachable = true;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByLabel("Document file")).toBeVisible();
+  await expect(error).toHaveCount(0);
+});
+
 // The packet is a frozen copy, so a failed load must not show a partial one,
 // and the real packet must come back on the next load.
 test("a packet that cannot be loaded says so and loads once the API returns", async ({
@@ -193,12 +227,15 @@ test("a request that never answers times out in plain language", async ({
   await page.reload();
   const error = page.getByTestId("vault-error");
   await expect(error).toContainText(
-    "Could not load your vault. Sign in and try again.",
+    "Could not load your vault. Check your connection, then try again.",
     { timeout: 60_000 },
   );
   await expect(error).toHaveAttribute("role", "alert");
   await expect(page.getByTestId("vault-loading")).toHaveCount(0);
   await expect(page.getByTestId("document-row")).toHaveCount(0);
+  // A failed load is not an empty vault and not a missing consent.
+  await expect(page.getByTestId("vault-empty")).toHaveCount(0);
+  await expect(page.getByTestId("consent-gate")).toHaveCount(0);
 
   // Release the request so the context can close cleanly on a slow runner.
   await pending?.abort().catch(() => {});

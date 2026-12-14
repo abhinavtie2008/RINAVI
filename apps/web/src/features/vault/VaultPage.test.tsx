@@ -531,4 +531,199 @@ describe("VaultPage", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
   });
+  describe("reading a document again", () => {
+    const FAILED = documentRecord({
+      status: "needs_attention",
+      classification: null,
+      note: "extraction_failed: ParserCrashed",
+      processed_at: null,
+    });
+
+    function mockRetry(respond: () => Response | Promise<Response>) {
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url.endsWith("/api/v1/consent/grants")) return jsonResponse([ACTIVE_GRANT]);
+        if (url.endsWith("/api/v1/vault/documents/d1/retry")) {
+          expect(init?.method).toBe("POST");
+          return respond();
+        }
+        return jsonResponse([FAILED]);
+      });
+    }
+
+    it.each([
+      ["extraction_failed: ParserCrashed", true],
+      ["parse_timeout", true],
+      ["ocr_not_configured", false],
+      ["no_text_layer", false],
+      ["no_fields_detected", false],
+      ["page_limit_exceeded", false],
+      ["text_limit_exceeded", false],
+      ["content_unavailable", false],
+    ])("offers a retry for %s only when it could help: %s", async (note, offered) => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          () => jsonResponse([documentRecord({ status: "needs_attention", classification: null, note })]),
+        ],
+      ]);
+
+      render(<VaultPage />);
+
+      await screen.findByTestId("document-row");
+      expect(
+        screen.queryByRole("button", { name: "Try reading again: certificate.txt" }) !== null
+      ).toBe(offered);
+    });
+
+    it("never offers a retry for a document that is ready", async () => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        ["/api/v1/vault/documents", () => jsonResponse([documentRecord()])],
+      ]);
+
+      render(<VaultPage />);
+
+      await screen.findByTestId("document-row");
+      expect(screen.queryByRole("button", { name: /Try reading again/ })).not.toBeInTheDocument();
+    });
+
+    it("announces the retry, then shows the document as ready with the values on offer", async () => {
+      let finish: (response: Response) => void = () => {};
+      mockRetry(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          })
+      );
+
+      render(<VaultPage />);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Try reading again: certificate.txt" })
+      );
+
+      const progress = await screen.findByTestId("retry-progress");
+      expect(progress).toHaveAttribute("role", "status");
+      expect(progress).toHaveTextContent("Reading certificate.txt again.");
+      expect(screen.getByRole("button", { name: "Delete certificate.txt" })).toBeDisabled();
+
+      finish(jsonResponse(documentRecord(), 200));
+
+      expect(await screen.findByTestId("vault-notice")).toHaveTextContent(
+        'Read certificate.txt. Ready to use. Open "What RINAVI read" to check the values.'
+      );
+      expect(screen.getByTestId("document-status")).toHaveTextContent("Ready");
+      expect(screen.queryByTestId("retry-progress")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Try reading again/ })).not.toBeInTheDocument();
+      expect(screen.getAllByTestId("document-row")).toHaveLength(1);
+      expect(
+        screen.getByRole("button", { name: "What RINAVI read from certificate.txt" })
+      ).toBeInTheDocument();
+    });
+
+    it("says so when the file still cannot be read, and keeps the row", async () => {
+      mockRetry(() =>
+        jsonResponse(documentRecord({ status: "needs_attention", classification: null, note: "parse_timeout" }))
+      );
+
+      render(<VaultPage />);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Try reading again: certificate.txt" })
+      );
+
+      expect(await screen.findByTestId("vault-notice")).toHaveTextContent(
+        "certificate.txt still needs attention: Reading this PDF took too long."
+      );
+      expect(screen.getByTestId("document-status")).toHaveTextContent("Needs attention");
+    });
+
+    it.each([
+      [500, "RINAVI could not read the file again."],
+      [429, "Too many requests in a short time."],
+      [404, "no longer in your vault"],
+      [401, "Your session has ended."],
+    ])("explains a %i response to a retry", async (status, expected) => {
+      mockRetry(() => jsonResponse({ detail: "internal detail" }, status));
+
+      render(<VaultPage />);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Try reading again: certificate.txt" })
+      );
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(expected);
+      expect(alert).not.toHaveTextContent("internal detail");
+      expect(screen.getByTestId("document-status")).toHaveTextContent("Needs attention");
+    });
+
+    it("explains a dropped connection during a retry", async () => {
+      mockRetry(() => {
+        throw new TypeError("Failed to fetch");
+      });
+
+      render(<VaultPage />);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Try reading again: certificate.txt" })
+      );
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not reach RINAVI.");
+    });
+
+    it("returns to the consent gate when the retry is refused for missing consent", async () => {
+      mockRetry(() => jsonResponse({ detail: "Active consent required" }, 403));
+
+      render(<VaultPage />);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Try reading again: certificate.txt" })
+      );
+
+      expect(await screen.findByTestId("consent-gate")).toBeInTheDocument();
+    });
+  });
+
+  describe("loading the vault", () => {
+    it("shows an error with Try again, not the consent gate or an empty list, when the load fails", async () => {
+      let attempts = 0;
+      vi.mocked(fetch).mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.endsWith("/api/v1/consent/grants")) {
+          attempts += 1;
+          if (attempts === 1) throw new TypeError("Failed to fetch");
+          return jsonResponse([ACTIVE_GRANT]);
+        }
+        return jsonResponse([documentRecord()]);
+      });
+
+      render(<VaultPage />);
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "Could not load your vault. Check your connection, then try again."
+      );
+      expect(screen.queryByTestId("consent-gate")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("vault-empty")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Document file")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+      expect(await screen.findByTestId("document-row")).toHaveTextContent("certificate.txt");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("says the session has ended when the load is refused as unauthenticated", async () => {
+      mockApi([["/api/v1/consent/grants", () => jsonResponse({ detail: "Not authenticated" }, 401)]]);
+
+      render(<VaultPage />);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Your session has ended. Sign in again, then reload this page."
+      );
+    });
+  });
 });

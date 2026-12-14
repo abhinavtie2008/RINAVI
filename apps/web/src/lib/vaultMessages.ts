@@ -39,6 +39,20 @@ export function attentionDetail(note: string | null): string {
 }
 
 /**
+ * Whether reading the stored file again could give a different answer. Only
+ * the failures that can be passing (a parser crash or a timeout) qualify; a
+ * scan, an image, an over-long file or a file with no fields reads the same
+ * way every time, so offering a retry there would only waste the citizen's
+ * time.
+ */
+export function canRetryReading(note: string | null): boolean {
+  return (
+    note !== null &&
+    (note.startsWith("extraction_failed:") || note === "parse_timeout")
+  );
+}
+
+/**
  * A problem with the chosen file that is visible before anything is sent, or
  * null when the file is worth uploading. The server still has the final say:
  * it checks the content, not the name, so the type is not judged here.
@@ -159,4 +173,50 @@ export function summarizeFields(confidences: string[]): string {
   }
   const verb = low === 1 ? "is" : "are";
   return `${total} ${noun} read. ${low} ${verb} low confidence — check ${low === 1 ? "that one" : "those"} first.`;
+}
+
+/** Why the vault could not be loaded, as one sentence with a next step. */
+export function describeLoadFailure(error: unknown): string {
+  if (error instanceof ApiError && error.status === 401) {
+    return "Your session has ended. Sign in again, then reload this page.";
+  }
+  return "Could not load your vault. Check your connection, then try again.";
+}
+
+/** Why reading a stored document again failed. */
+export function describeRetryFailure(error: unknown): UploadFailure {
+  if (error instanceof ApiError) {
+    if (error.status === 403) {
+      return { message: "", consentRequired: true };
+    }
+    if (error.status === 401) {
+      return {
+        message: "Your session has ended. Sign in again, then try again.",
+        consentRequired: false,
+      };
+    }
+    if (error.status === 404) {
+      return {
+        message:
+          "This document is no longer in your vault. Reload this page to see your current list.",
+        consentRequired: false,
+      };
+    }
+    if (error.status === 429) {
+      return {
+        message:
+          "Too many requests in a short time. Wait a minute, then try again.",
+        consentRequired: false,
+      };
+    }
+    return {
+      message:
+        "RINAVI could not read the file again. Try again in a moment, or delete it and upload a different file.",
+      consentRequired: false,
+    };
+  }
+  return {
+    message: "Could not reach RINAVI. Check your connection, then try again.",
+    consentRequired: false,
+  };
 }

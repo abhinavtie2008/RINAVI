@@ -78,6 +78,15 @@ the recovery half of 1B. All four tests pass (53.0 s):
 | Draft cannot load | Aborting `GET /api/v1/applications/drafts/<id>` renders `draft-error` ("Could not load the draft.", `role="alert"`) instead of an empty form. A value saved before the drop is still there after the retry. |
 | Timeout | A request that is never answered ends in the client's 30 s abort and then the same plain-language `vault-error`: no spinner stays and no raw `AbortError` reaches the page. The 30 s and 120 s bounds themselves are unit-tested in `src/lib/api.test.ts`. |
 
+**Addendum, 2026-12-14 (upload journey change).** The sentences quoted above were the
+wording at the time of that run. The vault now says "Could not reach RINAVI. Check your
+connection…" for a dropped upload and "Could not load your vault. Check your connection,
+then try again." (with a Try again button) for a failed load; the roles (`alert`,
+`status`) and the recovery behaviour are unchanged. `offline-recovery.spec.ts` was
+updated and re-run against a local stack: all of its tests pass. The NVDA listen of the
+old vault-error wording was **not** repeated for the new text and stays as recorded
+above until the next manual listen.
+
 **Scope.** Recovery is proven for a drop while the app shell is already loaded. A cold
 load with no network at all would need an offline shell (a service worker), which this
 build does not have and 1B does not claim.

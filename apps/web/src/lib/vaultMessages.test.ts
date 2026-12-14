@@ -4,8 +4,11 @@ import { ApiError } from "./api";
 import {
   MAX_UPLOAD_BYTES,
   attentionDetail,
+  canRetryReading,
   confidenceLabel,
+  describeLoadFailure,
   describeLocator,
+  describeRetryFailure,
   describeUploadFailure,
   fieldLabel,
   fileProblem,
@@ -125,6 +128,55 @@ describe("extracted value wording", () => {
     );
     expect(summarizeFields(["low", "low", "high"])).toBe(
       "3 values read. 2 are low confidence — check those first.",
+    );
+  });
+});
+
+describe("canRetryReading", () => {
+  it("offers a retry only for failures that can be passing", () => {
+    expect(canRetryReading("extraction_failed: ParserCrashed")).toBe(true);
+    expect(canRetryReading("parse_timeout")).toBe(true);
+    for (const note of [
+      null,
+      "ocr_not_configured",
+      "no_text_layer",
+      "no_fields_detected",
+      "page_limit_exceeded",
+      "text_limit_exceeded",
+      "content_unavailable",
+      "something_new",
+    ]) {
+      expect(canRetryReading(note)).toBe(false);
+    }
+  });
+});
+
+describe("describeLoadFailure", () => {
+  it("separates an ended session from a connection problem", () => {
+    expect(describeLoadFailure(new ApiError(401, "x"))).toContain("session has ended");
+    expect(describeLoadFailure(new ApiError(500, "x"))).toContain("Check your connection");
+    expect(describeLoadFailure(new TypeError("Failed to fetch"))).toContain(
+      "Check your connection",
+    );
+  });
+});
+
+describe("describeRetryFailure", () => {
+  it("treats 403 as missing consent and never repeats server text", () => {
+    expect(describeRetryFailure(new ApiError(403, "x"))).toEqual({
+      message: "",
+      consentRequired: true,
+    });
+    const failure = describeRetryFailure(new ApiError(500, "Traceback: boom"));
+    expect(failure.message).not.toContain("boom");
+    expect(failure.consentRequired).toBe(false);
+  });
+
+  it("gives each failure its own next step", () => {
+    expect(describeRetryFailure(new ApiError(404, "x")).message).toContain("no longer in your vault");
+    expect(describeRetryFailure(new ApiError(429, "x")).message).toContain("Wait a minute");
+    expect(describeRetryFailure(new TypeError("Failed to fetch")).message).toContain(
+      "Could not reach RINAVI",
     );
   });
 });

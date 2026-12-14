@@ -16,11 +16,15 @@ import {
   hasActiveGrant,
   listDocuments,
   listGrants,
+  retryDocument,
   uploadDocument,
   type DocumentRecord,
 } from "@/lib/vault";
 import {
   attentionDetail,
+  canRetryReading,
+  describeLoadFailure,
+  describeRetryFailure,
   describeUploadFailure,
   fileProblem,
 } from "@/lib/vaultMessages";
@@ -61,6 +65,12 @@ export function VaultPage() {
   const [busy, setBusy] = useState(false);
   // The name of the file being uploaded and read, or null when none is.
   const [uploadingName, setUploadingName] = useState<string | null>(null);
+  // The name of the stored document being read again, or null when none is.
+  const [retryingName, setRetryingName] = useState<string | null>(null);
+  // Why the vault could not be loaded. While set, neither the consent gate nor
+  // an empty list is shown: both would read as the real state of the vault.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [fileError, setFileError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -75,14 +85,20 @@ export function VaultPage() {
         if (granted) {
           setDocuments(await listDocuments());
         }
-      } catch {
-        setError("Could not load your vault. Sign in and try again.");
+      } catch (loadFailure) {
+        setLoadError(describeLoadFailure(loadFailure));
       } finally {
         setReady(true);
       }
     }
     void load();
-  }, []);
+  }, [loadAttempt]);
+
+  function handleLoadRetry() {
+    setLoadError(null);
+    setReady(false);
+    setLoadAttempt((current) => current + 1);
+  }
 
   async function handleGrant() {
     setBusy(true);
@@ -167,12 +183,58 @@ export function VaultPage() {
     }
   }
 
+  async function handleRetryReading(target: DocumentRecord) {
+    setBusy(true);
+    setRetryingName(target.original_filename);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await retryDocument(target.id);
+      setDocuments((current) =>
+        current.map((d) => (d.id === updated.id ? updated : d)),
+      );
+      setNotice(
+        updated.status === "processed"
+          ? `Read ${updated.original_filename}. Ready to use. Open "What RINAVI read" to check the values.`
+          : `${updated.original_filename} still needs attention: ${attentionDetail(updated.note)}`,
+      );
+    } catch (retryError) {
+      const failure = describeRetryFailure(retryError);
+      if (failure.consentRequired) {
+        setConsentGranted(false);
+      } else {
+        setError(failure.message);
+      }
+    } finally {
+      setRetryingName(null);
+      setBusy(false);
+    }
+  }
+
   function toggleFields(id: string) {
     setOpenFields((current) => ({ ...current, [id]: !current[id] }));
   }
 
   if (!ready) {
     return <LoadingMessage testId="vault-loading" />;
+  }
+
+  if (loadError !== null) {
+    return (
+      <section
+        data-testid="vault-load-failed"
+        className="flex w-full max-w-md flex-col gap-3 rounded border border-neutral-200 px-4 py-6"
+      >
+        <StatusMessage testId="vault-error">{loadError}</StatusMessage>
+        <button
+          type="button"
+          onClick={handleLoadRetry}
+          className="self-start rounded border border-neutral-300 px-3 py-1"
+        >
+          Try again
+        </button>
+      </section>
+    );
   }
 
   if (!consentGranted) {
@@ -301,6 +363,18 @@ export function VaultPage() {
                       What RINAVI read
                     </button>
                   ) : null}
+                  {document.status === "needs_attention" &&
+                  canRetryReading(document.note) ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleRetryReading(document)}
+                      disabled={busy}
+                      aria-label={`Try reading again: ${document.original_filename}`}
+                      className="rounded border border-neutral-300 px-3 py-1"
+                    >
+                      Try reading again
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => void handleDelete(document.id)}
@@ -323,6 +397,12 @@ export function VaultPage() {
           })}
         </ul>
       )}
+
+      {retryingName !== null ? (
+        <StatusMessage testId="retry-progress" tone="notice">
+          Reading {retryingName} again. This can take a minute.
+        </StatusMessage>
+      ) : null}
 
       {notice ? (
         <StatusMessage testId="vault-notice" tone="notice">
