@@ -88,7 +88,82 @@ test("an unsupported file type is refused with the supported list", async ({
   });
 
   await expect(page.getByTestId("vault-error")).toContainText(
-    "Supported types: PDF, PNG, JPEG, TXT.",
+    "RINAVI cannot use this type of file",
   );
   await expect(page.getByTestId("document-row")).toHaveCount(0);
+});
+
+// Upload journey: a readable synthetic document can be opened to see each value
+// with its source line and confidence, and the citizen is told where to confirm.
+test("a processed document shows what RINAVI read, with line and confidence", async ({
+  page,
+}) => {
+  const email = `e2e-fields-${Date.now()}@example.com`;
+  await signIn(page, email);
+  await allowDocumentProcessing(page);
+
+  await page.getByLabel("Document file").setInputFiles({
+    name: "specimen-certificate.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      ["Applicant Name: SPECIMEN Asha Devi", "Annual Income: Rs. 1,20,000"].join(
+        "\n",
+      ),
+      "utf8",
+    ),
+  });
+  await page.getByRole("button", { name: "Upload document" }).click();
+
+  const row = page
+    .getByTestId("document-row")
+    .filter({ hasText: "specimen-certificate.txt" });
+  await expect(row).toContainText("Ready");
+
+  const toggle = row.getByRole("button", {
+    name: "What RINAVI read from specimen-certificate.txt",
+  });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  // Operated from the keyboard, as a screen-reader user would.
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+  const panel = row.getByTestId("extracted-fields");
+  await expect(panel).toContainText("does not submit anything");
+  await expect(panel).toContainText("Full name");
+  await expect(panel).toContainText("SPECIMEN Asha Devi");
+  await expect(panel).toContainText("Read from line 1");
+  await expect(panel).toContainText("Annual income");
+  await expect(panel).toContainText("Read from line 2");
+  await expect(panel).toContainText("confidence");
+});
+
+// Upload journey: an oversized file is refused before it is sent.
+test("a file over 10 MB is refused in the page before any upload", async ({
+  page,
+}) => {
+  const email = `e2e-too-big-${Date.now()}@example.com`;
+  await signIn(page, email);
+  await allowDocumentProcessing(page);
+
+  let uploadRequests = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/documents")) {
+      uploadRequests += 1;
+    }
+  });
+
+  await page.getByLabel("Document file").setInputFiles({
+    name: "too-big.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.alloc(10 * 1024 * 1024 + 1, "a"),
+  });
+
+  await expect(page.getByTestId("file-error")).toContainText(
+    "larger than 10 MB",
+  );
+  await expect(
+    page.getByRole("button", { name: "Upload document" }),
+  ).toBeDisabled();
+  expect(uploadRequests).toBe(0);
 });

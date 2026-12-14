@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DocumentRecord } from "@/lib/vault";
@@ -149,7 +149,9 @@ describe("VaultPage", () => {
     expect(button).toBeEnabled();
     fireEvent.click(button);
 
-    expect(await screen.findByText("Upload failed.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Something went wrong on our side. Try again in a moment."
+    );
     expect(screen.getByRole("button", { name: "Upload document" })).toBeDisabled();
   });
 
@@ -204,7 +206,7 @@ describe("VaultPage", () => {
 
     render(<VaultPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete certificate.txt" }));
 
     expect(await screen.findByTestId("vault-empty")).toBeInTheDocument();
     expect(confirmSpy).toHaveBeenCalledWith(
@@ -223,9 +225,310 @@ describe("VaultPage", () => {
 
     render(<VaultPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete certificate.txt" }));
 
     expect(deleteHandler).not.toHaveBeenCalled();
     expect(screen.getByTestId("document-row")).toBeInTheDocument();
+  });
+  describe("upload clarity", () => {
+    it("states the formats, the limits, the missing image reading and the Assist-only boundary", async () => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        ["/api/v1/vault/documents", () => jsonResponse([])],
+      ]);
+
+      render(<VaultPage />);
+
+      const guidance = await screen.findByTestId("upload-guidance");
+      expect(guidance).toHaveTextContent("text-based PDF (up to 100 pages) or a TXT file");
+      expect(guidance).toHaveTextContent("up to 10 MB");
+      expect(guidance).toHaveTextContent("has no image text recognition");
+      expect(guidance).toHaveTextContent("a scanned PDF cannot be read either");
+      expect(guidance).toHaveTextContent("does not submit anything");
+      expect(screen.getByLabelText("Document file")).toHaveAccessibleDescription(
+        /up to 10 MB/
+      );
+    });
+
+    it("refuses a file over 10 MB before sending it, and ties the message to the picker", async () => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        ["/api/v1/vault/documents", () => jsonResponse([])],
+      ]);
+
+      render(<VaultPage />);
+
+      const input = await screen.findByLabelText("Document file");
+      const big = new File(["x"], "big.pdf", { type: "application/pdf" });
+      Object.defineProperty(big, "size", { value: 10 * 1024 * 1024 + 1 });
+      fireEvent.change(input, { target: { files: [big] } });
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "That file is larger than 10 MB. Choose a smaller PDF or TXT file."
+      );
+      expect(screen.getByRole("button", { name: "Upload document" })).toBeDisabled();
+      expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(input).toHaveAccessibleDescription(/larger than 10 MB/);
+      expect(
+        vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "POST")
+      ).toBe(false);
+    });
+
+    it("refuses an empty file and clears the message when a good file is chosen", async () => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        ["/api/v1/vault/documents", () => jsonResponse([])],
+      ]);
+
+      render(<VaultPage />);
+
+      const input = await screen.findByLabelText("Document file");
+      fireEvent.change(input, {
+        target: { files: [new File([], "empty.txt", { type: "text/plain" })] },
+      });
+      expect(await screen.findByRole("alert")).toHaveTextContent("That file is empty.");
+
+      fireEvent.change(input, {
+        target: { files: [new File(["Name: Asha"], "ok.txt", { type: "text/plain" })] },
+      });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(input).toHaveAttribute("aria-invalid", "false");
+      expect(screen.getByRole("button", { name: "Upload document" })).toBeEnabled();
+    });
+  });
+
+  describe("processing feedback", () => {
+    it("announces that the file is uploading and being read, then reports the result", async () => {
+      let finish: (response: Response) => void = () => {};
+      const pending = new Promise<Response>((resolve) => {
+        finish = resolve;
+      });
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url.endsWith("/api/v1/consent/grants")) return jsonResponse([ACTIVE_GRANT]);
+        if (init?.method === "POST") return pending;
+        return jsonResponse([]);
+      });
+
+      render(<VaultPage />);
+
+      const input = await screen.findByLabelText("Document file");
+      fireEvent.change(input, {
+        target: {
+          files: [new File(["Name: Asha"], "certificate.txt", { type: "text/plain" })],
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Upload document" }));
+
+      const progress = await screen.findByTestId("upload-progress");
+      expect(progress).toHaveAttribute("role", "status");
+      expect(progress).toHaveTextContent("Uploading and reading certificate.txt");
+      expect(screen.getByRole("button", { name: "Upload document" })).toBeDisabled();
+
+      finish(jsonResponse(documentRecord(), 201));
+
+      expect(await screen.findByTestId("vault-notice")).toHaveTextContent(
+        'Uploaded certificate.txt. Ready to use. Open "What RINAVI read" to check the values.'
+      );
+      expect(screen.queryByTestId("upload-progress")).not.toBeInTheDocument();
+    });
+
+    it("tells the citizen not to upload again while a row is still being read", async () => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          () => jsonResponse([documentRecord({ status: "processing", processed_at: null })]),
+        ],
+      ]);
+
+      render(<VaultPage />);
+
+      const status = await screen.findByTestId("document-status");
+      expect(status).toHaveTextContent("Processing — still being read.");
+      expect(status).toHaveTextContent("do not upload it again");
+      expect(screen.queryByRole("button", { name: /What RINAVI read/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("error recovery", () => {
+    function failUpload(respond: () => Promise<Response>) {
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url.endsWith("/api/v1/consent/grants")) return jsonResponse([ACTIVE_GRANT]);
+        if (init?.method === "POST") return respond();
+        return jsonResponse([]);
+      });
+    }
+
+    async function chooseAndUpload() {
+      const input = await screen.findByLabelText("Document file");
+      fireEvent.change(input, {
+        target: {
+          files: [new File(["x"], "certificate.txt", { type: "text/plain" })],
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Upload document" }));
+    }
+
+    it.each([
+      [401, "Your session has ended. Sign in again"],
+      [413, "larger than 10 MB. Choose a smaller PDF or TXT file."],
+      [415, "cannot use this type of file. Upload a text-based PDF or a TXT file."],
+      [429, "Too many uploads in a short time. Wait a minute"],
+      [503, "Something went wrong on our side. Try again in a moment."],
+      [400, "The upload was not accepted. Try again, or try a different file."],
+    ])("explains a %i response with the next step", async (status, expected) => {
+      failUpload(async () => jsonResponse({ detail: "internal detail" }, status));
+
+      render(<VaultPage />);
+      await chooseAndUpload();
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(expected);
+      expect(alert).not.toHaveTextContent("internal detail");
+      expect(screen.getByRole("button", { name: "Upload document" })).toBeDisabled();
+    });
+
+    it("explains a dropped connection and warns the file may already have arrived", async () => {
+      failUpload(async () => {
+        throw new TypeError("Failed to fetch");
+      });
+
+      render(<VaultPage />);
+      await chooseAndUpload();
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Could not reach RINAVI. Check your connection");
+      expect(alert).toHaveTextContent("the file may already have arrived");
+    });
+
+    it("explains an upload that ran out of time", async () => {
+      failUpload(async () => {
+        throw new DOMException("The operation was aborted.", "AbortError");
+      });
+
+      render(<VaultPage />);
+      await chooseAndUpload();
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("The upload took too long and was stopped.");
+      expect(alert).toHaveTextContent("reload this page and look in your list before trying again");
+    });
+
+    it("returns to the consent gate when the upload is refused for missing consent", async () => {
+      failUpload(async () =>
+        jsonResponse({ detail: "Active consent required for documents.processing" }, 403)
+      );
+
+      render(<VaultPage />);
+      await chooseAndUpload();
+
+      expect(await screen.findByTestId("consent-gate")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["no_text_layer", "A scanned PDF is a picture of text"],
+      ["no_fields_detected", 'lines written as "Label: value"'],
+      ["page_limit_exceeded", "more than 100 pages. Split it"],
+      ["text_limit_exceeded", "more text than RINAVI can read"],
+      ["parse_timeout", "took too long. Try a smaller or text-based PDF."],
+      ["extraction_failed: ParserCrashed", "Save it again as a text-based PDF or TXT"],
+      ["content_unavailable", "Delete it and upload it again."],
+    ])("gives a next step for the %s note without showing the code", async (note, expected) => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          () =>
+            jsonResponse([
+              documentRecord({ status: "needs_attention", classification: null, note }),
+            ]),
+        ],
+      ]);
+
+      render(<VaultPage />);
+
+      const status = await screen.findByTestId("document-status");
+      expect(status).toHaveTextContent("Needs attention —");
+      expect(status).toHaveTextContent(expected);
+      expect(status).not.toHaveTextContent(note);
+      expect(screen.queryByRole("button", { name: /What RINAVI read/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("extraction transparency", () => {
+    const FIELDS = [
+      { id: "f1", field_key: "full_name", value: "SPECIMEN Asha Devi", confidence: "high", locator: "line 1" },
+      { id: "f2", field_key: "annual_income", value: "1,20,000 per year", confidence: "low", locator: "line 4" },
+    ];
+
+    function mockWithFields(respond: () => Response) {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        ["/api/v1/vault/documents/d1/fields", respond],
+        ["/api/v1/vault/documents", () => jsonResponse([documentRecord()])],
+      ]);
+    }
+
+    it("shows nothing until asked, then lists each value with its line and confidence", async () => {
+      mockWithFields(() => jsonResponse(FIELDS));
+
+      render(<VaultPage />);
+
+      const toggle = await screen.findByRole("button", {
+        name: "What RINAVI read from certificate.txt",
+      });
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByTestId("extracted-fields")).not.toBeInTheDocument();
+
+      fireEvent.click(toggle);
+
+      const panel = await screen.findByTestId("extracted-fields");
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(toggle).toHaveAttribute("aria-controls", panel.id);
+      expect(panel).toHaveAccessibleName("Values read from certificate.txt");
+      expect(await screen.findByTestId("fields-summary")).toHaveTextContent(
+        "2 values read. 1 is low confidence — check that one first."
+      );
+      expect(panel).toHaveTextContent("does not submit anything");
+
+      const [name, income] = screen.getAllByTestId("extracted-field");
+      expect(name).toHaveTextContent("Full name");
+      expect(name).toHaveTextContent("SPECIMEN Asha Devi");
+      expect(name).toHaveTextContent("Read from line 1 · High confidence");
+      expect(income).toHaveTextContent("Annual income");
+      expect(income).toHaveTextContent("1,20,000 per year");
+      expect(income).toHaveTextContent(
+        "Read from line 4 · Low confidence — check it against the document"
+      );
+
+      fireEvent.click(toggle);
+      expect(screen.queryByTestId("extracted-fields")).not.toBeInTheDocument();
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("recovers from a failed load with a retry button", async () => {
+      let attempts = 0;
+      mockWithFields(() => {
+        attempts += 1;
+        return attempts === 1 ? jsonResponse({}, 500) : jsonResponse(FIELDS);
+      });
+
+      render(<VaultPage />);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: /What RINAVI read from/ })
+      );
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Could not load the values for this document.");
+
+      fireEvent.click(within(screen.getByTestId("extracted-fields")).getByRole("button", { name: "Try again" }));
+
+      expect(await screen.findAllByTestId("extracted-field")).toHaveLength(2);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
   });
 });

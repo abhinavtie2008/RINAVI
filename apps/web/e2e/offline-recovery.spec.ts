@@ -80,7 +80,7 @@ test("a failed upload shows an alert and can be retried without a reload", async
   await uploadForOfflineTest(page, "income.pdf");
 
   const error = page.getByTestId("vault-error");
-  await expect(error).toContainText("Upload failed.");
+  await expect(error).toContainText("Could not reach RINAVI.");
   await expect(error).toHaveAttribute("role", "alert");
   // No false success and nothing stored: the row and notice are the states a
   // citizen would read as "it worked".
