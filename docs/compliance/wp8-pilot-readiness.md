@@ -244,14 +244,15 @@ owns it where no reopen condition applies.
    manually (`docker volume rm compose_postgres_data`) once its data is
    unwanted. Reopens if the old compose project is ever restarted or the
    volume reappears on this machine.
-6. **PDF parsing has a soft, not hard, wall-clock bound.**
-   `extract_text_from_pdf` checks a 20-second deadline between pages and
-   returns the text read so far, so a single hostile page can still outlast
-   it. Uploads run inside the request on one worker
-   (threat-model.md §6.8). A hard bound needs a separate process or a job queue
-   that can be killed; until then the page and text limits bound the work and
-   the pilot is supervised. Reopens with concurrent users, a real document set
-   or a job queue.
+6. **PDF parsing runs inside the upload request.**
+   `extract_text_from_pdf` keeps a 20-second soft deadline between pages, and
+   the parse itself runs in a child process (`documents/pdf_worker.py`) that is
+   killed 10 seconds after that deadline (30 seconds in all), capped in memory
+   and limited to two concurrent parses by default. The request still waits for
+   it, on one worker (threat-model.md §6.8), and there is no job queue; until
+   there is, the page and text limits bound the work and the pilot is
+   supervised. Reopens with concurrent users, a real document set or a job
+   queue.
 7. **No reverse proxy, so no proxy-level timeouts.** The compose stack exposes
    the backend and web servers directly; the only client-side bounds are the
    web app's 30-second request and 120-second upload timeouts

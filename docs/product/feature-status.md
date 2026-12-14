@@ -29,7 +29,7 @@ legal and privacy review and the security gate clear
 |---|---|---|
 | Sign-in and passkeys | Dev sign-in for local work, WebAuthn passkeys, session cookies | `backend/app/modules/identity`, `backend/tests/integration/test_passkeys.py` |
 | Consent, deny-by-default | Purpose-scoped permissions checked before any feature touches data; withdrawal takes effect immediately | `backend/app/modules/consent` |
-| Document vault | PDF and text upload, processing states (`processed`, `needs_attention`), retry, delete; stored files are encrypted at rest; PDFs are parsed in a memory-capped child process | `backend/app/modules/vault`, `documents` |
+| Document vault | PDF and text upload, processing states (`processed`, `needs_attention`), retry, delete; stored files are AES-GCM encrypted only when a storage key is configured (the pilot configuration requires one; the Docker demo sets none) and the database is not encrypted by the application; PDFs are parsed in a memory-capped child process | `backend/app/modules/vault`, `documents` |
 | Extraction | Deterministic field extraction with confidence and `line N` locators; an Aadhaar-shaped number is never stored in a profile, draft, packet, log or in another field's value | `backend/app/modules/documents`, [`../compliance/data-map.md`](../compliance/data-map.md) |
 | Profile review | Promote, review, correct and confirm values; every value keeps its source and goes stale if the source is deleted | `backend/app/modules/profile` |
 | Service catalog | One versioned, source-linked pack: Delhi e-District income certificate | `catalog/`, [`../services/`](../services/) |

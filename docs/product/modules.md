@@ -16,7 +16,7 @@ modules V1 ships; the `retention` package was added later for the cleanup runner
 |---|---|---|
 | `identity` | Sign-in, passkeys, sessions, pilot invites, account wipe | `applications`, `audit`, `consent`, `documents`, `locker`, `profile`, `vault` |
 | `consent` | Purpose-scoped permissions and their withdrawal | `audit`, `identity` |
-| `vault` | Stored files, encrypted at rest | `audit`, `documents`, `identity`, `profile` |
+| `vault` | Stored files, AES-GCM encrypted when a storage key is configured | `audit`, `documents`, `identity`, `profile` |
 | `documents` | Upload processing and deterministic extraction | `identity`, `vault` |
 | `profile` | Reviewed, source-linked values | `audit`, `documents`, `identity`, `vault` |
 | `catalog` | Versioned service packs and form templates | `documents` |
