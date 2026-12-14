@@ -29,6 +29,17 @@ they change something a user, an operator or a reviewer would notice
 
 ### Fixed
 
+- The document upload page states the accepted types and limits (text-based PDF
+  or TXT, up to 10 MB, no image reading) before upload and refuses an empty or
+  oversized file in the page. It announces that a file is uploading and being
+  read, and gives a next step for every processing note, failed upload status,
+  dropped connection and timeout. A processed document offers "What RINAVI
+  read": each value with its source line and confidence, low confidence flagged
+  in words. A document that failed for a passing reason (a parser crash or a
+  timeout) offers "Try reading again" through the existing retry endpoint, and a
+  vault that cannot be loaded shows an error with Try again instead of the
+  consent gate or an empty list. Delete buttons name their file. No OCR, no new
+  endpoints and no change to consent, retention or what is stored (web app only).
 - Concurrent requests to the same draft, profile, case, consent or session are
   serialised, so acknowledged writes are no longer lost (#243).
 - Income extraction keeps other minus signs, currencies, periods and wrapped

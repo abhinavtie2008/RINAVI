@@ -19,6 +19,16 @@ export type DocumentRecord = {
   processed_at: string | null;
 };
 
+// One value RINAVI picked out of a processed document. `locator` says where in
+// the text it came from ("line 3") and `confidence` is "high" or "low".
+export type ExtractedField = {
+  id: string;
+  field_key: string;
+  value: string;
+  confidence: string;
+  locator: string;
+};
+
 export type ConsentRecord = {
   id: string;
   purpose: string;
@@ -40,6 +50,19 @@ export function uploadDocument(file: File): Promise<DocumentRecord> {
   const form = new FormData();
   form.append("file", file);
   return apiUpload<DocumentRecord>("/api/v1/vault/documents", form);
+}
+
+export function listDocumentFields(id: string): Promise<ExtractedField[]> {
+  return apiFetch<ExtractedField[]>(`/api/v1/vault/documents/${id}/fields`);
+}
+
+// Reads a stored document again. The server runs the same extraction on the
+// stored bytes, so it can only help when the first attempt failed for a
+// passing reason (a crash or a timeout), not when the file cannot be read.
+export function retryDocument(id: string): Promise<DocumentRecord> {
+  return apiFetch<DocumentRecord>(`/api/v1/vault/documents/${id}/retry`, {
+    method: "POST",
+  });
 }
 
 export function deleteDocument(id: string): Promise<void> {

@@ -10,15 +10,19 @@ import type { ReactNode } from "react";
  */
 export function StatusMessage({
   testId,
+  id,
   tone = "error",
   children,
 }: {
   testId: string;
+  // Lets a control point at its own message with aria-describedby.
+  id?: string;
   tone?: "error" | "notice";
   children: ReactNode;
 }) {
   return (
     <p
+      id={id}
       data-testid={testId}
       role={tone === "error" ? "alert" : "status"}
       className={tone === "error" ? "text-sm text-red-700" : "text-sm"}

@@ -115,6 +115,24 @@ test("D6 primary pages pass axe WCAG 2.2 AA", async ({
   ]);
   await assertNoUnbaselinedViolations(page, "/vault", baseline);
 
+  // The upload journey's other states: the values RINAVI read, with source
+  // line and confidence, and the in-page refusal of an oversized file.
+  await page
+    .getByRole("button", { name: "What RINAVI read from income.pdf" })
+    .click();
+  await expect(
+    page.getByTestId("extracted-field").first(),
+  ).toBeVisible();
+  await assertNoUnbaselinedViolations(page, "/vault (values panel)", baseline);
+
+  await page.getByLabel("Document file").setInputFiles({
+    name: "too-big.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.alloc(10 * 1024 * 1024 + 1, "a"),
+  });
+  await expect(page.getByTestId("file-error")).toBeVisible();
+  await assertNoUnbaselinedViolations(page, "/vault (file error)", baseline);
+
   await page.goto("/consent");
   await assertNoUnbaselinedViolations(page, "/consent", baseline);
 
