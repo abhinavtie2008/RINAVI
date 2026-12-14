@@ -1,9 +1,10 @@
 # RINAVI V1 execution plan — engineering and operations
 
-**Status:** proposed execution plan. **Baseline checked:** 2026-12-04,
-`origin/main` at `a58d582`. The original 9318fe0 check reported no open GitHub PRs
-or issues, 14 successful check runs and one push-event E2E skip; that skip is not
-an E2E pass.
+**Status:** proposed execution plan, reconciled 2026-12-14. **Baseline
+checked:** 2026-12-14, `origin/main` at `8f6c89f` (#267). The commit had 14 check
+runs: 13 successful and `e2e` skipped on the push event; that skip is not an E2E
+pass. The only open PR was #241 (discovery findings, not part of this plan) and
+there were no open issues.
 
 **Scope:** finish the engineering, security, product-quality and operational
 work identified for RINAVI V1, maintaining the Assist-only, synthetic-data
@@ -46,9 +47,17 @@ Compose demo, and backend/PostgreSQL/web/Docker CI. Important remaining facts:
 - Pilot invite-only sign-in (checklist item 103) is built; the local
   production-config smoke passed, while manual non-facilitator/off-network
   verification and the host smoke are still outstanding.
-- The pilot host is decided — the operator machine plus a Cloudflare Tunnel at
-  ADR-0004 rung 2. Host-specific storage/key configuration and provisioning are
-  not in place, and stay gated by item 83 and G4.
+- **Phase A scope is local-only:** one operator-controlled machine, no
+  internet-facing deployment, adult supervised volunteers one at a time,
+  synthetic `SPECIMEN` documents, assist-only, notes only (no recording),
+  English (`docs/compliance/reviewer-brief.md`). The Cloudflare Tunnel at
+  ADR-0004 rung 2 is a recorded founder decision for a later hosting step, not
+  something built or tested; host-specific storage/key configuration and
+  provisioning are not in place, and anything internet-reachable stays gated by
+  item 83 and G4. ADR-0004, `pilot-runbook.md` (G3) and `data-map.md` still
+  call rung 2 the decided host and are not changed here; whether the runbook's
+  host gates apply unchanged to a local-only Phase A is for the owner and the
+  qualified reviewer to settle.
 - The session-wipe script and its independent verifier exist in current `main`.
   A local rung-1 rehearsal passed on 2026-12-06 (script + verifier, blobs, both
   invite states, audit severing; `docs/evaluation/session-wipe-drill.md`). The
@@ -57,28 +66,31 @@ Compose demo, and backend/PostgreSQL/web/Docker CI. Important remaining facts:
   the database, vault archive and key and matched document bytes. The gate
   remains pending for the host repeat with the approved encrypted drive and
   production config.
-- The planning and review documents carry older commit references and
-  statuses. The reviewer pack and the items this plan touches are re-stamped to
-  `9318fe0`; older references elsewhere still need verification before reuse.
-- Some product-quality work is present, but the recorded accessibility audit
-  and broad browser-journey coverage are not complete.
+- The reviewer pack carries its own assessed-baseline stamp, which this plan
+  does not restate or alter. Other planning and review documents may carry older
+  commit references and statuses and need verification before reuse.
+  `v1-checklist.md` is a historical snapshot and is not updated here.
+- Product quality: browser-journey coverage is **DONE** (1A). Accessibility,
+  responsive and low-bandwidth work (1B) is complete except one recorded
+  VoiceOver exception; full WCAG 2.2 AA conformance is not claimed. Boundary
+  copy (1C) awaits owner sign-off.
 
 ## Implementation and evidence index
 
-Checked 2026-12-04 against `main` @ `a58d582`. **Owner role** names the accountable role, not a claim that a named person is currently available: `.github/CODEOWNERS` names only `@abhinavtie2008`, and names in older operational documents are historical until reconfirmed.
+Checked 2026-12-14 against `main` @ `8f6c89f`. **Owner role** names the accountable role, not a claim that a named person is currently available: `.github/CODEOWNERS` names only `@abhinavtie2008`, and names in older operational documents are historical until reconfirmed.
 
 | Work package | Owner role | Depends on | Evidence location | Status |
 |---|---|---|---|---|
-| 0. Baseline and ownership | Owner + Engineering | — | This plan; `v1-checklist.md`; `wp8-pilot-readiness.md` | **DONE** — this reconciliation |
-| 1A. Browser journeys | Engineering | 0 | `apps/web/e2e/`; `.github/workflows/ci.yml` | **DONE** — full journey, consent isolation, erasure, export/rate limit, unsupported/parse-failure, owner-isolation and retry journeys |
-| 1B. Accessibility, responsive, low bandwidth | Engineering | 0 | `docs/evaluation/accessibility-audit.md`; `low-bandwidth-matrix.md`; `apps/web/e2e/accessibility.spec.ts`; `keyboard-journey.spec.ts`; `packet-print-spacing.spec.ts`; `offline-recovery.spec.ts` | **PARTIAL** — axe gates every violation and is zero at every impact on all 11 routes; skip link verified on the consent-gated routes; full keyboard journey except the OS picker; 320/390 reflow; Rung 1 Slow 3G measured; print and text-spacing checks pass, and a 140-character value wraps at 320; offline, timeout and error recovery covered for a loaded app shell (failed upload, packet, draft and a never-answered request, each announced and retried); the NVDA 2026.3.2 listen and keyboard-only native picker were recorded on 6 December 2026, and the vault error alert was heard with the API stopped. Only the VoiceOver listen remains, recorded as a dated exception for lack of macOS hardware, so full WCAG 2.2 AA conformance is not yet claimed |
+| 0. Baseline and ownership | Owner + Engineering | — | This plan; `v1-checklist.md`; `wp8-pilot-readiness.md` | **DONE** — reconciled 2026-12-04; baseline refreshed 2026-12-14 (documentation only) |
+| 1A. Browser journeys | Engineering | 0 | `apps/web/e2e/`; `.github/workflows/ci.yml` | **DONE** — full journey, consent isolation, erasure, export/rate limit, unsupported/parse-failure, owner-isolation and retry journeys. Evidence is the committed spec suite; it was not re-run for the 2026-12-14 documentation reconciliation, and the `e2e` check on the `main` push was skipped (not counted as a pass) |
+| 1B. Accessibility, responsive, low bandwidth | Engineering | 0 | `docs/evaluation/accessibility-audit.md`; `low-bandwidth-matrix.md`; `apps/web/e2e/accessibility.spec.ts`; `keyboard-journey.spec.ts`; `packet-print-spacing.spec.ts`; `offline-recovery.spec.ts` | **DONE except one recorded exception (VoiceOver).** *Completed:* axe gates every violation and is zero at every impact on all 11 routes; skip link verified on the consent-gated routes; full keyboard journey except the OS picker, which was covered by the keyboard-only native picker check; 320/390 reflow; Rung 1 Slow 3G measured; print and text-spacing checks pass, and a 140-character value wraps at 320; offline, timeout and error recovery covered for a loaded app shell (failed upload, packet, draft and a never-answered request, each announced and retried); the NVDA 2026.3.2 listen and native picker check were recorded on 6 December 2026, and the vault error alert was heard with the API stopped. *Remaining:* the VoiceOver listen, a dated exception for lack of macOS hardware (owner; expiry "Before G4"). Full WCAG 2.2 AA conformance is **not** claimed; two non-failure design observations (focus ring, dark theme) carry the expiry "Next design pass" |
 | 1C. Feature boundaries and content | Owner + Engineering | 0 | `apps/web` copy; `docs/services/`; `portal-permission-register.md` | **AWAITING SIGN-OFF** — engineering items done: image/OCR limitation, provenance, "NOT a submission", neutral dated attestation wording, FAQ upload-limit note. The owner must accept the neutral wording and settle the still-unobserved upload screen (G2 adjacent) |
 | 2A. Case and profile erasure | Engineering | 0; owner decision on audit retention | `backend/app/modules/locker`; `backend/app/modules/profile`; `data-map.md` §8 | **DONE (engineering)** — owner-scoped single and collection deletion for cases and profile values, ungated and reachable from the consent gates; tests cover cascade, idempotency, withdrawn consent and cross-user isolation. Audit retention duration stays open |
 | 2B. Purpose-route matrix | Engineering | Owner decision on Q1–Q3 | Backend consent tests; `wp8-pilot-readiness.md` | **IMPLEMENTED** — owner adopted the stricter Q1/Q2 reading on 2026-12-05; completion and promotion require both purposes. Reviewer can still choose the single-purpose reading, in which case the extra dependency is removed |
 | 2C. Deletion contract | Owner + Engineering | 2A | `retention-policy.md` §3 | **DONE (engineering)** — per-record and collection case/value deletion documented with audit, retry, export/backup effects; audit retention duration remains the owner decision |
 | 2D. Account export | Engineering | Product promise decision | `identity/routes.py`; `apps/web/e2e/citizen-flow.spec.ts` | **PARTIAL** — user and consent records only (item 102) |
-| 3. Invite-only pilot access | Engineering + Owner | Production config smoke; non-facilitator device | Item 103; `pilot-runbook.md` §2 and G4 | **BUILT** — backend, CLI and `/invite` page; operator command review done 2026-12-06 (`pilot-runbook.md` §2); host smoke and non-facilitator/off-network sign-in pending |
-| 4A. Host, TLS and key/storage (G3/G5) | Owner + Operator | Item 83 sign-off; G4 | `pilot-runbook.md` G3/G5; ADR-0004 | **HOST DECIDED** — operator machine + Cloudflare Tunnel (rung 2); key-copy policy decided 2026-12-06; provisioning and config smoke pending |
+| 3. Invite-only pilot access | Engineering + Owner | Production config smoke; non-facilitator device | Item 103; `pilot-runbook.md` §2 and G4 | **BUILT; verification pending** — backend, CLI and `/invite` page; local production-config smoke passed 2026-12-05; operator command review done 2026-12-06 (`pilot-runbook.md` §2); host smoke and non-facilitator/off-network sign-in pending, so item 103 stays unticked and G4 open |
+| 4A. Host, TLS and key/storage (G3/G5) | Owner + Operator | Item 83 sign-off; G4 | `pilot-runbook.md` G3/G5; ADR-0004 | **DECIDED, NOT BUILT** — Cloudflare Tunnel at rung 2 is a recorded decision for later supervised remote sessions, outside the local-only Phase A scope; not configured or tested; key-copy policy decided 2026-12-06; provisioning and config smoke pending item 83 sign-off |
 | 4B. Wipe rehearsal (G6) | Operator + Engineering | Host or throwaway environment | `scripts/wipe_session.py`; `verify_wipe.py`; runbook §5 | **PARTIAL** — 2026-12-06 rung-1 Docker rehearsal passed (DB, blob, invites, session, audit; old cookie 401); host rehearsal plus browser/export/folder checks outstanding |
 | 4C. Backup and restore (G7) | Operator + Engineering | Host; key custody | `docs/evaluation/backup-restore-drill.md` | **PARTIAL** — custody/retention decided and a full dump + vault + key drill passed 2026-12-06 at rung 1; host repeat with the approved drive outstanding |
 | 4D. Support, forms and incident operations (G8/G9) | Owner + Operator | Owner decisions; private storage | `pilot-runbook.md` §7–§9 | **PARTIAL** — G8 recorded as owner-only asynchronous support; G9 private logs and no-recording decision in place; print and attestation pending |
@@ -96,8 +108,9 @@ initial test inventory.
    stale. Keep `v1-checklist.md` labelled historical until its detailed status
    has been verified item by item; do not bulk-copy old checkboxes or test
    counts.
-3. Re-stamp the reviewer pack to the current code when it is next maintained;
-   do not add any completed private review responses to Git.
+3. The reviewer pack carries its own assessed-baseline stamp; this plan does
+   not restate or alter it. Do not add any completed private review responses
+   to Git.
 4. Make one current implementation/evidence index for the workstreams below:
    owner role, dependency, test/evidence location, and status. Confirm assigned
    owners from the live repo rather than assuming old names remain current.
@@ -106,11 +119,18 @@ initial test inventory.
 code on the items this plan touches; every work package has a confirmed owner
 role and evidence location.
 
+**Status (2026-12-14):** done for the two planning documents (`v1-checklist.md`
+is deliberately left as a historical snapshot). Statements in other documents
+that still disagree with the code are listed in the reconciliation PR and were
+not edited here.
+
 ## Workstream 1 — user-visible quality and regression coverage
 
-**Priority:** next engineering work. **Use:** local Compose and synthetic data.
+**Priority:** was next engineering work; 1A and 1B are now done as recorded in
+the index above, 1C awaits owner sign-off. **Use:** local Compose and synthetic
+data. The directives below are the original scope, kept for reference.
 
-### 1A. Browser journeys
+### 1A. Browser journeys — DONE
 
 - Inventory existing Playwright/E2E coverage and the CI trigger rules first.
 - Automate the critical journey: sign-in in the supported environment, consent,
@@ -128,7 +148,7 @@ role and evidence location.
 fail on the intended regression when practical; artifacts contain synthetic
 data only.
 
-### 1B. Accessibility, responsive use and low bandwidth
+### 1B. Accessibility, responsive use and low bandwidth — done except the VoiceOver exception
 
 - Complete the recorded WCAG 2.2 AA assessment for the four primary pages:
   landing/vault, profile, draft and packet.
@@ -235,11 +255,15 @@ not waive or clear them.
 
 ### 4A. Host and deployment (G3/G5)
 
-- **Selected 2026-12-05:** rung 2 — the app runs on the operator's machine and
-  is reached through a Cloudflare Tunnel during supervised sessions. No VM or
-  managed platform is provisioned for the pilot. This is a deployment boundary,
-  not a SaaS production host; rung 3 and rung 4 remain deferred, and rung 3 is
-  revisited only after rung 2's fragility has been observed.
+- **Recorded decision (2026-12-05):** rung 2 — the app runs on the operator's
+  machine and is reached through a Cloudflare Tunnel during supervised remote
+  sessions. This is a later hosting plan: the current Phase A scope is
+  local-only with no internet-facing deployment, and the tunnel is not
+  configured, built or tested. No VM or managed platform is provisioned. It is a
+  deployment boundary, not a SaaS production host; rung 3 and rung 4 remain
+  deferred, and rung 3 is revisited only after rung 2's fragility has been
+  observed. The bullets below describe what to prepare when a hosting rung is
+  approved (item 83); none of it has been done.
 - Do not provision participant data on an unselected service.
 - Deploy the approved synthetic-pilot configuration with TLS, secrets outside
   the repository, production guards, one backend worker while limits are
@@ -338,12 +362,14 @@ preparation can be estimated now, but the gate must not be bypassed.
    rollback/backup procedures, host access controls, processor inventory,
    monitoring, secret management, log retention, incident response and TLS
    operational. CI parity is useful evidence but is not a production cutover.
-5. **Parser isolation and workload control:** the existing PDF limits and
-   between-page deadline do not provide a hard kill for a stuck parse. Before
-   real, hostile or concurrent workloads, isolate parsing in a killable process
-   or properly bounded worker; add resource limits, queue/retry semantics,
-   idempotency, monitoring and tests. Use shared rate-limit state before
-   multiple workers/instances.
+5. **Parser isolation and workload control:** *partly done.* PDF parsing runs
+   in a child process (`backend/app/modules/documents/pdf_worker.py`,
+   `extraction.py`) with a 20 s soft between-page deadline plus a 10 s grace
+   period (hard kill at 30 s), a memory cap (default 1024 MB), a CPU cap, a
+   scrubbed environment, an output cap and concurrency 2. Parsing still happens
+   inside the upload request. *Remaining* before real, hostile or concurrent
+   workloads: queue/retry semantics, idempotency, monitoring and stress/kill
+   tests. Use shared rate-limit state before multiple workers/instances.
 6. **Data-path review:** recheck how Aadhaar-shaped content, document bytes,
    extracted fields, corrections, logs, audit records, exports, backups and
    deletion interact. No real Aadhaar is authorized by this plan.

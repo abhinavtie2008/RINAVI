@@ -4,11 +4,12 @@
 code-complete Assist-only V1 to a well-tested, controlled synthetic pilot, then
 letting user evidence guide what is built next.
 
-**Baseline checked:** 2026-12-04, `main` at `9318fe0` (`docs(compliance): add a
-fillable reviewer answer sheet (#203)`). Local `main` was clean and matched
-`origin/main`; GitHub showed no open PRs or issues. The main commit had 15 check
-runs: 14 successful and `e2e` skipped on the push event. This is a baseline, not
-a claim that all pilot gates have passed.
+**Baseline checked:** 2026-12-14, `main` at `8f6c89f` (`Update the reviewer brief
+and answer sheet for phase A as it now stands (#267)`). The checkout was taken from
+`origin/main`; the only open PR was #241 (discovery findings, not part of this
+plan) and there were no open issues. The main commit had 14 check runs: 13
+successful and `e2e` skipped on the push event. A skip is not a pass. This is a
+baseline, not a claim that any pilot gate has passed.
 
 **Scope:** keep the product Assist-only. RINAVI prepares, explains and organizes;
 the citizen remains responsible for reviewing and submitting through official
@@ -18,6 +19,19 @@ compliance readiness ledger and qualified human review remain authoritative for
 those decisions. For the immediate technical/operational backlog, see the
 scoped [`v1-execution-plan.md`](v1-execution-plan.md), which intentionally
 excludes G1 and G2.
+
+**Phase A scope versus later hosting plans:** the scope currently put forward for
+review ([`reviewer-brief.md`](../compliance/reviewer-brief.md)) is **local-only**:
+one operator-controlled machine, no internet-facing deployment, adult supervised
+volunteers one at a time, synthetic `SPECIMEN` documents, assist-only, typed or
+handwritten notes only (no recording) and English only. Remote access, a
+Cloudflare Tunnel (ADR-0004 rung 2), a virtual machine and a managed platform are
+**later hosting plans**: none is configured, built or tested, and ADR-0004 keeps
+anything internet-reachable behind item 83 sign-off. Where this plan says "host"
+below, it means those later plans. ADR-0004 and the runbook are not changed by
+this plan and still record rung 2 as the decided host; whether the runbook's host
+gates apply unchanged to a local-only Phase A is for the owner and the qualified
+reviewer to settle.
 
 ## Executive direction
 
@@ -30,15 +44,20 @@ controlled-use readiness, not broad feature expansion**.
 Build in this order, with discovery preparation and evidence-gathering running
 in parallel with code-quality work where the approved research process allows:
 
-1. Reconcile stale planning and compliance-document baselines with current `main`.
-2. Start the unblocked product-quality work: browser journey coverage,
-   accessibility, mobile/responsive and low-bandwidth usability, and accurate
-   unsupported-file/help messaging.
+1. Reconcile stale planning and compliance-document baselines with current
+   `main`. *Planning documents reconciled 2026-12-14; repeat at the start of each
+   work package.*
+2. Product-quality work: browser journey coverage, accessibility,
+   mobile/responsive and low-bandwidth usability, and accurate
+   unsupported-file/help messaging. *Browser journeys are DONE; accessibility,
+   responsive and low-bandwidth work is complete except one recorded VoiceOver
+   exception; boundary copy (1C) awaits owner sign-off. See Phase 1.*
 3. Run discovery using synthetic material; prioritize changes from evidence
    rather than assumptions. Discovery is not postponed until the UI is polished.
-4. Implement the already-decided invite-only pilot sign-in when its documented
-   sequencing condition is met, then complete the operational and deployment
-   gates for a controlled **synthetic** pilot.
+4. Invite-only pilot sign-in is **built** (item 103); the host smoke and a
+   sign-in from a non-facilitator device off the network are still pending.
+   Then complete the operational and deployment gates for a controlled
+   **synthetic** pilot; none is cleared by this plan.
 5. Use pilot findings to decide whether localization, another service pack, OCR,
    or other capabilities deserve a separate proposal.
 6. Treat real documents and any expansion of portal access as later, separately
@@ -49,12 +68,15 @@ in parallel with code-quality work where the approved research process allows:
 **Goal:** make contributors and reviewers plan against the code that is actually
 on `main`.
 
-- Refresh the dated V1 checklist, readiness references, review-pack stamps, and
-  test-count or commit references that no longer match current `main`.
-- Specifically re-stamp `reviewer-answer-sheet.md` (it names `8c51d07`; the
-  current baseline is `9318fe0`) and verify its questions against the current
-  brief, data map, threat model, runbook and code. Keep completed reviewer
-  responses private; only the blank template belongs in the repository.
+- Refresh the planning and readiness references and the test-count or commit
+  references that no longer match current `main`. `v1-checklist.md` is
+  preserved as a historical snapshot and is not rewritten; verify its entries
+  against current evidence before reuse.
+- The reviewer pack carries its own assessed-baseline stamp. This plan neither
+  restates nor alters it; the stamp changes only when the pack itself is
+  revised. Verify the pack's questions against the current brief, data map,
+  threat model, runbook and code when it is next maintained. Keep completed
+  reviewer responses private; only the blank template belongs in the repository.
 - Correct factual drift found during that pass. For example, distinguish the
   **manual between-session wipe** from the **missing automated retention
   sweep**; do not call the former an automatic sweep.
@@ -65,12 +87,24 @@ on `main`.
 item has an owner, dependency, and test/evidence expectation. This is a
 reconciliation task, not a change to legal or product policy.
 
-## Phase 1 — finish the unblocked product-quality slice (next engineering work)
+**Status (2026-12-14):** the planning documents now share one baseline
+(`8f6c89f`). Statements in other documents that still disagree with the code are
+listed in the reconciliation PR; they are outside this documentation-only task.
+
+## Phase 1 — the unblocked product-quality slice (1A DONE; 1B complete except one exception; 1C awaiting sign-off)
 
 Do this with synthetic fixtures and the local stack. Keep the existing service
 scope; do not add a second service or portal integration in this phase.
 
-### 1A. Browser journeys and regression protection
+### 1A. Browser journeys and regression protection — DONE
+
+**Status (2026-12-14): DONE.** Evidence is the committed Playwright suite in
+`apps/web/e2e/` (citizen flow incl. mobile, document boundaries, journey
+resilience, keyboard, keyboard journey, low bandwidth, offline recovery,
+accessibility, print/text spacing) and the `e2e` job in `.github/workflows/ci.yml`.
+The suite was not re-run for this documentation-only reconciliation, and the
+`e2e` check on the `main` push was **skipped**, which is not counted as a pass.
+The bullets below are the original scope, kept for reference.
 
 - Expand automated browser coverage for the core citizen path: sign in, consent,
 upload a synthetic supported document, inspect extracted values and provenance,
@@ -88,7 +122,21 @@ upload a synthetic supported document, inspect extracted values and provenance,
 **Exit:** deterministic synthetic journeys cover the critical success and
 failure paths in CI, with all required PR checks green.
 
-### 1B. Accessibility, responsive use, and low-bandwidth behavior
+### 1B. Accessibility, responsive use, and low-bandwidth behavior — complete except one exception
+
+**Status (2026-12-14):**
+
+- **Completed** (`docs/evaluation/accessibility-audit.md`, `low-bandwidth-matrix.md`):
+  axe gating with zero violations on all 11 routes and an empty baseline; the
+  keyboard journey, with the OS file picker covered by a keyboard-only native
+  picker check; 320 px and 390 px reflow; print and text-spacing checks; offline,
+  timeout and error recovery; the NVDA 2026.3.2 listen, recorded 6 December 2026.
+- **Remaining exception:** the VoiceOver listen, recorded as a dated exception
+  (no macOS hardware; owner; expiry "Before G4"). Full WCAG 2.2 AA conformance is
+  **not** claimed. Two non-failure design observations (a thicker focus ring and
+  a dark theme) carry the expiry "Next design pass".
+
+The bullets below are the original scope, kept for reference.
 
 - Complete the recorded WP11 accessibility bar: WCAG 2.2 AA review on the four
   primary pages (landing/vault, profile, draft, packet) and keyboard traversal
@@ -104,6 +152,9 @@ failure paths in CI, with all required PR checks green.
 explicitly excepted; responsive and failure-state journeys are verified.
 
 ### 1C. Make current product boundaries unmistakable
+
+**Status (2026-12-14):** engineering items done; awaiting owner sign-off (see
+`v1-execution-plan.md`, row 1C). The bullets below are the original scope.
 
 - In the app, clearly explain that OCR is not configured and images cannot yet
   become usable evidence. The API may accept image uploads, but product copy
@@ -153,34 +204,45 @@ pending; recheck them at the time of execution.
 
 ### Engineering deliverables
 
-- Implement the already-recorded invite-only pilot sign-in decision (checklist
-  item 103): production posture, dev sign-in disabled, short-lived single-use
-  invites, no participant-entered email for the synthetic session, and host-side
-  issue/revoke/re-issue operations. Include expiry, replay, revocation,
-  cross-account isolation, rate-limit, and audit tests. Retire this pilot-only
-  mode at close-out as planned; do not turn it into an unreviewed second
+- **Invite-only pilot sign-in (checklist item 103): BUILT; verification
+  pending.** Production posture, dev sign-in disabled, short-lived single-use
+  invites, no participant-entered email, and host-side issue/revoke/re-issue
+  operations are implemented, with expiry, replay, revocation, cross-account
+  isolation, rate-limit and audit tests. A local production-config smoke passed
+  2026-12-05 and the operator's command review was done 2026-12-06. **Pending:**
+  the host smoke and a sign-in from a non-facilitator device off the network;
+  until both are recorded item 103 stays unticked and G4 stays open. Retire this
+  pilot-only mode at close-out; do not turn it into an unreviewed second
   authentication product.
-- Add/verify the chosen host's deployment configuration only after the required
-  approvals. Use TLS at the proxy, one backend worker while rate limiting is
+- **Host deployment (not built).** Phase A is local-only (see Scope above). Any
+  hosting-rung configuration (ADR-0004: Cloudflare Tunnel, then a VM or managed
+  platform) is added only after the required approvals, including item 83. When
+  it is: TLS at the proxy, one backend worker while rate limiting is
   process-local, a known storage location, and tested proxy body/read timeouts.
   Never deploy dev sign-in as the participant login path.
-- Rehearse the session wipe and verify all stores visible to the operator:
-  database rows, vault files, exported files, browser storage/profile, and pilot
-  notes or recordings. Document precisely what redacted audit evidence remains.
-- Complete a backup/restore drill if restore is promised or required by the
-  gate. Include encrypted document blobs **and the encryption key**; verify how
-  user deletion interacts with backup copies and their eventual expiry. The
-  existing runbook marks G7 pending, so do not report it complete based on a
-  database-only drill.
-- Add/verify incident-response steps and the support channel/owner, plus the
-  final participant-facing forms and session log. Record evidence without
-  participant personal data in the public repository.
+- **Session wipe (G6): PENDING.** The script and its independent verifier exist.
+  A local rung-1 Docker rehearsal passed 2026-12-06
+  (`docs/evaluation/session-wipe-drill.md`). **Outstanding:** the host
+  rehearsal and the manual browser/export/folder checks. Verify all stores
+  visible to the operator (database rows, vault files, exported files, browser
+  storage/profile, pilot notes) and document precisely what redacted audit
+  evidence remains.
+- **Backup and restore (G7): PENDING.** A local rung-1 drill passed 2026-12-06:
+  dump, vault and key were restored and document bytes matched
+  (`docs/evaluation/backup-restore-drill.md`). The 2026-12-01 database-only
+  drill did not satisfy the gate. **Outstanding:** the host repeat with the
+  approved encrypted drive and production configuration. Backup copies and
+  deletion are governed by `pilot-runbook.md` §11.
+- **Support, forms and incident operations (G8/G9).** G8 is recorded as
+  owner-only asynchronous support. G9 is prepared (no recording, private logs,
+  two-copy form pack); printed copies and the owner's attestation are pending.
+  Record evidence without participant personal data in the public repository.
 
 ### Human/operations gates that remain separate
 
 - Qualified legal/privacy review and any required edits/sign-off (WP2).
-- Discovery evidence (WP1), pilot host/deployment choice, support and recording
-  decisions, and completion of the runbook gates G1–G9.
+- Discovery evidence (WP1), pilot host/deployment (G3), support and recording
+  decisions, and completion of the runbook gates G1–G11.
 - Adults-only screening remains in force unless a separately reviewed process
   changes it. No real documents, credentials, OTPs, CAPTCHA solutions, or portal
   automation are part of this pilot.
@@ -231,9 +293,13 @@ plan and verify:
   incident response, and operator access controls;
 - a reliable retention and deletion process across primary data, logs, backups,
   exports, and any processor copies; complete export if portability is promised;
-- parser isolation/killable execution and resource controls before larger,
-  hostile, or concurrent workloads; shared rate-limit storage before multiple
-  workers/instances;
+- parser isolation and workload control before larger, hostile, or concurrent
+  workloads. **Partly in place:** PDF parsing already runs in a child process
+  with a 20 s soft between-page deadline plus a 10 s grace period (hard kill at
+  30 s), memory and CPU caps, a scrubbed environment, an output cap and
+  concurrency 2, but it still runs inside the upload request. **Remaining:**
+  queue/retry semantics, idempotency, monitoring and stress/kill tests; shared
+  rate-limit storage before multiple workers/instances;
 - a fresh review for any OCR provider, third-party service, analytics, email,
   AI API, DigiLocker, browser extension, portal adapter, or automated access.
 
@@ -267,9 +333,17 @@ No single item here clears it on its own.
 
 ### Immediate next work package
 
-Start with **Phase 0 plus Phase 1A/1B**, while preparing WP1 discovery in
-parallel: reconcile the stale baseline, then run a focused browser-journey and
-accessibility/low-bandwidth assessment against the current local synthetic demo.
-Produce failing tests or an evaluation record for concrete gaps, then fix them
-in small PRs. Do not start a new service or cross a legal, hosting, real-data,
-or portal-access boundary as part of that work.
+Phase 0 and Phase 1A/1B are done as recorded above (1B with the VoiceOver
+exception still open). The remaining work is mostly owner-gated, so pick one
+item at a time and keep it small:
+
+1. Close or re-except the VoiceOver exception (expiry "Before G4"); get owner
+   sign-off on 1C.
+2. Host-side verification, gated on the owner's host decision and on item 83 for
+   anything internet-reachable: the G4 host smoke and non-facilitator sign-in,
+   and the G6 and G7 host rehearsals.
+3. G9 printed copies and attestation; the G8 and G9 record is otherwise in place.
+4. Keep preparing WP1 discovery in parallel; G1 and G2 stay open.
+
+Do not start a new service or cross a legal, hosting, real-data, or
+portal-access boundary as part of that work.
