@@ -2,12 +2,14 @@
 
 **To:** the qualified legal/privacy reviewer (not yet engaged) · **From:** the
 pilot owner · **Date:** 2026-12-13 · **Against:** `main` @
-`efc716bba0b9e58555a5db2182fe185b3c16859d` — the same commit as the brief
+`8f6c89fc0c928c1956da7253db6cc7bb31aa9379` — the same commit as the brief
 (re-stamped with the brief at each re-cut).
 
 **Companion to:** `reviewer-brief.md` (the ask). **Public:** this blank template
 only — the completed sheet is returned privately and is not a repository file.
-**Status:** fillable capture sheet, draft for the reviewer. Not legal advice.
+**Status:** draft for the reviewer. Not legal advice.
+
+**This is a printable reviewer response template, not an interactive PDF form.** It has no fillable fields: print it and write in the blank boxes, or ignore the layout and reply in prose by email. Every question can be answered either way.
 
 **Phase A as it now stands — the arrangement you are assessing.** One
 operator-controlled local machine, **local-only: no internet-facing deployment and
@@ -15,16 +17,33 @@ no remote participant access.** Adult supervised volunteers, one at a time, usin
 synthetic `SPECIMEN` documents only. Assist-only: no portal interaction, no
 submission on a citizen's behalf, no stored portal passwords, no OTP or CAPTCHA
 handling, no claim of government affiliation or endorsement. **Notes only — no
-audio, video or screen recording.** **English only.** The Cloudflare Tunnel is a
-past *decision* only: it is not configured, not operational, its architecture is
-not finalised, and it is **not part of this assessment**. The Hindi layer is
-planned and not built. Remote access, hosted deployment, real citizen documents,
-minors and the Hindi text are later, separate reviews.
+audio, video or screen recording.** **English only.** The database is not
+encrypted at rest by the application; document files are AES-GCM-encrypted only
+where a storage key is configured — the ordinary Docker demo configures none, the
+separate pilot configuration requires one and has not been deployed, and **which
+one phase A uses is flagged for owner confirmation** (brief, Scope and risk 6.1). The Cloudflare Tunnel is
+only an earlier planning direction: it is not configured, not operational, its
+architecture is not finalised, and it is **not part of this assessment**. The
+Hindi layer is planned and not built. Remote access, hosted deployment, real
+citizen documents, minors and the Hindi text are later, separate reviews. **A
+positive assessment does not by itself authorise the pilot**; the other
+discovery, operational and launch-readiness gates must still be completed.
+
+**Behaviour now implemented that bears on the questions** (at the baseline
+commit; `data-map.md`): the endpoint that lists a document's extracted fields
+returns them only while the document is `processed` — after a failed retry older
+values stay stored but are not offered until processing succeeds; new and
+refreshed drafts pre-fill from the profile only while `profile.storage` consent is
+active — withdrawing it stops future pre-fill but does **not** erase values
+already in drafts; and a read-only restricted-values scanner
+(`scripts/scan_restricted_values.py`) exists, **must be run before any pilot, has
+not yet been confirmed as run**, and anything it flags is a separate owner
+decision.
 
 This restates the answer sheet in `reviewer-brief.md` §"What we need back" as a
 form: one place to see every answer the review needs and to record it. The brief
 remains the ask; the eight documents govern. If this sheet and the brief differ,
-the brief wins. The brief's "Where our own documents disagree" table (D-1 to D-6)
+the brief wins. The brief's "Where our own documents disagree" table (D-1 to D-7)
 lists where the repository documents are not yet reconciled with the phase A
 scope; read it first.
 
@@ -32,8 +51,8 @@ scope; read it first.
 only for the horizon questions Q4, Q4(b) and Q5, and for the Hindi question. Write under each question — a sentence is
 enough, and a citation is welcome, not required. For the risks, tick one verdict
 per row and write the condition where there is one. For the portal items, answer
-yes / no / silent and add the one line. Fill the five values in §5 if you can
-settle them; if not, say who must. Sign §6. Return the completed sheet by the
+yes / no / silent and add the one line. In §5, advise what the project
+details need; the founders supply the genuine values. Sign §6. Return the completed sheet by the
 private channel the owner named — do not commit it, open a pull request with it,
 or put your name or contact details in this repository. If you would rather reply
 in prose, that is fine: this sheet is a convenience, not a requirement.
@@ -47,17 +66,18 @@ in prose, that is fine: this sheet is a convenience, not a requirement.
 | 3 | The discovery-session question | §2 |
 | 4 | R1 (notes-only paperwork) and R2 (the local-only arrangement) | §2 |
 | 5 | Q4, Q4(b) and Q5, a sentence each (horizon) | §2b |
-| 6 | The eight risks 6.1–6.8: accept / condition / reject | §3 |
+| 6 | The eight risks 6.1–6.8: acceptable for synthetic-only / acceptable subject to a condition / not acceptable | §3 |
 | 7 | The six portal items: yes or no plus a line | §4 |
 | 8 | Six documents: sufficient / edits / not sufficient | §5 |
 | 9 | The Hindi layer: whether a separate review is needed before non-English sessions | §5 |
-| 10 | The five values only you can settle | §5 |
+| 10 | Project details requiring counsel guidance and founder confirmation | §5 |
 | 11 | What you would identify: requirements, gaps, edits, conditions, recommendations, deferrals | §5 |
 | 12 | The decision, name, date, reference | §6 |
 
-The owner treats a reply that covers items 1–12 plus the decision box as closing
+The owner will use a reply that covers items 1–12 plus the decision box to record
 item 83, except that the horizon questions (Q4, Q4(b), Q5) and the Hindi
-question may be left open. This sheet does not itself close item 83.
+question may be left open. Item 83 is one gate among several; this sheet does not
+itself close it and does not authorise the pilot.
 
 ## 1. Reviewer
 
@@ -127,6 +147,9 @@ routes (`DELETE /locker/cases/{id}`, `DELETE /locker/cases`,
 who withdraws a purpose can still erase, and the web app reaches each consent
 gate's collection route without reading withdrawn data. Cases and confirmed
 values are no longer only removed with the account — `data-map.md` §4, §8.
+Withdrawing `profile.storage` stops future profile pre-fill but does not
+automatically erase values already in drafts; the citizen erases those through the
+draft routes.
 
 - **Our reading:** coverage is now adequate for phase A: per-record and
   collection erasure exist, each with tests, and only redacted audit rows remain.
@@ -195,19 +218,23 @@ D-2); `pilot-plan.md` and the runbook were written for remote sessions.
 ## 2b. Q4–Q5 — horizon questions
 
 A sentence each is enough. They say what the next step needs, and the decision
-does not wait on them: a reply that leaves them open still closes item 83.
+does not wait on them: a reply that leaves them open still lets the owner record
+item 83.
 
 ### Q4 — What must a processor agreement establish before hosting leaves this machine?
 
 Phase A has no host and no processor, so there is no processing agreement today.
-The decided ladder (ADR-0004) is a Cloudflare Tunnel for supervised remote
-sessions, then a free VM, then a paid or managed platform. **None of those is
-configured, built or tested, and none is part of this assessment**; the tunnel in
-particular is a decision only. Each rung would make an infrastructure provider a
-processor, and `data-map.md` §1 says a processor is recorded before it is used.
-We are not asking you to pick a vendor; we are asking for the test a processor
-agreement must pass — where data sits, who can reach it, how deletion and breach
-notice work, what the provider may do with metadata.
+The earlier planning direction (ADR-0004; brief D-1) was a ladder of a Cloudflare Tunnel for
+supervised remote sessions, then a free VM, then a paid or managed platform.
+**None of those is configured, built or tested, and none is part of this
+assessment**; the tunnel in particular is only an earlier planning direction. We
+do **not** assume that every future infrastructure provider would be a processor:
+please assess each provider's actual role from its services, the data flows
+through it, its contract terms and the applicable law. `data-map.md` §1 says a
+processor is recorded before it is used. We are not asking you to pick a vendor;
+we are asking for the test a processor agreement must pass — where data sits, who
+can reach it, how deletion and breach notice work, what the provider may do with
+metadata.
 
 **Your answer (a sentence is enough):**
 
@@ -227,33 +254,38 @@ model).
 ### Q5 — What has to be true before a minor's session?
 
 An income certificate is used for scholarships and other schemes where the
-applicant is often a minor, and the DPDP Act requires verifiable parental consent
-for a child's personal data. `pilot-runbook.md` G11 keeps the pilot adults-only
-and participants are told so. What must be true before a minor's session may run
-at all — who verifies the parent, what is recorded, what may never be recorded?
-Is "adults only until you answer, with the gate written into the runbook" an
-acceptable position for the synthetic phase?
+applicant is often a minor. Phase A is **adults only**: `pilot-runbook.md` G11
+keeps it so and participants are told so. Which Indian requirements apply to a
+child's personal data, and **when is verifiable parental consent required**? What
+must be true before a minor's session may run at all — who verifies the parent,
+what is recorded, what may never be recorded? Is "adults only until you answer,
+with the gate written into the runbook" an acceptable position for the synthetic
+phase?
 
 **Your answer (a sentence is enough):**
 
 > 
 
-## 3. The eight risks — synthetic only
+## 3. Eight Identified Residual Risks for Independent Assessment — Synthetic-Only Phase A
 
-From `threat-model.md` §6. Each is accepted *because* every document is fake, and
-each names what reopens it. Tick one verdict per row; write the condition where
-there is one, saying what the code must do, not how.
+From `threat-model.md` §6. The owner's own documents tolerate each of these only
+*because* every document is fake, and each names what reopens it; that is the
+owner's position, not a conclusion we ask you to share. **Classify each risk
+objectively** — acceptable for the synthetic-only phase, acceptable subject to a
+condition, or not acceptable — and write the condition where there is one, saying
+what the code must do, not how. The description is the position at the baseline
+commit; some of the underlying risk documents lag it (brief D-7). If a Condition cell is too small, write the condition on a separate sheet or in prose, keyed by the risk number.
 
-| # | Risk | Reopens when | Verdict (accept / condition / reject) | Condition |
+| # | Risk, and where it stands at the baseline | Reopens when | Classification | Condition |
 |---|---|---|---|---|
-| 6.1 | The database is plaintext and the blob key sits on the same host; the blobs themselves are AES-GCM (item 101) | First real document, or storage leaves the founder's machine | | |
+| 6.1 | The database is plaintext: the application does not encrypt it at rest. Document blobs are AES-GCM-encrypted **only where a storage key is configured** (item 101). The ordinary Docker demo configures none, so blobs staged there are plaintext on disk; the separate pilot configuration requires a key file and refuses to start without one, but **has not been deployed**. **Which configuration phase A uses, and where the key would be kept, is unresolved and flagged for owner confirmation.** The decided custody plan (2026-12-06) keeps the key file on the host beside the vault, with a second copy on an owner-held removable drive; the host values are still pending (G5, G7), so the key would sit on the same host as the data (see also D-7) | First real document, storage leaves the founder's machine, or key custody moves off the host | | |
 | 6.2 | No admin barrier against the facilitator | Any hosted or multi-operator deployment | | |
-| 6.3 | Audit rows editable and permanent | Real documents, or an incident-response requirement | | |
-| 6.4 | No backup, so deletion is also loss | Any real document, or a promised restore | | |
-| 6.5 | No automatic retention or session sweep; the between-session wipe is manual (`scripts/wipe_session.py`) | Real documents (item 68) | | |
-| 6.6 | Dev sign-in creates accounts for any email | Any environment where a participant can reach it. The pilot runs invite-only instead (D10, item 103), and no session starts before that mode exists | | |
-| 6.7 | An Aadhaar line is still recognised, though the value is stored as `[REDACTED]` | Real documents (item 35 residual) | | |
-| 6.8 | Parsing inside the upload request (thread-offloaded), single worker | Concurrent users, or a job queue with a worker-level timeout | | |
+| 6.3 | Audit rows editable and permanent. Audit events now keep only the detail keys listed for their action; this does not make the rows tamper-evident | Real documents, or an incident-response requirement | | |
+| 6.4 | No backup is part of a session, so deletion is also loss. A local backup-and-restore **technical rehearsal passed** (2026-12-06, rung 1). Backup and restore on the actual pilot machine, and **verification of the between-session wipe on that machine, remain pending** (G6, G7) | Any real document, or a promised restore | | |
+| 6.5 | No automatic retention or session sweep; the between-session wipe is manual (`scripts/wipe_session.py`). A retention runner exists to run on demand; nothing schedules it | Real documents (item 68) | | |
+| 6.6 | Dev sign-in creates accounts for any email. The pilot uses invite-only sign-in instead (D10, item 103): its functionality and configuration checks have **passed**; **verification of the actual participant flow is still pending** (G4). That check was written for a remote arrangement; under the local-only pilot what it should be is open (brief, D-2), and no remote arrangement is assumed | Any environment where a participant can reach it | | |
+| 6.7 | An Aadhaar line is still recognised, though the value is stored as `[REDACTED]`; the digits remain in the uploaded document's stored file (encrypted only where a storage key is configured — see 6.1). Older rows may hold an Aadhaar-shaped number from before #240; the read-only scanner looks for them. **Limits:** it counts twelve-digit shapes, so a phone number with a country code or a reference number can be flagged (**false positives are expected**); it reads only six database columns, not the stored document files, audit rows, logs, backups or exports; another layout would not match; and it has **not yet been confirmed as run** | Real documents (item 35 residual) | | |
+| 6.8 | Parsing happens during the upload request, single worker. The PDF parser now runs in a **separate child process**, stopped hard at **30 seconds** (20-second soft limit between pages plus 10 seconds), with a **memory cap** (default 1024 MB), a CPU cap, a scrubbed environment and a **limit on concurrent parses** (default 2). The request still waits for the result: **there is no asynchronous queue** | Concurrent users, or a job queue that decouples parsing from the request | | |
 
 ## 4. The six portal items
 
@@ -269,7 +301,7 @@ Item 1 asks per portal: answer R-01 and R-02 separately.
 | 5 | **Recording a portal reference number.** The citizen types it; RINAVI stores it as case data under `locker.tracking`. Is that coverage confirmed? | | |
 | 6 | **A2 preconditions.** No guided-fill extension is built. If one is proposed, the register must be approved first (item 87) and the extension needs its own security review (Manifest V3, restricted permissions, no remote code). Is that the precondition? | | |
 
-## 5. The documents, the Hindi layer, and the five values
+## 5. The documents, the Hindi layer, and the project details
 
 **The six documents** — sufficient, sufficient with edits, or not sufficient, in
 one sentence each; say which sentence. The brief's eight-document scope also
@@ -285,7 +317,7 @@ approving; they are not separately signed here.
 | `portal-permission-register.md` | | |
 | `threat-model.md` §6 | | |
 
-**The Hindi comprehension layer** (ADR-0006) — **planned, not implemented.**
+**The Hindi comprehension layer** (ADR-0006; brief D-5) — **planned, not implemented.**
 No Hindi text exists to review and none has been legally reviewed. **Phase A is
 English only, and English is the language of record.** The design is: the consent
 purposes, a summary of the notice, an explanation of the declaration, the
@@ -307,18 +339,21 @@ non-English participant session?** ☐ yes ☐ no ☐ depends (below)
 
 > 
 
-**The five values only you can settle.** These clear the bracketed placeholders in
-`privacy-notice-draft.md`, `terms-draft.md` and `retention-policy.md`. The address
-includes the city, which also fills the courts' city in the terms.
+**Project Details Requiring Counsel Guidance and Founder Confirmation** (brief
+D-6). These clear the bracketed placeholders in `privacy-notice-draft.md`, `terms-draft.md`
+and `retention-policy.md`. **Counsel advises on what is required** for each
+detail; **the founders supply the genuine project details** — counsel is not asked
+to invent them. The address includes the city, which also fills the courts' city
+in the terms.
 
-| Value | Answer |
-|---|---|
-| Entity name | |
-| Address, including the city | |
-| Contact email | |
-| Grievance officer — name | |
-| Grievance officer — email | |
-| Retention periods stand as written? | yes / no — edits below |
+| Detail | What counsel advises is required | Founder-confirmed value (supplied by the founders) |
+|---|---|---|
+| Entity name | | |
+| Address, including the city | | |
+| Contact email | | |
+| Grievance officer — name | | |
+| Grievance officer — email | | |
+| Retention periods stand as written? | yes / no — edits below | |
 
 **Retention edits, if any:**
 
@@ -339,26 +374,27 @@ recommendations (which do not).
 
 ## 6. The decision
 
-**Sign-off means** the owner may treat item 83 as closing for phase A, and the
-pilot may run as `pilot-plan.md` describes, **under the local-only scope above**.
-It brings no host, no tunnel or other remote access, no hosted deployment, no
-real documents, no portal access, no Aadhaar handling, no claim of government
-approval or faster processing. **A positive assessment does not authorise hosted
-deployment, remote access or the use of real citizen documents.** The owner
-records item 83's closure in `wp8-pilot-readiness.md`; this sheet does not.
+**A positive assessment means** only that the legal and privacy gate for phase A
+(item 83) can be recorded as met by the owner, **under the local-only scope
+above**. It does **not by itself authorise the pilot**: the discovery,
+operational and launch-readiness gates must still be completed. It brings no
+host, no tunnel or other remote access, no hosted deployment, no real documents,
+no portal access, no Aadhaar handling, no claim of government approval or faster
+processing. **A positive assessment does not authorise hosted deployment, remote
+access or the use of real citizen documents.** The owner records item 83 in
+`wp8-pilot-readiness.md`; this sheet does not.
 
-Equivalent wording is fine: *supportable*, *supportable subject to conditions*,
-*not advisable*.
+Choose one classification for phase A (synthetic, local-only) as described:
 
-- [ ] **Approved** for phase A (synthetic, local-only) as described
-- [ ] **Approved with conditions** — below
-- [ ] **Declined**
+- [ ] **Supportable**
+- [ ] **Supportable subject to conditions** — below
+- [ ] **Not advisable**
 
 **Conditions:**
 
 > 
 
-**Your reasons for the decision, whichever box you tick:**
+**Your reasons for the classification, whichever box you tick:**
 
 > 
 
@@ -379,6 +415,6 @@ insider coercion. Each reopens the threat model.
 
 ---
 
-*The ask is `reviewer-brief.md`; the scope, questions and accepted risks are in the
+*The ask is `reviewer-brief.md`; the scope, questions and residual risks are in the
 eight documents it names. This sheet asks nothing the brief does not, and
 changes no decision.*
