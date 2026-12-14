@@ -143,14 +143,15 @@ require session rotation today.
 | T15 | **Mass assignment / writing a portal-only field** | Pydantic request schemas with length caps; draft field ids are checked against the pack; a field bound to a restricted (Aadhaar) binding is rejected with 422; unknown field → 404 | `applications/schemas.py`, `applications/service.py::set_field_value`, `core/privacy.py`, `tests/unit/test_application_builder.py` |
 | T16 | **Stored XSS through citizen text** | React text interpolation only; no HTML sink in the web app; the export is rendered as text, not markup | `apps/web/src/features/**` (no `dangerouslySetInnerHTML`) |
 
-**Residual:** the parse deadline is PR #67. It bounds time between pages;
-`PdfReader` construction and a single `extract_text()` call remain unbounded, so
-a crafted PDF can still hold a request open up to the page/text caps. Parsing
-still happens inside the upload request, off the event loop in a worker thread
-(readiness ledger item 1), so a slow document ties up a thread and competes for
-CPU with other requests — an availability issue that also degrades rate-limit
-fairness. Both reclose with a worker-level timeout and an async worker; neither
-is a confidentiality risk.
+**Residual:** the soft parse deadline (PR #67) bounds time between pages, and
+the parse itself runs in a child process (`documents/pdf_worker.py`) that is
+killed 10 seconds after that deadline (30 seconds in all), capped in memory and
+limited to `RINAVI_PDF_PARSE_MAX_CONCURRENT` (default 2) parses at a time, so a
+crafted PDF can no longer hold a request open past that. Parsing still happens
+inside the upload request (readiness ledger item 1) with no job queue, so a slow
+document holds a request for up to 30 seconds and competes for CPU with other
+requests — an availability issue that also degrades rate-limit fairness. It
+recloses with an asynchronous worker; neither is a confidentiality risk.
 
 ### 5.4 Leakage through logs, audit and storage
 
@@ -224,7 +225,7 @@ phase A rather than a launch.
 | 6.5 | No automatic retention or session sweep; the between-session wipe is manual | Small volume, disclosed in the retention policy, and the manual wipe covers participant data during the pilot; no scheduler removes expired sessions or audit rows | Real documents (item 68) |
 | 6.6 | Dev sign-in creates accounts for any email | Disabled by default, refused in production, and **D10 (decided 2026-11-25) takes it out of the pilot**: sessions run in an invite-only sign-in mode where the facilitator issues a single-use invite on the host and the participant never types an address. The mode is item 103 and is built; runbook gate G4 still refuses to start a session until it is verified from a non-facilitator device off the network | Any environment where `RINAVI_DEV_SIGNIN_ENABLED=true` is reachable by a participant |
 | 6.7 | An Aadhaar line is still recognised in `extracted_fields` (stored as `[REDACTED]`, never the digits) | The pilot's Aadhaar values are visibly fake, and no number is stored | Real documents (item 35 residual) |
-| 6.8 | Parsing inside the upload request (thread-offloaded), single worker | One participant at a time, supervised | Concurrent users, or a job queue with a worker-level kill timeout (ledger item 1) |
+| 6.8 | Parsing inside the upload request (in a child process killed at 30 s), single worker | One participant at a time, supervised | Concurrent users, or an asynchronous job queue (ledger item 1) |
 
 ## 7. What this model does not cover
 
