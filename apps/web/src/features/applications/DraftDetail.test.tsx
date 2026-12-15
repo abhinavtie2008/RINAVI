@@ -1,7 +1,15 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { caseRecord } from "@/features/locker/caseFixtures";
+
+import type { ProfileValue } from "@/lib/profile";
 
 import { DraftDetail } from "./DraftDetail";
 import { draftRecord } from "./draftFixtures";
@@ -89,10 +97,10 @@ describe("DraftDetail", () => {
 
     render(<DraftDetail draftId="draft-1" />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Remove/ }));
 
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument(),
     );
     const deleteCall = vi
       .mocked(fetch)
@@ -469,6 +477,556 @@ describe("DraftDetail", () => {
         expect(screen.getByRole("button", { name: "Refresh from profile" })).toBeEnabled(),
       );
       expect(screen.getByLabelText("Purpose of certificate *")).toHaveValue("Rent");
+    });
+  });
+
+  describe("review and completion", () => {
+    const ISSUE = (
+      code: string,
+      overrides: Record<string, string | null> = {},
+    ) => ({
+      code,
+      field_id: null,
+      group_id: null,
+      document_id: null,
+      message: "API message.",
+      ...overrides,
+    });
+
+    const GRANT = (purpose: string) => ({
+      id: `g-${purpose}`,
+      purpose,
+      policy_version: "1.0",
+      granted_at: "2026-11-12T00:00:00",
+      withdrawn_at: null,
+    });
+
+    const PROFILE = (
+      overrides: Partial<ProfileValue> = {},
+    ): ProfileValue => ({
+      id: "p1",
+      field_key: "full_name",
+      value: "Asha Devi",
+      status: "confirmed",
+      source_document_id: null,
+      source_locator: null,
+      confidence: null,
+      stale_reason: null,
+      correction_history: [],
+      updated_at: "2026-11-12T00:00:00",
+      ...overrides,
+    });
+
+    function calls(): string[] {
+      return vi
+        .mocked(fetch)
+        .mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${String(url)}`)
+        .map((line) => line.replace(/^(\w+) https?:\/\/[^/]+/, "$1 "));
+    }
+
+    const DRAFT_URL = "/api/v1/applications/drafts/draft-1";
+    const NO_DOCS: [string, () => Response] = [
+      "/api/v1/vault/documents",
+      () => jsonResponse([]),
+    ];
+
+    it("says where each value came from", async () => {
+      mockApi([
+        [
+          DRAFT_URL,
+          () =>
+            jsonResponse(
+              draftRecord({
+                values: {
+                  applicant_name: { value: "Asha Devi", origin: "profile" },
+                  purpose: { value: "Rent", origin: "citizen" },
+                },
+              }),
+            ),
+        ],
+        NO_DOCS,
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+
+      await screen.findByLabelText("Applicant name *");
+      expect(screen.getByLabelText("Applicant name *")).toHaveAccessibleDescription(
+        /From your profile/,
+      );
+      expect(
+        screen.getByLabelText("Purpose of certificate *"),
+      ).toHaveAccessibleDescription(/Entered by you/);
+    });
+
+    it("says a required field is not filled in yet and marks it required", async () => {
+      mockApi([[DRAFT_URL, () => jsonResponse(draftRecord())], NO_DOCS]);
+
+      render(<DraftDetail draftId="draft-1" />);
+
+      const purpose = await screen.findByLabelText("Purpose of certificate *");
+      expect(purpose).toBeRequired();
+      expect(purpose).toHaveAccessibleDescription(/Not filled in yet/);
+    });
+
+    it("tells the citizen the date and number formats before they type", async () => {
+      const draft = draftRecord();
+      draft.template_snapshot.fields.push(
+        { id: "dob", label: "Date of birth", binding: null, required: true, format: "date" },
+        { id: "income", label: "Annual income (INR)", binding: null, required: true, format: "numeric" },
+      );
+      mockApi([[DRAFT_URL, () => jsonResponse(draft)], NO_DOCS]);
+
+      render(<DraftDetail draftId="draft-1" />);
+
+      expect(await screen.findByLabelText("Date of birth *")).toHaveAccessibleDescription(
+        /YYYY-MM-DD, for example 1994-03-12/,
+      );
+      expect(screen.getByLabelText("Annual income (INR) *")).toHaveAccessibleDescription(
+        /Digits only/,
+      );
+    });
+
+    it("ties a field's error to the field and says what to type", async () => {
+      const draft = draftRecord({
+        validation: [
+          ISSUE("field_format_invalid", { field_id: "purpose" }),
+        ],
+      });
+      draft.template_snapshot.fields[1].format = "date";
+      mockApi([[DRAFT_URL, () => jsonResponse(draft)], NO_DOCS]);
+
+      render(<DraftDetail draftId="draft-1" />);
+
+      const input = await screen.findByLabelText("Purpose of certificate *");
+      expect(input).toBeInvalid();
+      expect(input).toHaveAccessibleDescription(
+        /not in the expected form\. Use the form YYYY-MM-DD/,
+      );
+    });
+
+    it("counts what is done and what is left", async () => {
+      mockApi([
+        [
+          DRAFT_URL,
+          () =>
+            jsonResponse(
+              draftRecord({
+                validation: [
+                  ISSUE("field_required", { field_id: "purpose" }),
+                  ISSUE("checklist_requirement_unmet", {
+                    group_id: "income_evidence",
+                  }),
+                  ISSUE("declaration_missing"),
+                ],
+              }),
+            ),
+        ],
+        NO_DOCS,
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+
+      const progress = await screen.findByTestId("draft-progress");
+      expect(progress).toHaveTextContent("Details: 1 of 2 required fields complete");
+      expect(progress).toHaveTextContent("Evidence: 0 of 1 required groups have a document");
+      expect(progress).toHaveTextContent("Declaration: not confirmed yet");
+      expect(progress).toHaveTextContent("Everything you save is kept in this draft");
+    });
+
+    it("lists every open problem and moves focus to it", async () => {
+      mockApi([
+        [
+          DRAFT_URL,
+          () =>
+            jsonResponse(
+              draftRecord({
+                validation: [
+                  ISSUE("field_required", { field_id: "purpose" }),
+                  ISSUE("checklist_requirement_unmet", {
+                    group_id: "income_evidence",
+                  }),
+                  ISSUE("declaration_missing"),
+                ],
+              }),
+            ),
+        ],
+        NO_DOCS,
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+
+      const list = await screen.findByTestId("draft-issues");
+      expect(list).toHaveTextContent("To do before you can finish (3)");
+      fireEvent.click(within(list).getByRole("link", { name: "Purpose of certificate is required." }));
+      expect(screen.getByLabelText("Purpose of certificate *")).toHaveFocus();
+
+      fireEvent.click(within(list).getByRole("link", { name: "Income evidence needs a document." }));
+      expect(document.getElementById("group-income_evidence")).toHaveFocus();
+
+      fireEvent.click(within(list).getByRole("link", { name: "The declaration is not confirmed." }));
+      expect(screen.getByRole("checkbox")).toHaveFocus();
+    });
+
+    it("saves a field with Enter and says so", async () => {
+      mockApi([
+        [DRAFT_URL, () => jsonResponse(draftRecord())],
+        NO_DOCS,
+        [
+          `${DRAFT_URL}/fields/purpose`,
+          () =>
+            jsonResponse(
+              draftRecord({
+                values: {
+                  applicant_name: { value: "Asha Devi", origin: "profile" },
+                  purpose: { value: "Rent", origin: "citizen" },
+                },
+              }),
+            ),
+        ],
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+
+      const input = await screen.findByLabelText("Purpose of certificate *");
+      fireEvent.change(input, { target: { value: "Rent" } });
+      expect(screen.getByTestId("unsaved-note")).toHaveTextContent(
+        "1 field has changes that are not saved yet",
+      );
+      expect(input).toHaveAccessibleDescription(/not saved yet/);
+      fireEvent.submit(input.closest("form") as HTMLFormElement);
+
+      expect(await screen.findByTestId("draft-notice")).toHaveTextContent(
+        "Purpose of certificate saved.",
+      );
+      expect(screen.queryByTestId("unsaved-note")).not.toBeInTheDocument();
+    });
+
+    it("says a saved value still needs fixing", async () => {
+      mockApi([
+        [DRAFT_URL, () => jsonResponse(draftRecord())],
+        NO_DOCS,
+        [
+          `${DRAFT_URL}/fields/purpose`,
+          () =>
+            jsonResponse(
+              draftRecord({
+                values: {
+                  applicant_name: { value: "Asha Devi", origin: "profile" },
+                  purpose: { value: "x", origin: "citizen" },
+                },
+                validation: [ISSUE("field_format_invalid", { field_id: "purpose" })],
+              }),
+            ),
+        ],
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+      fireEvent.change(await screen.findByLabelText("Purpose of certificate *"), {
+        target: { value: "x" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save Purpose of certificate" }));
+
+      expect(await screen.findByTestId("draft-notice")).toHaveTextContent(
+        /saved, but it still needs fixing/,
+      );
+    });
+
+    it("keeps typed text and names the cause when a save fails", async () => {
+      mockApi([
+        [DRAFT_URL, () => jsonResponse(draftRecord())],
+        NO_DOCS,
+        [`${DRAFT_URL}/fields/purpose`, () => jsonResponse({ detail: "boom" }, 500)],
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+      const input = await screen.findByLabelText("Purpose of certificate *");
+      fireEvent.change(input, { target: { value: "Rent" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save Purpose of certificate" }));
+
+      const alert = await screen.findByTestId("draft-error");
+      expect(alert).toHaveTextContent(/Could not save Purpose of certificate\. Something went wrong on our side/);
+      expect(alert).toHaveAttribute("role", "alert");
+      expect(input).toHaveValue("Rent");
+      expect(screen.getByTestId("unsaved-note")).toBeInTheDocument();
+    });
+
+    it("saves every unsaved field at once and warns before the tab closes", async () => {
+      const addEvent = vi.spyOn(window, "addEventListener");
+      mockApi([
+        [DRAFT_URL, () => jsonResponse(draftRecord())],
+        NO_DOCS,
+        [
+          `${DRAFT_URL}/fields/purpose`,
+          () =>
+            jsonResponse(
+              draftRecord({
+                values: {
+                  applicant_name: { value: "Asha Devi", origin: "profile" },
+                  purpose: { value: "Rent", origin: "citizen" },
+                },
+              }),
+            ),
+        ],
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+      fireEvent.change(await screen.findByLabelText("Purpose of certificate *"), {
+        target: { value: "Rent" },
+      });
+      expect(addEvent.mock.calls.some(([type]) => type === "beforeunload")).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Save all changes" }));
+
+      expect(await screen.findByTestId("draft-notice")).toHaveTextContent("Saved 1 change.");
+      addEvent.mockRestore();
+    });
+
+    describe("profile pre-fill and consent", () => {
+      it("explains that nothing is pre-filled while profile storage is off", async () => {
+        const draft = draftRecord({ values: {} });
+        mockApi([
+          [DRAFT_URL, () => jsonResponse(draft)],
+          NO_DOCS,
+          ["/api/v1/consent/grants", () => jsonResponse([GRANT("applications.preparation")])],
+        ]);
+
+        render(<DraftDetail draftId="draft-1" />);
+
+        const status = await screen.findByTestId("prefill-status");
+        expect(status).toHaveTextContent(/Profile storage is off/);
+        expect(status).toHaveTextContent(/Refresh from profile changes nothing/);
+        expect(within(status).getByRole("link", { name: "Consent page" })).toHaveAttribute(
+          "href",
+          "/consent",
+        );
+        expect(screen.getByLabelText("Applicant name *")).toHaveAccessibleDescription(
+          /Profile storage is off, so this was not filled in from your profile/,
+        );
+        expect(
+          vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/profile/values")),
+        ).toBe(false);
+      });
+
+      it("lets the citizen clear a profile value that can no longer be checked", async () => {
+        const draft = draftRecord({
+          validation: [ISSUE("value_diverges_from_profile", { field_id: "applicant_name" })],
+        });
+        mockApi([
+          [DRAFT_URL, () => jsonResponse(draft)],
+          NO_DOCS,
+          ["/api/v1/consent/grants", () => jsonResponse([])],
+          [
+            `${DRAFT_URL}/fields/applicant_name`,
+            () => jsonResponse(draftRecord({ values: {} })),
+          ],
+        ]);
+
+        render(<DraftDetail draftId="draft-1" />);
+
+        fireEvent.click(
+          await screen.findByRole("button", {
+            name: "Clear and enter it myself: Applicant name",
+          }),
+        );
+
+        expect(await screen.findByTestId("draft-notice")).toHaveTextContent(
+          "Applicant name cleared. Enter it yourself below.",
+        );
+        const put = vi
+          .mocked(fetch)
+          .mock.calls.find(([, init]) => init?.method === "PUT");
+        expect(put?.[1]?.body).toBe(JSON.stringify({ value: "" }));
+        expect(screen.getByLabelText("Applicant name *")).toBeEnabled();
+        expect(screen.getByLabelText("Applicant name *")).toHaveFocus();
+      });
+
+      it("offers the confirmed profile value when the citizen typed something different", async () => {
+        const draft = draftRecord({
+          values: { applicant_name: { value: "Asha D", origin: "citizen" } },
+          validation: [ISSUE("value_not_source_linked", { field_id: "applicant_name" })],
+        });
+        let refreshed = false;
+        mockApi([
+          [DRAFT_URL, () => jsonResponse(draft)],
+          NO_DOCS,
+          ["/api/v1/consent/grants", () => jsonResponse([GRANT("profile.storage")])],
+          ["/api/v1/profile/values", () => jsonResponse([PROFILE()])],
+          [
+            `${DRAFT_URL}/fields/applicant_name`,
+            () => jsonResponse(draftRecord({ values: {} })),
+          ],
+          [
+            `${DRAFT_URL}/refresh`,
+            () => {
+              refreshed = true;
+              return jsonResponse(draftRecord());
+            },
+          ],
+        ]);
+
+        render(<DraftDetail draftId="draft-1" />);
+
+        expect(await screen.findByText(/Your confirmed profile says "Asha Devi"/)).toBeInTheDocument();
+        fireEvent.click(
+          screen.getByRole("button", { name: "Use profile value: Applicant name" }),
+        );
+
+        expect(await screen.findByTestId("draft-notice")).toHaveTextContent(
+          "Applicant name now uses your confirmed profile value.",
+        );
+        expect(refreshed).toBe(true);
+        expect(screen.getByLabelText("Applicant name *")).toBeDisabled();
+      });
+
+      it("explains why a profile value was not used when it still needs review", async () => {
+        mockApi([
+          [DRAFT_URL, () => jsonResponse(draftRecord({ values: {} }))],
+          NO_DOCS,
+          ["/api/v1/consent/grants", () => jsonResponse([GRANT("profile.storage")])],
+          [
+            "/api/v1/profile/values",
+            () => jsonResponse([PROFILE({ status: "unconfirmed" })]),
+          ],
+        ]);
+
+        render(<DraftDetail draftId="draft-1" />);
+
+        expect(await screen.findByLabelText("Applicant name *")).toBeEnabled();
+        expect(screen.getByLabelText("Applicant name *")).toHaveAccessibleDescription(
+          /still needs review, so it was not used/,
+        );
+        expect(screen.getByTestId("prefill-status")).toHaveTextContent(
+          "Only values you have confirmed",
+        );
+      });
+
+      it("says how many fields a refresh updated", async () => {
+        mockApi([
+          [DRAFT_URL, () => jsonResponse(draftRecord({ values: {} }))],
+          NO_DOCS,
+          ["/api/v1/consent/grants", () => jsonResponse([GRANT("profile.storage")])],
+          ["/api/v1/profile/values", () => jsonResponse([PROFILE()])],
+          [`${DRAFT_URL}/refresh`, () => jsonResponse(draftRecord())],
+        ]);
+
+        render(<DraftDetail draftId="draft-1" />);
+        await screen.findByTestId("prefill-status");
+        fireEvent.click(screen.getByRole("button", { name: "Refresh from profile" }));
+
+        expect(await screen.findByTestId("draft-notice")).toHaveTextContent(
+          "Refreshed from your profile. 1 field updated.",
+        );
+      });
+    });
+
+    describe("final review", () => {
+      it("shows every value with its source, the evidence and the declaration", async () => {
+        const draft = draftRecord({
+          values: {
+            applicant_name: { value: "Asha Devi", origin: "profile" },
+            purpose: { value: "Rent", origin: "citizen" },
+          },
+          document_links: { income_evidence: ["doc-1"] },
+          declaration_confirmed: true,
+        });
+        mockApi([
+          [DRAFT_URL, () => jsonResponse(draft)],
+          [
+            "/api/v1/vault/documents",
+            () =>
+              jsonResponse([
+                {
+                  id: "doc-1",
+                  original_filename: "income.txt",
+                  content_type: "text/plain",
+                  size_bytes: 10,
+                  status: "processed",
+                  classification: "income",
+                  note: null,
+                  created_at: "2026-11-13T00:00:00",
+                  processed_at: "2026-11-13T00:00:00",
+                },
+              ]),
+          ],
+        ]);
+
+        render(<DraftDetail draftId="draft-1" />);
+
+        const review = await screen.findByTestId("final-review");
+        await waitFor(() => expect(review).toHaveTextContent("income.txt"));
+        expect(review).toHaveTextContent("Asha Devi (from your profile)");
+        expect(review).toHaveTextContent("Rent (entered by you)");
+        expect(review).toHaveTextContent("Confirmed");
+        expect(review).toHaveTextContent(/does not submit this application/);
+        expect(within(review).getByTestId("complete-draft")).toBeInTheDocument();
+      });
+
+      it("marks what is missing and does not offer Finish", async () => {
+        mockApi([
+          [
+            DRAFT_URL,
+            () =>
+              jsonResponse(
+                draftRecord({
+                  values: {},
+                  validation: [
+                    ISSUE("field_required", { field_id: "applicant_name" }),
+                    ISSUE("field_required", { field_id: "purpose" }),
+                  ],
+                }),
+              ),
+          ],
+          NO_DOCS,
+        ]);
+
+        render(<DraftDetail draftId="draft-1" />);
+
+        const review = await screen.findByTestId("final-review");
+        expect(review).toHaveTextContent("Missing (required)");
+        expect(review).toHaveTextContent("No document attached (required)");
+        expect(screen.getByTestId("draft-not-ready")).toHaveTextContent(
+          "Not ready to finish: 2 things need fixing",
+        );
+        expect(screen.queryByTestId("complete-draft")).not.toBeInTheDocument();
+      });
+
+      it("does not ask the server for a preview while problems remain", async () => {
+        mockApi([
+          [
+            DRAFT_URL,
+            () =>
+              jsonResponse(
+                draftRecord({
+                  validation: [ISSUE("field_required", { field_id: "purpose" })],
+                }),
+              ),
+          ],
+          NO_DOCS,
+        ]);
+
+        render(<DraftDetail draftId="draft-1" />);
+        fireEvent.click(await screen.findByRole("button", { name: "Preview final draft" }));
+
+        expect(await screen.findByTestId("draft-error")).toHaveTextContent(
+          "1 thing needs fixing before this draft can be previewed or finished",
+        );
+        expect(calls().some((line) => line.endsWith("/export"))).toBe(false);
+        expect(screen.getByTestId("draft-feedback")).toHaveFocus();
+      });
+
+      it("explains a 409 from the server when the draft changed under it", async () => {
+        mockApi([
+          [DRAFT_URL, () => jsonResponse(draftRecord())],
+          NO_DOCS,
+          [`${DRAFT_URL}/export`, () => jsonResponse({ detail: "Draft has unresolved issues" }, 409)],
+        ]);
+
+        render(<DraftDetail draftId="draft-1" />);
+        fireEvent.click(await screen.findByRole("button", { name: "Preview final draft" }));
+
+        expect(await screen.findByTestId("draft-error")).toHaveTextContent(
+          /Some required information is missing or needs fixing/,
+        );
+      });
     });
   });
 });
