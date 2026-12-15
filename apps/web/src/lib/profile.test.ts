@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { formatProfileValue, type ProfileValue } from "./profile";
+import { formatProfileValue, rejectValue, type ProfileValue } from "./profile";
 
 const STORED_GENDER: ProfileValue = {
   id: "v1",
@@ -34,5 +34,20 @@ describe("formatProfileValue", () => {
       "Female",
     );
     expect(STORED_GENDER.value).toBe("female");
+  });
+});
+
+describe("rejectValue", () => {
+  it("posts to the reject route and accepts the empty 204 reply", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await expect(rejectValue("v9")).resolves.toBeUndefined();
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toMatch(/\/api\/v1\/profile\/values\/v9\/reject$/);
+      expect(init.method).toBe("POST");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

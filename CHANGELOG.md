@@ -49,6 +49,21 @@ they change something a user, an operator or a reviewer would notice
   dates (#254).
 - The access log keeps working under the redaction filter, and a failed account or
   document erasure is logged (#238, #239).
+- The Profile page is clearer to review. Each value shows its source document
+  and line, its confidence in words, and any earlier value; a summary counts what
+  needs review, needs a re-check or is confirmed; and the page lists fields not
+  yet in the profile. It states that only confirmed values pre-fill drafts, and
+  only while profile storage is allowed (the consent page says the same when
+  storage is off). A value that needs review can be confirmed, corrected or
+  rejected (through the existing reject endpoint); a value whose source document
+  was deleted explains why, is never used by drafts, and offers "Re-check and
+  save". The correction form has a visible label, validation messages, Cancel and
+  Escape, and moves focus predictably; each action reports its result, and a
+  failed one names the cause and the next step (session ended, profile storage or
+  document processing off, value changed elsewhere, network down). A profile that
+  cannot be loaded shows an error with Try again instead of the consent gate. Web
+  app only: no new endpoints, and no change to consent, retention or what is
+  stored.
 
 ### Operations and tooling
 

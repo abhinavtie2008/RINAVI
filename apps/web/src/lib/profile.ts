@@ -51,6 +51,17 @@ export function correctValue(id: string, value: string): Promise<ProfileValue> {
   });
 }
 
+/**
+ * Rejects a value that was read from a document and is wrong. The API only
+ * allows this for values that are not yet confirmed; a confirmed value is the
+ * citizen's own and is removed with `deleteProfileValue` instead.
+ */
+export function rejectValue(id: string): Promise<void> {
+  return apiFetch<void>(`/api/v1/profile/values/${id}/reject`, {
+    method: "POST",
+  });
+}
+
 export function deleteAllProfileValues(): Promise<void> {
   return apiFetch<void>("/api/v1/profile/values", { method: "DELETE" });
 }
