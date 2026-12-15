@@ -41,6 +41,18 @@ they change something a user, an operator or a reviewer would notice
   extracted fields from its earlier read (they are kept and replaced on the next
   successful read).
 - A draft refresh adopts a value the profile now confirms exactly (#248).
+- The application draft page is clearer to review and finish. Every field says
+  whether its value is from your profile or entered by you, states its required
+  status and date/number format up front, and ties its error to the field. A
+  progress panel and a linked list of what is left jump straight to each problem;
+  typed but unsaved text is flagged (Enter saves a field, Save all changes saves
+  every one, and the browser warns before the tab closes). The page explains why a
+  field was or was not pre-filled (profile storage off, or the profile value not
+  yet confirmed) and, when a value cannot be checked against the profile, offers
+  "Use profile value" or "Clear and enter it myself" through the existing field
+  endpoints. A final review lists every value with its source, the evidence and the
+  declaration before Finish. Web app only: no endpoint, consent or validation-rule
+  changes.
 - Passkeys: audit by credential row id and a 64-bit sign counter, for PostgreSQL
   (#249).
 - The catalog loader validates form field types strictly, and the services page
