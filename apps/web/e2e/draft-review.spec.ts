@@ -185,3 +185,87 @@ test("a draft filled from the profile can still be finished after profile storag
   );
   await expect(page.locator("#row-applicant_name")).toContainText("Entered by you");
 });
+
+// A citizen can use their own value instead of one filled from the profile.
+// The choice is explicit, is named in the final review and the export, survives
+// a refresh from the profile, and can be undone.
+test("a citizen can use their own value instead of a profile-filled one", async ({
+  page,
+}) => {
+  await signIn(page, `e2e-draft-override-${Date.now()}@example.com`);
+  await uploadDocuments(page, [
+    { name: "income.pdf", buffer: makeTextPdf(INCOME_LINES) },
+  ]);
+  await promoteAndConfirmProfile(page);
+  await openNewDraft(page);
+  await expect(page).toHaveURL(/\/applications\/[^/]+$/);
+
+  const input = page.locator("#field-applicant_name");
+  await expect(input).toHaveValue("Asha Devi");
+  await expect(input).toBeDisabled();
+  await expectNoAxeViolations(page, "profile-filled draft with override offered");
+
+  // Unlock it. Nothing is saved until the citizen saves.
+  await page
+    .getByRole("button", { name: "Use my own value instead: Applicant name" })
+    .click();
+  await expect(input).toBeEnabled();
+  await expect(input).toBeFocused();
+  await expectNoAxeViolations(page, "override being typed");
+
+  // The same value as the profile is refused with a reason.
+  await page.getByRole("button", { name: "Save Applicant name" }).click();
+  await expect(page.getByTestId("draft-error")).toContainText(
+    "same as your profile value",
+  );
+
+  // Cancel puts it back.
+  await page.getByRole("button", { name: "Cancel: Applicant name" }).click();
+  await expect(input).toBeDisabled();
+  await expect(input).toHaveValue("Asha Devi");
+
+  // Keep an own value.
+  await page
+    .getByRole("button", { name: "Use my own value instead: Applicant name" })
+    .click();
+  await input.fill("Asha D. Devi");
+  await input.press("Enter");
+  await expect(page.getByTestId("draft-notice")).toContainText(
+    "Applicant name saved with your own value instead of your profile's.",
+  );
+  await expect(page.locator("#row-applicant_name")).toContainText(
+    "Entered by you, instead of your profile",
+  );
+  await expect(page.locator("#row-applicant_name")).toContainText(
+    'Your confirmed profile says "Asha Devi"',
+  );
+  await expect(page.getByTestId("draft-issues")).not.toContainText(
+    "Applicant name",
+  );
+  await expect(page.getByTestId("final-review")).toContainText(
+    "Asha D. Devi (entered by you, instead of your profile)",
+  );
+  await expectNoAxeViolations(page, "own value kept");
+
+  // Refresh from the profile does not take it back.
+  await page.getByRole("button", { name: "Refresh from profile" }).first().click();
+  await expect(page.getByTestId("draft-notice")).toContainText("Refreshed");
+  await expect(input).toHaveValue("Asha D. Devi");
+
+  // It is saved on the server, not only on this page.
+  await page.reload();
+  await expect(input).toHaveValue("Asha D. Devi");
+
+  // Going back to the profile value.
+  await page
+    .getByRole("button", { name: "Use profile value: Applicant name" })
+    .click();
+  await expect(page.getByTestId("draft-notice")).toContainText(
+    "Applicant name now uses your confirmed profile value.",
+  );
+  await expect(input).toHaveValue("Asha Devi");
+  await expect(input).toBeDisabled();
+  await expect(page.locator("#row-applicant_name")).toContainText(
+    "From your profile",
+  );
+});

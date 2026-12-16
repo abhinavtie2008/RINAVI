@@ -92,6 +92,9 @@ export function DraftDetail({ draftId }: { draftId: string }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [drafting, setDrafting] = useState<Record<string, string>>({});
+  // Profile-filled fields the citizen has unlocked to type their own value.
+  // Nothing changes on the server until they save.
+  const [overriding, setOverriding] = useState<Record<string, boolean>>({});
   const [linkPicks, setLinkPicks] = useState<Record<string, string>>({});
   const [suggestedLinks, setSuggestedLinks] = useState<SuggestedLink[]>([]);
   const [exportText, setExportText] = useState<string | null>(null);
@@ -192,9 +195,14 @@ export function DraftDetail({ draftId }: { draftId: string }) {
     return current.template_snapshot.fields
       .filter((field) => {
         const typed = drafting[field.id];
+        // A profile-filled field is locked unless the citizen chose to use
+        // their own value instead.
+        const editable =
+          current.values[field.id]?.origin !== "profile" ||
+          overriding[field.id] === true;
         return (
           typed !== undefined &&
-          current.values[field.id]?.origin !== "profile" &&
+          editable &&
           typed !== (current.values[field.id]?.value ?? "")
         );
       })
@@ -208,7 +216,12 @@ export function DraftDetail({ draftId }: { draftId: string }) {
     const savedIds: string[] = [];
     for (const fieldId of dirtyFieldIds(current)) {
       try {
-        latest = await updateField(latest.id, fieldId, drafting[fieldId]);
+        latest = await updateField(
+          latest.id,
+          fieldId,
+          drafting[fieldId],
+          overriding[fieldId] === true,
+        );
         savedIds.push(fieldId);
       } catch {
         const label =
@@ -233,6 +246,13 @@ export function DraftDetail({ draftId }: { draftId: string }) {
 
   function clearDrafting(fieldIds: string[]) {
     setDrafting((existing) => {
+      const next = { ...existing };
+      for (const fieldId of fieldIds) {
+        delete next[fieldId];
+      }
+      return next;
+    });
+    setOverriding((existing) => {
       const next = { ...existing };
       for (const fieldId of fieldIds) {
         delete next[fieldId];
@@ -271,14 +291,39 @@ export function DraftDetail({ draftId }: { draftId: string }) {
     );
   }
 
-  async function handleSave(fieldId: string) {
+  /**
+   * Saves one field. `keepOwn` marks the value as the citizen's deliberate
+   * choice over a confirmed profile value; it is sent only for an unlocked
+   * profile field or from "Keep my value", never for an ordinary save.
+   */
+  async function handleSave(fieldId: string, keepOwn = false) {
     if (draft === null) {
       return;
     }
     const label = labelOf(fieldId);
+    const override = keepOwn || overriding[fieldId] === true;
+    const value = drafting[fieldId] ?? draft.values[fieldId]?.value ?? "";
+    if (override) {
+      const field = draft.template_snapshot.fields.find(
+        (candidate) => candidate.id === fieldId,
+      );
+      const profile =
+        field?.binding != null
+          ? profileStateFor(field.binding, profileValues)
+          : null;
+      if (
+        profile?.kind === "confirmed" &&
+        value.trim() === profile.value.trim()
+      ) {
+        setNotice(null);
+        setError(
+          `That is the same as your profile value for ${label}. Type a different value, or choose Cancel to keep using your profile.`,
+        );
+        return;
+      }
+    }
     await run("save", label, async () => {
-      const value = drafting[fieldId] ?? draft.values[fieldId]?.value ?? "";
-      const updated = await updateField(draft.id, fieldId, value);
+      const updated = await updateField(draft.id, fieldId, value, override);
       applyDraft(updated);
       clearDrafting([fieldId]);
       const stillOpen = updated.validation.some(
@@ -290,10 +335,25 @@ export function DraftDetail({ draftId }: { draftId: string }) {
         setNotice(
           `${label} saved, but it still needs fixing. See the message under the field.`,
         );
+      } else if (override) {
+        setNotice(`${label} saved with your own value instead of your profile's.`);
       } else {
         setNotice(`${label} saved.`);
       }
     });
+  }
+
+  function startOverride(fieldId: string, current: string) {
+    setError(null);
+    setNotice(null);
+    setOverriding((existing) => ({ ...existing, [fieldId]: true }));
+    setDrafting((existing) => ({ ...existing, [fieldId]: current }));
+    setFocusRequest({ kind: "field", id: fieldId });
+  }
+
+  function cancelOverride(fieldId: string) {
+    clearDrafting([fieldId]);
+    setError(null);
   }
 
   async function handleSaveAll() {
@@ -318,15 +378,14 @@ export function DraftDetail({ draftId }: { draftId: string }) {
       applyDraft(refreshed);
       // Only text typed into a field that now comes from the profile is
       // replaced; edits to the other fields are not thrown away.
-      setDrafting((existing) => {
-        const next = { ...existing };
-        for (const fieldId of Object.keys(next)) {
-          if (refreshed.values[fieldId]?.origin === "profile") {
-            delete next[fieldId];
-          }
-        }
-        return next;
-      });
+      // A field the citizen unlocked to type their own value keeps what they
+      // are typing; Refresh must not throw that away.
+      const nowFromProfile = Object.keys(refreshed.values).filter(
+        (fieldId) =>
+          refreshed.values[fieldId]?.origin === "profile" &&
+          overriding[fieldId] !== true,
+      );
+      clearDrafting(nowFromProfile);
       setNotice(refreshSummary(draft, refreshed, profileAllowed));
     });
   }
@@ -729,14 +788,17 @@ export function DraftDetail({ draftId }: { draftId: string }) {
           </h2>
           <p className="text-xs text-neutral-600">
             Fields marked * are required. Each field says where its value came
-            from. Values from your profile are locked here; change them on the
-            Profile page.
+            from. Values from your profile are locked here. You can use your own
+            value instead, or change them on the Profile page.
           </p>
         </div>
         {snapshot.fields.map((field) => {
           const entry = draft.values[field.id];
           const source = fieldSource(entry);
-          const fromProfile = source === "profile";
+          const isOverriding = overriding[field.id] === true;
+          // Locked while it comes from the profile, unless the citizen chose
+          // to use their own value instead.
+          const locked = source === "profile" && !isOverriding;
           const value = drafting[field.id] ?? entry?.value ?? "";
           const unsaved = dirtyIds.includes(field.id);
           const fieldIssues = draft.validation.filter(
@@ -777,7 +839,7 @@ export function DraftDetail({ draftId }: { draftId: string }) {
               <form
                 onSubmit={(event: FormEvent) => {
                   event.preventDefault();
-                  if (!fromProfile) {
+                  if (!locked) {
                     void handleSave(field.id);
                   }
                 }}
@@ -786,7 +848,7 @@ export function DraftDetail({ draftId }: { draftId: string }) {
                 <input
                   id={`field-${field.id}`}
                   value={value}
-                  disabled={fromProfile || busy}
+                  disabled={locked || busy}
                   aria-required={field.required ? true : undefined}
                   aria-invalid={fieldIssues.length > 0 ? true : undefined}
                   aria-describedby={describedBy}
@@ -798,7 +860,7 @@ export function DraftDetail({ draftId }: { draftId: string }) {
                   }
                   className="min-w-0 flex-1 rounded border border-neutral-300 px-2 py-1"
                 />
-                {fromProfile ? null : (
+                {locked ? null : (
                   <button
                     type="submit"
                     aria-label={`Save ${field.label}`}
@@ -808,11 +870,35 @@ export function DraftDetail({ draftId }: { draftId: string }) {
                     Save
                   </button>
                 )}
+                {isOverriding ? (
+                  <button
+                    type="button"
+                    onClick={() => cancelOverride(field.id)}
+                    disabled={busy}
+                    aria-label={`Cancel: ${field.label}`}
+                    className={BUTTON}
+                  >
+                    Cancel
+                  </button>
+                ) : null}
               </form>
               <p id={`source-${field.id}`} className="text-xs text-neutral-600">
-                {sourceLabel(source)}
+                {isOverriding
+                  ? "Entering your own value instead of your profile's"
+                  : sourceLabel(source)}
                 {unsaved ? " · not saved yet" : ""}
               </p>
+              {locked && profileAllowed === true ? (
+                <button
+                  type="button"
+                  onClick={() => startOverride(field.id, value)}
+                  disabled={busy}
+                  aria-label={`Use my own value instead: ${field.label}`}
+                  className={`${BUTTON} self-start`}
+                >
+                  Use my own value instead
+                </button>
+              ) : null}
               {hint ? (
                 <p id={`hint-${field.id}`} className="text-xs text-neutral-600">
                   {hint}
@@ -832,7 +918,9 @@ export function DraftDetail({ draftId }: { draftId: string }) {
                   {fieldIssueMessage(issue, field)}
                 </p>
               ))}
-              {conflictsWithProfile && confirmedProfile && !unsaved ? (
+              {(conflictsWithProfile || source === "override") &&
+              confirmedProfile &&
+              !unsaved ? (
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <button
                     type="button"
@@ -845,6 +933,23 @@ export function DraftDetail({ draftId }: { draftId: string }) {
                   </button>
                   <span className="text-xs text-neutral-600">
                     Replaces what you entered with &quot;{confirmedProfile.value}&quot;.
+                  </span>
+                </div>
+              ) : null}
+              {conflictsWithProfile && confirmedProfile ? (
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <button
+                    type="button"
+                    onClick={() => void handleSave(field.id, true)}
+                    disabled={busy}
+                    aria-label={`Keep my value: ${field.label}`}
+                    className={BUTTON}
+                  >
+                    Keep my value
+                  </button>
+                  <span className="text-xs text-neutral-600">
+                    Uses what you entered and marks it as yours, not your
+                    profile&apos;s.
                   </span>
                 </div>
               ) : null}

@@ -110,6 +110,35 @@ def test_citizen_value_on_bound_field_is_flagged() -> None:
     )
 
 
+def test_deliberate_override_of_a_profile_bound_field_is_not_flagged() -> None:
+    values = {
+        "applicant_name": {
+            "value": "Asha D. Sharma",
+            "origin": "citizen",
+            "overrides_profile": True,
+        }
+    }
+    issues = validate_draft(SNAPSHOT, values, True, {}, {}, {"full_name": "Asha Devi"})
+    assert not any(i["field_id"] == "applicant_name" for i in issues)
+
+
+def test_override_is_still_checked_for_format_and_emptiness() -> None:
+    values = {
+        "annual_income": {
+            "value": "1,20,000",
+            "origin": "citizen",
+            "overrides_profile": True,
+        }
+    }
+    issues = validate_draft(
+        SNAPSHOT, values, True, {}, {}, {"annual_income": "120000"}
+    )
+    assert any(
+        i["code"] == "field_format_invalid" and i["field_id"] == "annual_income"
+        for i in issues
+    )
+
+
 def test_diverged_profile_value_is_flagged() -> None:
     values = {"applicant_name": {"value": "Asha Devi", "origin": "profile"}}
     issues = validate_draft(

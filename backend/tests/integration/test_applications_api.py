@@ -390,3 +390,60 @@ async def test_oversized_group_id_is_rejected_with_422() -> None:
             json={"group_id": "x" * 81},
         )
         assert response.status_code == 422
+
+
+async def test_citizen_can_override_a_profile_value_in_a_draft() -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        await allow(client, "documents.processing")
+        await allow(client, "profile.storage")
+        await allow(client, "applications.preparation")
+        income_id = await upload(client, INCOME_TEXT, "income.txt")
+        await promote_and_confirm(client, income_id)
+        draft = (
+            await client.post(
+                f"{API}/applications/drafts",
+                json={"service_slug": "delhi-income-certificate"},
+            )
+        ).json()
+        url = f"{API}/applications/drafts/{draft['id']}"
+
+        # Typing a different value is still refused as unlinked ...
+        plain = await client.put(
+            f"{url}/fields/applicant_name", json={"value": "Asha D. Sharma"}
+        )
+        assert plain.status_code == 200
+        assert plain.json()["values"]["applicant_name"].get("overrides_profile") is False
+        assert any(
+            i["code"] == "value_not_source_linked" and i["field_id"] == "applicant_name"
+            for i in plain.json()["validation"]
+        )
+
+        # ... until the citizen says it is deliberate.
+        chosen = await client.put(
+            f"{url}/fields/applicant_name",
+            json={"value": "Asha D. Sharma", "override_profile": True},
+        )
+        assert chosen.status_code == 200
+        entry = chosen.json()["values"]["applicant_name"]
+        assert entry == {
+            "value": "Asha D. Sharma",
+            "origin": "citizen",
+            "overrides_profile": True,
+        }
+        assert not any(
+            i["field_id"] == "applicant_name" for i in chosen.json()["validation"]
+        )
+
+        # Refresh from profile leaves the citizen's own value alone.
+        refreshed = await client.post(f"{url}/refresh")
+        assert refreshed.json()["values"]["applicant_name"]["value"] == "Asha D. Sharma"
+
+        # Clearing it and refreshing takes the profile value again.
+        await client.put(f"{url}/fields/applicant_name", json={"value": ""})
+        again = await client.post(f"{url}/refresh")
+        assert again.json()["values"]["applicant_name"] == {
+            "value": "Asha Devi",
+            "origin": "profile",
+            "overrides_profile": False,
+        }

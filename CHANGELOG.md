@@ -53,6 +53,16 @@ they change something a user, an operator or a reviewer would notice
   endpoints. A final review lists every value with its source, the evidence and the
   declaration before Finish. Web app only: no endpoint, consent or validation-rule
   changes.
+- A citizen can use their own value instead of a profile-filled one inside a
+  draft. "Use my own value instead" unlocks the field; saving sends an explicit
+  `override_profile` flag on the existing field endpoint, and a value that differs
+  from a confirmed profile value can be kept with "Keep my value". An override
+  must differ from the profile value, is still format-checked, is not sticky
+  (ordinary typing keeps the source-linked check), survives Refresh from profile,
+  and can be undone with "Use profile value". The export and the locker packet say
+  "entered by you, instead of your profile". The profile, consent, audit trail and
+  retention are unchanged; this relaxes the draft's "bound values stay
+  source-linked" rule only for a choice the citizen makes.
 - Passkeys: audit by credential row id and a 64-bit sign counter, for PostgreSQL
   (#249).
 - The catalog loader validates form field types strictly, and the services page

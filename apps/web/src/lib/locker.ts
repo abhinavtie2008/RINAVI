@@ -19,7 +19,13 @@ export type CaseEvent = {
 };
 
 export type PacketSnapshot = {
-  fields: { id: string; label: string; value: string; origin: string }[];
+  fields: {
+    id: string;
+    label: string;
+    value: string;
+    origin: string;
+    overrides_profile?: boolean;
+  }[];
   evidence: {
     group_id: string;
     group_label: string;

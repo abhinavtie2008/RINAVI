@@ -2,7 +2,13 @@ import { apiFetch } from "./api";
 
 export const APPLICATIONS_PURPOSE = "applications.preparation";
 
-export type DraftValue = { value: string; origin: "profile" | "citizen" };
+export type DraftValue = {
+  value: string;
+  origin: "profile" | "citizen";
+  // True when the citizen deliberately kept their own value over a confirmed
+  // profile value. Absent on older drafts.
+  overrides_profile?: boolean;
+};
 export type ValidationIssue = {
   code: string;
   field_id: string | null;
@@ -62,10 +68,16 @@ export function updateField(
   id: string,
   fieldId: string,
   value: string,
+  overrideProfile = false,
 ): Promise<Draft> {
+  // The flag is sent only when the citizen chose it, so an ordinary save keeps
+  // the strict source-linked check.
+  const body = overrideProfile
+    ? { value, override_profile: true }
+    : { value };
   return apiFetch<Draft>(
     `/api/v1/applications/drafts/${id}/fields/${fieldId}`,
-    { method: "PUT", body: JSON.stringify({ value }) },
+    { method: "PUT", body: JSON.stringify(body) },
   );
 }
 
