@@ -1,5 +1,10 @@
 import { ApiError } from "./api";
-import type { Draft, DraftValue, ValidationIssue } from "./applications";
+import type {
+  Advisory,
+  Draft,
+  DraftValue,
+  ValidationIssue,
+} from "./applications";
 import type { ProfileValue } from "./profile";
 
 type Field = Draft["template_snapshot"]["fields"][number];
@@ -77,6 +82,8 @@ export function issueSummary(
         return `${label} differs from your confirmed profile value.`;
       case "value_diverges_from_profile":
         return `${label} no longer matches your confirmed profile.`;
+      case "date_in_future":
+        return `${label} is in the future.`;
       default:
         return `${label} needs attention.`;
     }
@@ -92,6 +99,16 @@ export function issueSummary(
   return issue.code === "declaration_missing"
     ? "The declaration is not confirmed."
     : issue.message;
+}
+
+/** One line for the list of things worth a second look. */
+export function advisorySummary(advisory: Advisory, draft: Draft): string {
+  const label =
+    draft.template_snapshot.fields.find((field) => field.id === advisory.field_id)
+      ?.label ?? "A field";
+  return advisory.code === "name_differs_from_profile"
+    ? `${label} differs from your confirmed profile name.`
+    : `${label} is worth checking.`;
 }
 
 export type Progress = {

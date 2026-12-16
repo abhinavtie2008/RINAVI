@@ -75,6 +75,13 @@ test("a citizen sees the source of every value and what is left to do", async ({
     "not in the expected form",
   );
   await expect(dob).toHaveAttribute("aria-invalid", "true");
+  // A real date that cannot be a date of birth is explained too.
+  await dob.fill("2999-01-01");
+  await dob.press("Enter");
+  await expect(page.locator("#row-date_of_birth")).toContainText(
+    "This date of birth is in the future",
+  );
+  await expect(issues).toContainText("Date of birth is in the future.");
   await dob.fill("1994-03-12");
   await dob.press("Enter");
   await expect(page.getByTestId("draft-notice")).toContainText(
@@ -242,6 +249,18 @@ test("a citizen can use their own value instead of a profile-filled one", async 
   await expect(page.getByTestId("draft-issues")).not.toContainText(
     "Applicant name",
   );
+  // The name differs from the profile's, so the official page's reminder is
+  // shown, with its source. It does not count as something to fix.
+  await expect(page.getByTestId("field-advisory")).toContainText(
+    "Worth checking",
+  );
+  await expect(page.getByTestId("field-advisory")).toContainText(
+    "should match the name on the Aadhaar card",
+  );
+  await expect(page.getByTestId("draft-advisories")).toContainText(
+    "Worth a second look (1)",
+  );
+  await expectNoAxeViolations(page, "advisory shown");
   await expect(page.getByTestId("final-review")).toContainText(
     "Asha D. Devi (entered by you, instead of your profile)",
   );
@@ -268,4 +287,5 @@ test("a citizen can use their own value instead of a profile-filled one", async 
   await expect(page.locator("#row-applicant_name")).toContainText(
     "From your profile",
   );
+  await expect(page.getByTestId("field-advisory")).toHaveCount(0);
 });

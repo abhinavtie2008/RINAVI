@@ -18,6 +18,7 @@ import {
 } from "@/lib/applications";
 import {
   computeProgress,
+  advisorySummary,
   describeDraftFailure,
   fieldIssueMessage,
   fieldSource,
@@ -739,6 +740,40 @@ export function DraftDetail({ draftId }: { draftId: string }) {
         </section>
       ) : null}
 
+      {draft.advisories.length > 0 ? (
+        <section
+          data-testid="draft-advisories"
+          aria-labelledby="advisories-heading"
+          className="flex flex-col gap-2 rounded border border-amber-300 p-4 text-sm"
+        >
+          <h2 id="advisories-heading" className="font-medium">
+            Worth a second look ({draft.advisories.length})
+          </h2>
+          <p className="text-xs text-neutral-700">
+            These do not stop you from finishing. They are reminders from
+            official pages, not decisions about your application.
+          </p>
+          <ul className="flex list-disc flex-col gap-1 pl-5">
+            {draft.advisories.map((advisory, index) => (
+              <li key={`${advisory.code}-${advisory.field_id ?? "draft"}-${index}`}>
+                <a
+                  href={`#field-${advisory.field_id ?? ""}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (advisory.field_id) {
+                      jumpTo({ field: advisory.field_id });
+                    }
+                  }}
+                  className="inline-block py-1 underline"
+                >
+                  {advisorySummary(advisory, draft)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {suggestedLinks.length > 0 ? (
         <section
           data-testid="suggested-evidence"
@@ -817,11 +852,15 @@ export function DraftDetail({ draftId }: { draftId: string }) {
           const conflictsWithProfile = fieldIssues.some(
             (issue) => issue.code === "value_not_source_linked",
           );
+          const fieldAdvisories = draft.advisories.filter(
+            (advisory) => advisory.field_id === field.id,
+          );
           const describedBy = [
             hint ? `hint-${field.id}` : null,
             `source-${field.id}`,
             note ? `note-${field.id}` : null,
             ...fieldIssues.map((_, index) => `issue-${field.id}-${index}`),
+            ...fieldAdvisories.map((_, index) => `advisory-${field.id}-${index}`),
           ]
             .filter(Boolean)
             .join(" ");
@@ -916,6 +955,25 @@ export function DraftDetail({ draftId }: { draftId: string }) {
                   className="text-sm text-red-700"
                 >
                   {fieldIssueMessage(issue, field)}
+                </p>
+              ))}
+              {fieldAdvisories.map((advisory, index) => (
+                <p
+                  key={`${advisory.code}-${index}`}
+                  id={`advisory-${field.id}-${index}`}
+                  data-testid="field-advisory"
+                  className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-sm text-amber-950"
+                >
+                  <span className="font-medium">Worth checking: </span>
+                  {advisory.message}{" "}
+                  <a
+                    href={advisory.source_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block py-1 underline"
+                  >
+                    {advisory.source_title} (official page, opens in a new tab)
+                  </a>
                 </p>
               ))}
               {(conflictsWithProfile || source === "override") &&

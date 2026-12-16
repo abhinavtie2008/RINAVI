@@ -16,6 +16,15 @@ export type ValidationIssue = {
   document_id: string | null;
   message: string;
 };
+// A non-blocking note tied to an official source. It never stops a finish.
+export type Advisory = {
+  code: string;
+  field_id: string | null;
+  message: string;
+  source_title: string;
+  source_url: string;
+  checked_on: string;
+};
 export type Draft = {
   id: string;
   service_slug: string;
@@ -45,6 +54,7 @@ export type Draft = {
   document_links: Record<string, string[]>;
   declaration_confirmed: boolean;
   validation: ValidationIssue[];
+  advisories: Advisory[];
   created_at: string;
   updated_at: string;
 };

@@ -63,6 +63,18 @@ they change something a user, an operator or a reviewer would notice
   "entered by you, instead of your profile". The profile, consent, audit trail and
   retention are unchanged; this relaxes the draft's "bound values stay
   source-linked" rule only for a choice the citizen makes.
+- Draft validation for the Delhi Income Certificate is now backed by a written
+  evidence register (`docs/services/delhi-income-certificate-validation.md`). Two
+  checks were built: a date of birth in the future is a hard error
+  (`date_in_future`, a calendar fact with a day of clock slack), and a name the
+  citizen kept instead of the profile's, when it differs, shows a non-blocking
+  "worth checking" note citing the Revenue Department page that says the
+  applicant name should match the Aadhaar card. Advisories come back in a new
+  `advisories` list on the draft, never block finishing, and are not stored. Other
+  candidates (income units, income-evidence requirement, permanent-address proof,
+  upload size, age and income limits) are documented as not built because the
+  official pages are silent, conflicting or about a different certificate. No
+  change to the pack, consent, retention or the audit trail.
 - Passkeys: audit by credential row id and a 64-bit sign counter, for PostgreSQL
   (#249).
 - The catalog loader validates form field types strictly, and the services page

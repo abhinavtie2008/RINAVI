@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "./api";
 import type { Draft, ValidationIssue } from "./applications";
 import {
+  advisorySummary,
   computeProgress,
   describeDraftFailure,
   fieldIssueMessage,
@@ -77,6 +78,34 @@ describe("hints and messages", () => {
       /not in the expected form\. Use the form YYYY-MM-DD/,
     );
     expect(fieldIssueMessage(issue("field_required"), field)).toBe("API message.");
+  });
+
+  it("says a date of birth in the future is in the future", () => {
+    const draft = draftRecord();
+    expect(
+      issueSummary(
+        issue("date_in_future", { field_id: "applicant_name" }),
+        draft,
+      ),
+    ).toBe("Applicant name is in the future.");
+  });
+
+  it("writes an advisory as a line that reads alone", () => {
+    const draft = draftRecord();
+    const advisory = {
+      code: "name_differs_from_profile",
+      field_id: "applicant_name",
+      message: "m",
+      source_title: "t",
+      source_url: "https://example.org",
+      checked_on: "2026-12-16",
+    };
+    expect(advisorySummary(advisory, draft)).toBe(
+      "Applicant name differs from your confirmed profile name.",
+    );
+    expect(advisorySummary({ ...advisory, code: "other" }, draft)).toBe(
+      "Applicant name is worth checking.",
+    );
   });
 
   it("writes each issue as a line that reads alone", () => {

@@ -251,3 +251,68 @@ def test_real_calendar_dates_stay_valid() -> None:
             i["code"] == "field_format_invalid" and i["field_id"] == "date_of_birth"
             for i in issues
         ), raw
+
+
+def _dob_draft(value: str, origin: str = "citizen") -> dict[str, dict[str, str]]:
+    return {"date_of_birth": {"value": value, "origin": origin}}
+
+
+def test_a_date_of_birth_in_the_future_is_a_hard_error() -> None:
+    from datetime import date
+
+    today = date(2026, 12, 16)
+    issues = validate_draft(
+        SNAPSHOT, _dob_draft("2030-01-01"), True, {}, {}, {}, today=today
+    )
+    found = [i for i in issues if i["code"] == "date_in_future"]
+    assert [i["field_id"] for i in found] == ["date_of_birth"]
+    assert "future" in found[0]["message"]
+    # One error per field: the format rule does not also fire.
+    assert not any(
+        i["field_id"] == "date_of_birth" and i["code"] != "date_in_future"
+        for i in issues
+    )
+
+
+def test_a_date_of_birth_today_tomorrow_or_in_the_past_is_accepted() -> None:
+    from datetime import date
+
+    today = date(2026, 12, 16)
+    for accepted in ("1994-03-12", "2026-12-16", "2026-12-17"):
+        issues = validate_draft(
+            SNAPSHOT, _dob_draft(accepted), True, {}, {}, {}, today=today
+        )
+        assert not any(i["code"] == "date_in_future" for i in issues), accepted
+    # Two days ahead is beyond the clock slack.
+    issues = validate_draft(
+        SNAPSHOT, _dob_draft("2026-12-18"), True, {}, {}, {}, today=today
+    )
+    assert any(i["code"] == "date_in_future" for i in issues)
+
+
+def test_the_future_date_rule_applies_to_the_date_of_birth_only() -> None:
+    from datetime import date
+
+    snapshot = copy.deepcopy(SNAPSHOT)
+    for field in snapshot["fields"]:
+        if field["id"] == "date_of_birth":
+            field["binding"] = None  # a date that is not a date of birth
+    issues = validate_draft(
+        snapshot, _dob_draft("2030-01-01"), True, {}, {}, {}, today=date(2026, 12, 16)
+    )
+    assert not any(i["code"] == "date_in_future" for i in issues)
+
+
+def test_a_profile_date_of_birth_in_the_future_is_flagged_too() -> None:
+    from datetime import date
+
+    issues = validate_draft(
+        SNAPSHOT,
+        _dob_draft("2030-01-01", origin="profile"),
+        True,
+        {},
+        {},
+        {"date_of_birth": "2030-01-01"},
+        today=date(2026, 12, 16),
+    )
+    assert any(i["code"] == "date_in_future" for i in issues)
