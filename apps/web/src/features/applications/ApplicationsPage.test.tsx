@@ -237,4 +237,98 @@ describe("ApplicationsPage", () => {
     expect(await screen.findByTestId("drafts-load-error")).toBeInTheDocument();
     expect(screen.queryByText("Could not record consent.")).not.toBeInTheDocument();
   });
+
+  describe("draft progress", () => {
+    const issue = (code: string, extra: Record<string, string> = {}) => ({
+      code,
+      field_id: null,
+      group_id: null,
+      document_id: null,
+      message: "API message.",
+      ...extra,
+    });
+
+    function listWith(drafts: ReturnType<typeof draftRecord>[]) {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        ["/api/v1/applications/drafts", () => jsonResponse(drafts)],
+        ["/api/v1/catalog/services", () => jsonResponse([SERVICE])],
+      ]);
+    }
+
+    it("shows how far a draft is and what to do next", async () => {
+      listWith([
+        draftRecord({
+          validation: [
+            issue("field_required", { field_id: "purpose" }),
+            issue("checklist_requirement_unmet", { group_id: "income_evidence" }),
+            issue("declaration_missing"),
+          ],
+        }),
+      ]);
+
+      render(<ApplicationsPage />);
+
+      const row = await screen.findByTestId("draft-row");
+      expect(screen.getByTestId("draft-status")).toHaveTextContent(
+        "In progress: 1 of 4 parts done",
+      );
+      expect(row).toHaveTextContent(
+        "Details 1 of 2 · Evidence 0 of 1 · Declaration not confirmed",
+      );
+      expect(screen.getByTestId("draft-next")).toHaveTextContent(
+        "Next: Purpose of certificate is required.",
+      );
+      const bar = screen.getByRole("progressbar", {
+        name: /In progress: 1 of 4 parts done/,
+      });
+      expect(bar).toHaveAttribute("value", "1");
+      expect(bar).toHaveAttribute("max", "4");
+      expect(row).toHaveTextContent("Pack 1.0.0 · Last saved 2026-11-12");
+      // One link per row: the draft's own.
+      expect(
+        screen.getAllByRole("link", { name: "Income Certificate (Delhi)" }),
+      ).toHaveLength(1);
+      expect(
+        screen.getByRole("link", { name: "Income Certificate (Delhi)" }),
+      ).toHaveAccessibleDescription(
+        /In progress: 1 of 4 parts done/,
+      );
+    });
+
+    it("says a complete draft is ready to finish and has nothing next", async () => {
+      listWith([draftRecord({ declaration_confirmed: true })]);
+
+      render(<ApplicationsPage />);
+
+      expect(await screen.findByTestId("draft-status")).toHaveTextContent(
+        "Ready to finish",
+      );
+      expect(screen.queryByTestId("draft-next")).not.toBeInTheDocument();
+    });
+
+    it("says a draft with nothing entered has not been started", async () => {
+      listWith([
+        draftRecord({
+          values: {},
+          validation: [
+            issue("field_required", { field_id: "applicant_name" }),
+            issue("field_required", { field_id: "purpose" }),
+            issue("checklist_requirement_unmet", { group_id: "income_evidence" }),
+            issue("declaration_missing"),
+          ],
+        }),
+      ]);
+
+      render(<ApplicationsPage />);
+
+      expect(await screen.findByTestId("draft-status")).toHaveTextContent(
+        "Not started",
+      );
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+      expect(screen.getByTestId("draft-next")).toHaveTextContent(
+        "Next: Applicant name is required.",
+      );
+    });
+  });
 });

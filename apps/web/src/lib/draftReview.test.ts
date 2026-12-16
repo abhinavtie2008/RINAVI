@@ -13,6 +13,7 @@ import {
   profileStateFor,
   refreshSummary,
   sourceLabel,
+  summarizeDraftForList,
 } from "./draftReview";
 import type { ProfileValue } from "./profile";
 import { draftRecord } from "@/features/applications/draftFixtures";
@@ -207,5 +208,56 @@ describe("describeDraftFailure", () => {
         "finish",
       ),
     ).toBe("Allow case tracking on the Consent page, then finish the draft.");
+  });
+});
+
+describe("summarizeDraftForList", () => {
+  it("counts parts done across details, evidence and declaration", () => {
+    const summary = summarizeDraftForList(
+      draftRecord({
+        validation: [
+          issue("field_required", { field_id: "purpose" }),
+          issue("declaration_missing"),
+        ],
+      }),
+    );
+    expect(summary).toMatchObject({
+      status: "in_progress",
+      done: 2,
+      total: 4,
+      headline: "In progress: 2 of 4 parts done",
+      next: "Purpose of certificate is required.",
+    });
+  });
+
+  it("is ready only when the API reports no issue", () => {
+    const summary = summarizeDraftForList(
+      draftRecord({ declaration_confirmed: true }),
+    );
+    expect(summary.status).toBe("ready");
+    expect(summary.next).toBeNull();
+    expect(summary.done).toBe(summary.total);
+  });
+
+  it("is not started when nothing has been entered, attached or confirmed", () => {
+    const summary = summarizeDraftForList(
+      draftRecord({
+        values: {},
+        validation: [issue("field_required", { field_id: "purpose" })],
+      }),
+    );
+    expect(summary.status).toBe("not_started");
+    expect(summary.headline).toBe("Not started");
+  });
+
+  it("counts attached evidence as started", () => {
+    const summary = summarizeDraftForList(
+      draftRecord({
+        values: {},
+        document_links: { income_evidence: ["d1"] },
+        validation: [issue("field_required", { field_id: "purpose" })],
+      }),
+    );
+    expect(summary.status).toBe("in_progress");
   });
 });
