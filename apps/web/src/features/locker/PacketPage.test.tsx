@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { caseRecord } from "./caseFixtures";
+import { caseRecord, packetSnapshot } from "./caseFixtures";
 import { PacketPage } from "./PacketPage";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -44,6 +44,36 @@ describe("PacketPage", () => {
     expect(screen.getByText(/I declare the information is true/)).toBeInTheDocument();
     expect(screen.getByText(/Review only/)).toBeInTheDocument();
     expect(screen.getByText(/If the portal is unavailable/)).toBeInTheDocument();
+  });
+
+  it("says when a value was entered instead of the profile's", async () => {
+    mockApi([
+      [
+        "/api/v1/locker/cases/case-1",
+        () =>
+          jsonResponse(
+            caseRecord({
+              packet_snapshot: packetSnapshot({
+                fields: [
+                  {
+                    id: "applicant_name",
+                    label: "Applicant name",
+                    value: "Asha D",
+                    origin: "citizen",
+                    overrides_profile: true,
+                  },
+                ],
+              }),
+            }),
+          ),
+      ],
+    ]);
+
+    render(<PacketPage caseId="case-1" />);
+
+    expect(
+      await screen.findByText("(entered by you, instead of your profile)"),
+    ).toBeInTheDocument();
   });
 
   it("titles the page with the case reference and the packet section", async () => {

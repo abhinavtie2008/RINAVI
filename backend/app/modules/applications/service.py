@@ -163,7 +163,13 @@ async def get_own_draft(
     return result.scalar_one_or_none()
 
 
-def set_field_value(draft: ApplicationDraft, field_id: str, value: str) -> None:
+def set_field_value(
+    draft: ApplicationDraft,
+    field_id: str,
+    value: str,
+    *,
+    override_profile: bool = False,
+) -> None:
     fields = {field["id"]: field for field in draft.template_snapshot["fields"]}
     field = fields.get(field_id)
     if field is None:
@@ -181,7 +187,14 @@ def set_field_value(draft: ApplicationDraft, field_id: str, value: str) -> None:
     if value == "":
         values.pop(field_id, None)
     else:
-        values[field_id] = {"value": value, "origin": "citizen"}
+        entry: dict[str, Any] = {"value": value, "origin": "citizen"}
+        if override_profile and field["binding"] is not None:
+            # The citizen chose their own value over the profile's. Recorded on
+            # the value so the validator does not call it unlinked, and so the
+            # export and the packet can say so. Only a bound field has a
+            # profile value to override; for any other field the flag is moot.
+            entry["overrides_profile"] = True
+        values[field_id] = entry
     draft.values = values
     draft.updated_at = utcnow()
 
@@ -358,7 +371,12 @@ async def build_export(
         entry = draft.values.get(field["id"])
         if entry is None:
             continue
-        source = "profile" if entry["origin"] == "profile" else "entered by you"
+        if entry["origin"] == "profile":
+            source = "profile"
+        elif entry.get("overrides_profile"):
+            source = "entered by you, instead of your profile"
+        else:
+            source = "entered by you"
         lines.append(f"- {field['label']}: {entry['value']} ({source})")
     lines.extend(["", "Evidence"])
     for group in draft.template_snapshot["checklist_groups"]:
@@ -417,6 +435,13 @@ async def build_packet(
                 "label": field["label"],
                 "value": draft.values[field["id"]]["value"],
                 "origin": draft.values[field["id"]]["origin"],
+                # Only present when true, so packets of drafts that never used
+                # an override are byte-for-byte what they were.
+                **(
+                    {"overrides_profile": True}
+                    if draft.values[field["id"]].get("overrides_profile")
+                    else {}
+                ),
             }
             for field in _public_snapshot(draft.template_snapshot)["fields"]
             if field["id"] in draft.values

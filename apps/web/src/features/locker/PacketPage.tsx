@@ -59,7 +59,11 @@ export function PacketPage({ caseId }: { caseId: string }) {
             <li key={field.id}>
               <span className="font-medium">{field.label}:</span> {field.value}{" "}
               <span className="text-neutral-500">
-                ({field.origin === "profile" ? "from your profile" : "entered by you"})
+                ({field.origin === "profile"
+                  ? "from your profile"
+                  : field.overrides_profile
+                    ? "entered by you, instead of your profile"
+                    : "entered by you"})
               </span>
             </li>
           ))}

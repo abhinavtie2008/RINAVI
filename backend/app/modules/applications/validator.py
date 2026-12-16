@@ -95,11 +95,16 @@ def validate_draft(
         binding = field["binding"]
         if binding is None:
             continue
-        if entry["origin"] == "citizen" and binding in profile_confirmed:
+        if (
+            entry["origin"] == "citizen"
+            and binding in profile_confirmed
+            and not entry.get("overrides_profile")
+        ):
             issues.append(
                 _issue(
                     "value_not_source_linked",
-                    "This value comes from your profile. Correct it there, then refresh the draft.",
+                    "This differs from your confirmed profile value. Use the profile value, "
+                    "correct it in your profile, or choose to keep your own value.",
                     field_id=field["id"],
                 )
             )

@@ -4,13 +4,16 @@ import type { ProfileValue } from "./profile";
 
 type Field = Draft["template_snapshot"]["fields"][number];
 
-export type FieldSource = "profile" | "manual" | "empty";
+export type FieldSource = "profile" | "override" | "manual" | "empty";
 
 export function fieldSource(entry: DraftValue | undefined): FieldSource {
   if (entry === undefined || entry.value.trim() === "") {
     return "empty";
   }
-  return entry.origin === "profile" ? "profile" : "manual";
+  if (entry.origin === "profile") {
+    return "profile";
+  }
+  return entry.overrides_profile === true ? "override" : "manual";
 }
 
 /** Matches the words the exported text and the packet use for the same fact. */
@@ -18,6 +21,8 @@ export function sourceLabel(source: FieldSource): string {
   switch (source) {
     case "profile":
       return "From your profile";
+    case "override":
+      return "Entered by you, instead of your profile";
     case "manual":
       return "Entered by you";
     case "empty":
@@ -164,6 +169,11 @@ export function profileNote(
 ): string | null {
   if (entry?.origin === "profile") {
     return null;
+  }
+  if (entry?.overrides_profile === true) {
+    return state?.kind === "confirmed"
+      ? `You chose to keep your own value. Your confirmed profile says "${state.value}".`
+      : null;
   }
   if (profileAllowed === false) {
     return entry === undefined

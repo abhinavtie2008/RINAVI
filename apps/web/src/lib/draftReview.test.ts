@@ -52,6 +52,16 @@ describe("sources", () => {
     expect(sourceLabel("manual")).toBe("Entered by you");
     expect(sourceLabel("profile")).toBe("From your profile");
   });
+
+  it("tells an own value kept over the profile apart from a plain manual one", () => {
+    expect(
+      fieldSource({ value: "Asha D", origin: "citizen", overrides_profile: true }),
+    ).toBe("override");
+    expect(
+      fieldSource({ value: "Asha D", origin: "citizen", overrides_profile: false }),
+    ).toBe("manual");
+    expect(sourceLabel("override")).toBe("Entered by you, instead of your profile");
+  });
 });
 
 describe("hints and messages", () => {
@@ -166,6 +176,14 @@ describe("profile relationship", () => {
       /matches your confirmed profile value/,
     );
     expect(profileNote({ value: "Asha Devi", origin: "profile" }, state, true)).toBeNull();
+  });
+
+  it("reminds the citizen what the profile says when they kept their own value", () => {
+    const own = { value: "Asha D", origin: "citizen" as const, overrides_profile: true };
+    expect(
+      profileNote(own, { kind: "confirmed", value: "Asha Devi" }, true),
+    ).toBe('You chose to keep your own value. Your confirmed profile says "Asha Devi".');
+    expect(profileNote(own, { kind: "missing" }, true)).toBeNull();
   });
 
   it("says what a refresh did", () => {

@@ -116,7 +116,12 @@ async def update_field(
 ) -> schemas.DraftOut:
     async with _locked_draft(db, user, draft_id) as draft:
         try:
-            service.set_field_value(draft, field_id, payload.value)
+            service.set_field_value(
+                draft,
+                field_id,
+                payload.value,
+                override_profile=payload.override_profile,
+            )
         except DraftError as exc:
             _raise_draft_error(exc)
         await emit_audit(

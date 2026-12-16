@@ -877,6 +877,220 @@ describe("DraftDetail", () => {
         expect(screen.getByLabelText("Applicant name *")).toBeDisabled();
       });
 
+      describe("using their own value instead of the profile's", () => {
+        const OWN = (value = "Asha D") =>
+          draftRecord({
+            values: {
+              applicant_name: {
+                value,
+                origin: "citizen",
+                overrides_profile: true,
+              },
+            },
+          });
+
+        function mockProfileDraft(
+          onPut: (init?: RequestInit) => Response,
+          draft = draftRecord(),
+        ) {
+          mockApi([
+            [DRAFT_URL, () => jsonResponse(draft)],
+            NO_DOCS,
+            ["/api/v1/consent/grants", () => jsonResponse([GRANT("profile.storage")])],
+            ["/api/v1/profile/values", () => jsonResponse([PROFILE()])],
+            [`${DRAFT_URL}/fields/applicant_name`, onPut],
+            [`${DRAFT_URL}/refresh`, () => jsonResponse(draftRecord())],
+          ]);
+        }
+
+        function putBodies(): unknown[] {
+          return vi
+            .mocked(fetch)
+            .mock.calls.filter(([, init]) => init?.method === "PUT")
+            .map(([, init]) => JSON.parse(String(init?.body)));
+        }
+
+        it("unlocks the field on request and saves the value with the override flag", async () => {
+          mockProfileDraft(() => jsonResponse(OWN()));
+
+          render(<DraftDetail draftId="draft-1" />);
+
+          expect(await screen.findByLabelText("Applicant name *")).toBeDisabled();
+          fireEvent.click(
+            await screen.findByRole("button", {
+              name: "Use my own value instead: Applicant name",
+            }),
+          );
+
+          const input = screen.getByLabelText("Applicant name *");
+          expect(input).toBeEnabled();
+          expect(input).toHaveValue("Asha Devi");
+          expect(input).toHaveFocus();
+          expect(screen.getByText(/Entering your own value instead of your profile/)).toBeInTheDocument();
+          // Nothing is sent until the citizen saves.
+          expect(putBodies()).toEqual([]);
+
+          fireEvent.change(input, { target: { value: "Asha D" } });
+          fireEvent.click(screen.getByRole("button", { name: "Save Applicant name" }));
+
+          expect(await screen.findByTestId("draft-notice")).toHaveTextContent(
+            "Applicant name saved with your own value instead of your profile's.",
+          );
+          expect(putBodies()).toEqual([{ value: "Asha D", override_profile: true }]);
+          expect(screen.getByText("Entered by you, instead of your profile")).toBeInTheDocument();
+          expect(
+            screen.getByText(/You chose to keep your own value. Your confirmed profile says "Asha Devi"/),
+          ).toBeInTheDocument();
+          expect(
+            screen.queryByRole("button", { name: "Use my own value instead: Applicant name" }),
+          ).not.toBeInTheDocument();
+        });
+
+        it("cancels without changing the draft", async () => {
+          mockProfileDraft(() => jsonResponse(OWN()));
+
+          render(<DraftDetail draftId="draft-1" />);
+          fireEvent.click(
+            await screen.findByRole("button", {
+              name: "Use my own value instead: Applicant name",
+            }),
+          );
+          fireEvent.change(screen.getByLabelText("Applicant name *"), {
+            target: { value: "Something else" },
+          });
+          expect(screen.getByTestId("unsaved-note")).toBeInTheDocument();
+
+          fireEvent.click(screen.getByRole("button", { name: "Cancel: Applicant name" }));
+
+          expect(screen.getByLabelText("Applicant name *")).toBeDisabled();
+          expect(screen.getByLabelText("Applicant name *")).toHaveValue("Asha Devi");
+          expect(screen.queryByTestId("unsaved-note")).not.toBeInTheDocument();
+          expect(putBodies()).toEqual([]);
+        });
+
+        it("does not save a value that is the same as the profile's", async () => {
+          mockProfileDraft(() => jsonResponse(OWN()));
+
+          render(<DraftDetail draftId="draft-1" />);
+          fireEvent.click(
+            await screen.findByRole("button", {
+              name: "Use my own value instead: Applicant name",
+            }),
+          );
+          fireEvent.change(screen.getByLabelText("Applicant name *"), {
+            target: { value: " Asha Devi " },
+          });
+          fireEvent.click(screen.getByRole("button", { name: "Save Applicant name" }));
+
+          expect(await screen.findByTestId("draft-error")).toHaveTextContent(
+            /same as your profile value for Applicant name/,
+          );
+          expect(putBodies()).toEqual([]);
+        });
+
+        it("saves an unlocked field with the flag from Save all changes", async () => {
+          mockApi([
+            [DRAFT_URL, () => jsonResponse(draftRecord())],
+            NO_DOCS,
+            ["/api/v1/consent/grants", () => jsonResponse([GRANT("profile.storage")])],
+            ["/api/v1/profile/values", () => jsonResponse([PROFILE()])],
+            [`${DRAFT_URL}/fields/applicant_name`, () => jsonResponse(OWN())],
+          ]);
+
+          render(<DraftDetail draftId="draft-1" />);
+          fireEvent.click(
+            await screen.findByRole("button", {
+              name: "Use my own value instead: Applicant name",
+            }),
+          );
+          fireEvent.change(screen.getByLabelText("Applicant name *"), {
+            target: { value: "Asha D" },
+          });
+          fireEvent.click(screen.getByRole("button", { name: "Save all changes" }));
+
+          await screen.findByTestId("draft-notice");
+          expect(putBodies()).toEqual([{ value: "Asha D", override_profile: true }]);
+        });
+
+        it("keeps a typed override when the profile is refreshed", async () => {
+          mockProfileDraft(() => jsonResponse(OWN()));
+
+          render(<DraftDetail draftId="draft-1" />);
+          fireEvent.click(
+            await screen.findByRole("button", {
+              name: "Use my own value instead: Applicant name",
+            }),
+          );
+          fireEvent.change(screen.getByLabelText("Applicant name *"), {
+            target: { value: "Asha D" },
+          });
+          fireEvent.click(screen.getAllByRole("button", { name: "Refresh from profile" })[0]);
+
+          await screen.findByTestId("draft-notice");
+          expect(screen.getByLabelText("Applicant name *")).toHaveValue("Asha D");
+          expect(screen.getByLabelText("Applicant name *")).toBeEnabled();
+        });
+
+        it("offers to keep the citizen's value when it differs from the profile", async () => {
+          const conflicted = draftRecord({
+            values: { applicant_name: { value: "Asha D", origin: "citizen" } },
+            validation: [ISSUE("value_not_source_linked", { field_id: "applicant_name" })],
+          });
+          mockProfileDraft(() => jsonResponse(OWN()), conflicted);
+
+          render(<DraftDetail draftId="draft-1" />);
+          fireEvent.click(
+            await screen.findByRole("button", { name: "Keep my value: Applicant name" }),
+          );
+
+          expect(await screen.findByTestId("draft-notice")).toHaveTextContent(
+            "Applicant name saved with your own value instead of your profile's.",
+          );
+          expect(putBodies()).toEqual([{ value: "Asha D", override_profile: true }]);
+        });
+
+        it("lets the citizen go back to the profile value after keeping their own", async () => {
+          mockProfileDraft(() => jsonResponse(draftRecord({ values: {} })), OWN());
+
+          render(<DraftDetail draftId="draft-1" />);
+          fireEvent.click(
+            await screen.findByRole("button", { name: "Use profile value: Applicant name" }),
+          );
+
+          expect(await screen.findByTestId("draft-notice")).toHaveTextContent(
+            "Applicant name now uses your confirmed profile value.",
+          );
+          expect(putBodies()).toEqual([{ value: "" }]);
+          expect(screen.getByLabelText("Applicant name *")).toBeDisabled();
+        });
+
+        it("does not offer it while profile storage is off", async () => {
+          mockApi([
+            [DRAFT_URL, () => jsonResponse(draftRecord())],
+            NO_DOCS,
+            ["/api/v1/consent/grants", () => jsonResponse([])],
+          ]);
+
+          render(<DraftDetail draftId="draft-1" />);
+          await screen.findByTestId("prefill-status");
+
+          expect(
+            screen.queryByRole("button", { name: /Use my own value instead/ }),
+          ).not.toBeInTheDocument();
+        });
+
+        it("names the override in the final review", async () => {
+          mockProfileDraft(() => jsonResponse(OWN()), OWN());
+
+          render(<DraftDetail draftId="draft-1" />);
+          await screen.findByLabelText("Applicant name *");
+
+          expect(
+            screen.getByText(/entered by you, instead of your profile\)/),
+          ).toBeInTheDocument();
+        });
+      });
+
       it("explains why a profile value was not used when it still needs review", async () => {
         mockApi([
           [DRAFT_URL, () => jsonResponse(draftRecord({ values: {} }))],

@@ -566,3 +566,85 @@ async def test_regranting_profile_storage_restores_prefill() -> None:
             "value": "Asha Devi",
             "origin": "profile",
         }
+
+
+async def _confirm_profile_name(db: AsyncSession, user: User, value: str) -> ProfileValue:
+    stored = ProfileValue(
+        user_id=user.id,
+        field_key="full_name",
+        value=value,
+        status=ProfileStatus.CONFIRMED,
+    )
+    db.add(stored)
+    await db.flush()
+    return stored
+
+
+async def test_override_marks_a_profile_bound_value_and_is_ignored_elsewhere() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        await _confirm_profile_name(db, user, "Asha Devi")
+        draft = await service.create_draft(db, user, SLUG)
+        assert draft.values["applicant_name"]["origin"] == "profile"
+
+        service.set_field_value(
+            draft, "applicant_name", "Asha D. Sharma", override_profile=True
+        )
+        # A field with no profile binding has nothing to override.
+        service.set_field_value(draft, "purpose", "Scholarship", override_profile=True)
+
+        assert draft.values["applicant_name"] == {
+            "value": "Asha D. Sharma",
+            "origin": "citizen",
+            "overrides_profile": True,
+        }
+        assert draft.values["purpose"] == {
+            "value": "Scholarship",
+            "origin": "citizen",
+        }
+        # Typing again without the flag drops the override: it is not sticky.
+        service.set_field_value(draft, "applicant_name", "Asha D. Sharma")
+        assert "overrides_profile" not in draft.values["applicant_name"]
+
+
+async def test_refresh_keeps_an_override_and_drops_it_once_it_matches_the_profile() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        stored = await _confirm_profile_name(db, user, "Asha Devi")
+        draft = await service.create_draft(db, user, SLUG)
+        service.set_field_value(
+            draft, "applicant_name", "Asha D. Sharma", override_profile=True
+        )
+
+        await service.refresh_draft(db, user, draft)
+        assert draft.values["applicant_name"]["value"] == "Asha D. Sharma"
+        assert draft.values["applicant_name"]["overrides_profile"] is True
+
+        # The profile later confirms what the citizen entered: link it again.
+        stored.value = "Asha D. Sharma"
+        await service.refresh_draft(db, user, draft)
+        assert draft.values["applicant_name"] == {
+            "value": "Asha D. Sharma",
+            "origin": "profile",
+        }
+
+
+async def test_override_is_named_in_the_export_and_the_packet() -> None:
+    async with async_session_factory() as db:
+        user = await make_user(db)
+        await _confirm_profile_name(db, user, "Asha Devi")
+        draft = await service.create_draft(db, user, SLUG)
+        service.set_field_value(draft, "purpose", "Scholarship")
+        service.set_field_value(
+            draft, "applicant_name", "Asha D. Sharma", override_profile=True
+        )
+
+        text = await service.build_export(db, user, draft)
+        snapshot, packet_text = await service.build_packet(db, user, draft)
+
+        assert "Asha D. Sharma (entered by you, instead of your profile)" in text
+        assert "Scholarship (entered by you)" in text
+        fields = {f["id"]: f for f in snapshot["fields"]}
+        assert fields["applicant_name"]["overrides_profile"] is True
+        assert "overrides_profile" not in fields["purpose"]
+        assert "Asha D. Sharma" in packet_text

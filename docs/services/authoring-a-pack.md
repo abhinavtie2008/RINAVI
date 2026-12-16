@@ -179,6 +179,15 @@ source-linked. Use `null` for a value the citizen types only in this draft. Do
 not bind a field to a profile key that does not match the meaning: a date of
 birth is not `address`, and a document number is not `full_name`.
 
+Inside a draft the citizen may deliberately use their own value instead of the
+profile's for a bound field (the draft page's "Use my own value instead", sent as
+`override_profile` on the field endpoint). That is an explicit, per-value choice,
+not a change to the pack: the value is stored as entered by the citizen with an
+`overrides_profile` mark, it is still format-checked, the export and the packet
+say it was entered instead of the profile's, and the profile itself is untouched.
+Pack authors do not need to do anything for it, and an unbound field has no
+profile value to override.
+
 When one printed field contains two facts, such as "Date and place of birth",
 split it only at a clear boundary when the schema needs different formats. Keep
 the printed label in the dossier mapping and record the split; do not drop one
