@@ -1,3 +1,5 @@
+from typing import Any
+
 from app.modules.applications.advisories import RULES, draft_advisories
 from app.modules.applications.service import _snapshot
 from app.modules.catalog.loader import get_latest_pack, get_service
@@ -9,8 +11,10 @@ SNAPSHOT = _snapshot(PACK)
 PROFILE = {"full_name": "Asha Devi"}
 
 
-def _name(value: str, *, override: bool = True, origin: str = "citizen"):
-    entry = {"value": value, "origin": origin}
+def _name(
+    value: str, *, override: bool = True, origin: str = "citizen"
+) -> dict[str, dict[str, Any]]:
+    entry: dict[str, Any] = {"value": value, "origin": origin}
     if override:
         entry["overrides_profile"] = True
     return {"applicant_name": entry}
