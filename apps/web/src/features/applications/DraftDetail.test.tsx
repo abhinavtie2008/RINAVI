@@ -877,6 +877,98 @@ describe("DraftDetail", () => {
         expect(screen.getByLabelText("Applicant name *")).toBeDisabled();
       });
 
+      describe("advisories from official pages", () => {
+        const ADVISORY = {
+          code: "name_differs_from_profile",
+          field_id: "applicant_name",
+          message:
+            'This name differs from your confirmed profile name ("Asha Devi"). Check it.',
+          source_title: "Revenue Department, GNCTD — Income Certificate",
+          source_url: "https://revenue.delhi.gov.in/revenue/income-certificate",
+          checked_on: "2026-12-16",
+        };
+
+        it("shows an advisory with its source and does not offer it as something to fix", async () => {
+          const draft = draftRecord({
+            values: {
+              applicant_name: {
+                value: "Asha D",
+                origin: "citizen",
+                overrides_profile: true,
+              },
+            },
+            advisories: [ADVISORY],
+          });
+          mockApi([
+            [DRAFT_URL, () => jsonResponse(draft)],
+            NO_DOCS,
+            ["/api/v1/consent/grants", () => jsonResponse([])],
+          ]);
+
+          render(<DraftDetail draftId="draft-1" />);
+
+          const summary = await screen.findByTestId("draft-advisories");
+          expect(summary).toHaveTextContent("Worth a second look (1)");
+          expect(summary).toHaveTextContent(/do not stop you from finishing/);
+          expect(
+            within(summary).getByRole("link", {
+              name: "Applicant name differs from your confirmed profile name.",
+            }),
+          ).toBeInTheDocument();
+          const note = screen.getByTestId("field-advisory");
+          expect(note).toHaveTextContent("Worth checking:");
+          expect(
+            within(note).getByRole("link", { name: /Income Certificate/ }),
+          ).toHaveAttribute(
+            "href",
+            "https://revenue.delhi.gov.in/revenue/income-certificate",
+          );
+          expect(screen.getByLabelText("Applicant name *")).toHaveAccessibleDescription(
+            /Worth checking/,
+          );
+          // Not an error: the to-do list and the finish button are unaffected.
+          expect(screen.queryByTestId("draft-issues")).not.toBeInTheDocument();
+          expect(screen.getByTestId("draft-ready")).toBeInTheDocument();
+        });
+
+        it("shows nothing when there are no advisories", async () => {
+          mockApi([
+            [DRAFT_URL, () => jsonResponse(draftRecord())],
+            NO_DOCS,
+            ["/api/v1/consent/grants", () => jsonResponse([])],
+          ]);
+
+          render(<DraftDetail draftId="draft-1" />);
+          await screen.findByLabelText("Applicant name *");
+
+          expect(screen.queryByTestId("draft-advisories")).not.toBeInTheDocument();
+          expect(screen.queryByTestId("field-advisory")).not.toBeInTheDocument();
+        });
+
+        it("explains a date of birth in the future next to the field", async () => {
+          const draft = draftRecord({
+            validation: [
+              ISSUE("date_in_future", {
+                field_id: "applicant_name",
+                message: "This date of birth is in the future. Check the year.",
+              }),
+            ],
+          });
+          mockApi([
+            [DRAFT_URL, () => jsonResponse(draft)],
+            NO_DOCS,
+            ["/api/v1/consent/grants", () => jsonResponse([])],
+          ]);
+
+          render(<DraftDetail draftId="draft-1" />);
+
+          expect(
+            await screen.findByRole("link", { name: "Applicant name is in the future." }),
+          ).toBeInTheDocument();
+          expect(screen.getByText("This date of birth is in the future. Check the year.")).toBeInTheDocument();
+        });
+      });
+
       describe("using their own value instead of the profile's", () => {
         const OWN = (value = "Asha D") =>
           draftRecord({

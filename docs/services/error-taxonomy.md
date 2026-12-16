@@ -294,10 +294,17 @@ These are not HTTP errors. They appear inside a normal 200 response and must not
 |---|---|---|---|
 | `field_required` | "This field is required." | A required field is empty. | Fill it; a profile value may need confirming first. |
 | `field_format_invalid` | "Enter a valid <format> value." | Text, numeric, date (`YYYY-MM-DD`), or Aadhaar format failed. | Correct the format. Do not guess a date. |
+| `date_in_future` | "This date of birth is in the future. Check the year, then enter the date of birth that is on your documents." | A field bound to `date_of_birth` holds a real date later than today (one day of slack for the clock difference). A fact about calendars, not a government rule. | Correct the date. A value filled from the profile can be corrected on the Profile page, or kept as the citizen's own value. |
 | `unknown_format` | "This field cannot be checked automatically. Report it to support." | The pack declared a format the validator does not implement. | Support/engineering: pack bug. Do not ask the citizen to fix it. |
 | `value_not_source_linked` | "This differs from your confirmed profile value. Use the profile value, correct it in your profile, or choose to keep your own value." | The citizen typed a value into a field that is bound to a profile key with a confirmed profile value, and it was not marked as a deliberate override. | Use the profile value, correct the profile and refresh the draft, or choose "Keep my value" (the field endpoint's `override_profile` flag), which marks it as entered instead of the profile's and clears this issue. |
 | `value_diverges_from_profile` | "This value no longer matches your profile. Refresh the draft." | The profile changed after the draft was filled. | Refresh the draft. |
 | `value_diverges_from_profile` (value gone) | "This value is no longer a confirmed profile value. Refresh the draft to clear it, then enter it again." | The profile value was deleted or went stale (for example its source document was removed). | Refresh the draft (this clears the locked value), then enter or re-confirm it. |
+
+Draft **advisories** are not validation codes. They come back in the draft's
+`advisories` list, never block a preview, finish, export or packet, are not stored, and each names the official page it comes from. The one rule today is
+`name_differs_from_profile` (service `delhi-income-certificate`); see
+`docs/services/delhi-income-certificate-validation.md` for the evidence and for the
+candidate rules that were deliberately not built.
 | `declaration_missing` | "Confirm the declaration to finish the draft." | The declaration checkbox is not confirmed. | Read and confirm it; RINAVI does not confirm on the citizen's behalf. |
 | `checklist_requirement_unmet` | "Attach at least one document to <group>." | An `at_least_one` group has no linked document. | Attach a suitable processed document. |
 | `document_unavailable` | "An attached document is missing or no longer processed. Attach a different one." | A linked document was deleted, failed, or lost its content. | Re-upload or choose another document; refresh first. |

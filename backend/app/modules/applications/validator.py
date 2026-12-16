@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 # str patterns treat `\d` as any Unicode decimal digit, so Devanagari or
@@ -45,6 +45,22 @@ def _is_real_date(field_format: str, value: str) -> bool:
     return True
 
 
+def _is_future_date_of_birth(binding: str | None, value: str, today: date) -> bool:
+    """A date of birth after today cannot be right, whatever the service.
+
+    This is a fact about dates, not a government rule, so it applies to every
+    pack through the profile key. One day of slack covers the gap between this
+    server's clock and the citizen's (India is ahead of UTC), so a birth on the
+    citizen's own "today" is never refused.
+    """
+    if binding != "date_of_birth":
+        return False
+    try:
+        return date.fromisoformat(value) > today + timedelta(days=1)
+    except ValueError:
+        return False
+
+
 def validate_draft(
     snapshot: dict[str, Any],
     values: dict[str, Any],
@@ -52,7 +68,9 @@ def validate_draft(
     document_links: dict[str, Any],
     document_states: dict[str, str],
     profile_confirmed: dict[str, str],
+    today: date | None = None,
 ) -> list[dict[str, Any]]:
+    today = today or date.today()
     issues: list[dict[str, Any]] = []
     for field in snapshot["fields"]:
         entry = values.get(field["id"])
@@ -93,6 +111,16 @@ def validate_draft(
             )
             continue
         binding = field["binding"]
+        if _is_future_date_of_birth(binding, entry["value"].strip(), today):
+            issues.append(
+                _issue(
+                    "date_in_future",
+                    "This date of birth is in the future. Check the year, "
+                    "then enter the date of birth that is on your documents.",
+                    field_id=field["id"],
+                )
+            )
+            continue
         if binding is None:
             continue
         if (

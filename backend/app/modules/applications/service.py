@@ -10,8 +10,13 @@ from app.core.privacy import (
     is_restricted_binding,
     is_restricted_format,
 )
+from app.modules.applications.advisories import draft_advisories
 from app.modules.applications.models import ApplicationDraft
-from app.modules.applications.schemas import DraftOut, ValidationIssueOut
+from app.modules.applications.schemas import (
+    AdvisoryOut,
+    DraftOut,
+    ValidationIssueOut,
+)
 from app.modules.applications.validator import validate_draft
 from app.modules.catalog import loader
 from app.modules.catalog.loader import CatalogError, ServicePack
@@ -474,7 +479,11 @@ def _draft_out(
     snapshot: dict[str, Any],
     values: dict[str, Any],
     issues: list[dict[str, Any]],
+    profile: dict[str, str],
 ) -> DraftOut:
+    advisories = draft_advisories(
+        draft.service_slug, snapshot, values, profile
+    )
     return DraftOut(
         id=draft.id,
         service_slug=draft.service_slug,
@@ -485,6 +494,7 @@ def _draft_out(
         document_links=draft.document_links,
         declaration_confirmed=draft.declaration_confirmed,
         validation=[ValidationIssueOut(**issue) for issue in issues],
+        advisories=[AdvisoryOut(**advisory) for advisory in advisories],
         created_at=draft.created_at,
         updated_at=draft.updated_at,
     )
@@ -495,8 +505,16 @@ async def draft_out(
 ) -> DraftOut:
     snapshot = _public_snapshot(draft.template_snapshot)
     values = _public_values(snapshot, draft.values)
-    issues = await validation_issues(db, user, draft)
-    return _draft_out(draft, snapshot, values, issues)
+    profile, states = await collect_validation_inputs(db, user, draft)
+    issues = validate_draft(
+        snapshot,
+        values,
+        draft.declaration_confirmed,
+        draft.document_links,
+        states,
+        profile,
+    )
+    return _draft_out(draft, snapshot, values, issues, profile)
 
 
 async def drafts_out(
@@ -523,5 +541,5 @@ async def drafts_out(
             _document_states(draft, found),
             profile,
         )
-        outputs.append(_draft_out(draft, snapshot, values, issues))
+        outputs.append(_draft_out(draft, snapshot, values, issues, profile))
     return outputs

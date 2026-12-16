@@ -22,6 +22,17 @@ class ValidationIssueOut(BaseModel):
     message: str
 
 
+class AdvisoryOut(BaseModel):
+    """A non-blocking note tied to an official source. Never stops a finish."""
+
+    code: str
+    field_id: str | None
+    message: str
+    source_title: str
+    source_url: str
+    checked_on: str
+
+
 class DraftOut(BaseModel):
     id: uuid.UUID
     service_slug: str
@@ -32,6 +43,7 @@ class DraftOut(BaseModel):
     document_links: dict[str, list[str]]
     declaration_confirmed: bool
     validation: list[ValidationIssueOut]
+    advisories: list[AdvisoryOut] = []
     created_at: UtcDatetime
     updated_at: UtcDatetime
 

@@ -47,6 +47,7 @@ export function draftRecord(overrides: Partial<Draft> = {}): Draft {
     document_links: {},
     declaration_confirmed: false,
     validation: [],
+    advisories: [],
     created_at: "2026-11-12T00:00:00",
     updated_at: "2026-11-12T00:00:00",
     ...overrides,

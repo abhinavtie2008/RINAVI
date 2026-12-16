@@ -447,3 +447,54 @@ async def test_citizen_can_override_a_profile_value_in_a_draft() -> None:
             "origin": "profile",
             "overrides_profile": False,
         }
+
+
+async def test_advisories_are_shown_but_never_block_finishing() -> None:
+    async with make_client() as client:
+        await sign_in(client, "advisory@example.com")
+        await allow(client, "documents.processing")
+        await allow(client, "profile.storage")
+        await allow(client, "applications.preparation")
+        await allow(client, "locker.tracking")
+        income_id = await upload(client, INCOME_TEXT, "income.txt")
+        identity_id = await upload(client, IDENTITY_TEXT, "identity.txt")
+        await promote_and_confirm(client, income_id)
+        draft = (
+            await client.post(
+                f"{API}/applications/drafts",
+                json={"service_slug": "delhi-income-certificate"},
+            )
+        ).json()
+        url = f"{API}/applications/drafts/{draft['id']}"
+        assert draft["advisories"] == []
+
+        chosen = await client.put(
+            f"{url}/fields/applicant_name",
+            json={"value": "Asha D. Sharma", "override_profile": True},
+        )
+        body = chosen.json()
+        assert [a["code"] for a in body["advisories"]] == ["name_differs_from_profile"]
+        assert body["advisories"][0]["source_url"].startswith("https://revenue.delhi.gov.in/")
+        # An advisory is not a validation issue.
+        assert not any(i["code"] == "name_differs_from_profile" for i in body["validation"])
+
+        # The list endpoint carries them too.
+        listed = (await client.get(f"{API}/applications/drafts")).json()
+        assert listed[0]["advisories"] == body["advisories"]
+
+        # The rest of the draft, so that only the advisory is left.
+        await client.put(f"{url}/fields/purpose", json={"value": "Scholarship"})
+        for group in ("identity_proof", "residence_proof"):
+            await client.put(
+                f"{url}/documents/{identity_id}", json={"group_id": group}
+            )
+        await client.put(
+            f"{url}/documents/{income_id}", json={"group_id": "income_evidence"}
+        )
+        await client.put(f"{url}/declaration", json={"confirmed": True})
+        ready = (await client.get(url)).json()
+        assert ready["validation"] == []
+        assert ready["advisories"] != []
+        assert (await client.get(f"{url}/export")).status_code == 200
+        completed = await client.post(f"{url}/complete")
+        assert completed.status_code in (200, 201)

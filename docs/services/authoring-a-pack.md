@@ -188,6 +188,14 @@ say it was entered instead of the profile's, and the profile itself is untouched
 Pack authors do not need to do anything for it, and an unbound field has no
 profile value to override.
 
+Checks that depend on the service, such as a reminder an official page supports,
+are not written in the pack. They are coded in
+`backend/app/modules/applications/advisories.py` (non-blocking, with the source
+named) or `validator.py` (a hard error), only when an official page states the rule
+plainly. What was considered and left out for the Delhi Income Certificate is in
+`docs/services/delhi-income-certificate-validation.md`; add a candidate there
+rather than guessing.
+
 When one printed field contains two facts, such as "Date and place of birth",
 split it only at a clear boundary when the schema needs different formats. Keep
 the printed label in the dossier mapping and record the split; do not drop one
