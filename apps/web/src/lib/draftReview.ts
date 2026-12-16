@@ -129,6 +129,60 @@ export function computeProgress(draft: Draft): Progress {
   };
 }
 
+export type DraftListSummary = {
+  status: "not_started" | "in_progress" | "ready";
+  headline: string;
+  done: number;
+  total: number;
+  detail: string;
+  next: string | null;
+};
+
+/**
+ * One draft as a row in the list: how far along it is, whether it can be
+ * finished, and the first thing to do. Built from the same progress and issue
+ * wording as the draft page so the two never disagree.
+ */
+export function summarizeDraftForList(draft: Draft): DraftListSummary {
+  const progress = computeProgress(draft);
+  const total = progress.detailsTotal + progress.evidenceTotal + 1;
+  // No open issue means the API would let the draft finish, so it is all done
+  // whatever the per-part counts say.
+  const done =
+    progress.issueCount === 0
+      ? total
+      : progress.detailsDone +
+        progress.evidenceDone +
+        (progress.declarationDone ? 1 : 0);
+  const untouched =
+    Object.keys(draft.values).length === 0 &&
+    Object.values(draft.document_links).every((ids) => ids.length === 0) &&
+    !draft.declaration_confirmed;
+  const status =
+    progress.issueCount === 0
+      ? "ready"
+      : untouched
+        ? "not_started"
+        : "in_progress";
+  const headline =
+    status === "ready"
+      ? "Ready to finish"
+      : status === "not_started"
+        ? "Not started"
+        : `In progress: ${done} of ${total} parts done`;
+  return {
+    status,
+    headline,
+    done,
+    total,
+    detail: `Details ${progress.detailsDone} of ${progress.detailsTotal} · Evidence ${progress.evidenceDone} of ${progress.evidenceTotal} · Declaration ${progress.declarationDone ? "confirmed" : "not confirmed"}`,
+    next:
+      draft.validation.length === 0
+        ? null
+        : issueSummary(draft.validation[0], draft),
+  };
+}
+
 export type ProfileState =
   | { kind: "confirmed"; value: string }
   | { kind: "needs_review" }

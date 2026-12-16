@@ -14,6 +14,8 @@ import {
   type Draft,
 } from "@/lib/applications";
 import { listServices, type ServiceSummary } from "@/lib/catalog";
+import { localIsoDate } from "@/lib/dates";
+import { summarizeDraftForList } from "@/lib/draftReview";
 import {
   grantConsent,
   hasActiveGrant,
@@ -291,26 +293,49 @@ export function ApplicationsPage() {
         ) : null
       ) : (
         <ul className="flex flex-col gap-2">
-          {drafts.map((draft) => (
-            <li
-              key={draft.id}
-              data-testid="draft-row"
-              className="rounded border border-neutral-200 p-4"
-            >
-              <Link
-                href={`/applications/${draft.id}`}
-                className="font-medium underline"
+          {drafts.map((draft) => {
+            const summary = summarizeDraftForList(draft);
+            return (
+              <li
+                key={draft.id}
+                data-testid="draft-row"
+                className="flex flex-col gap-1 rounded border border-neutral-200 p-4"
               >
-                {draft.service_name}
-              </Link>
-              <p className="text-xs text-neutral-500">
-                Pack {draft.pack_version} ·{" "}
-                {draft.validation.length === 0
-                  ? "Ready to export"
-                  : `${draft.validation.length} unresolved issues`}
-              </p>
-            </li>
-          ))}
+                <Link
+                  href={`/applications/${draft.id}`}
+                  aria-describedby={`draft-status-${draft.id}`}
+                  className="font-medium underline"
+                >
+                  {draft.service_name}
+                </Link>
+                <p
+                  id={`draft-status-${draft.id}`}
+                  data-testid="draft-status"
+                  className="text-sm font-medium"
+                >
+                  {summary.headline}
+                </p>
+                {summary.status === "not_started" ? null : (
+                  <progress
+                    value={summary.done}
+                    max={summary.total}
+                    aria-labelledby={`draft-status-${draft.id}`}
+                    className="h-2 w-full"
+                  />
+                )}
+                <p className="text-xs text-neutral-600">{summary.detail}</p>
+                {summary.next !== null ? (
+                  <p data-testid="draft-next" className="text-sm">
+                    Next: {summary.next}
+                  </p>
+                ) : null}
+                <p className="text-xs text-neutral-500">
+                  Pack {draft.pack_version} · Last saved{" "}
+                  {localIsoDate(draft.updated_at)}
+                </p>
+              </li>
+            );
+          })}
         </ul>
       )}
       {error !== null ? (

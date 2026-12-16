@@ -93,6 +93,19 @@ test("a citizen sees the source of every value and what is left to do", async ({
   await page.getByRole("button", { name: "Save all changes" }).click();
   await expect(page.getByTestId("draft-notice")).toContainText("Saved 1 change.");
 
+  // The applications list shows the same progress and the first thing to do.
+  await page.goto("/applications");
+  const row = page.getByTestId("draft-row");
+  await expect(row.getByTestId("draft-status")).toContainText(
+    /In progress: \d+ of \d+ parts done/,
+  );
+  await expect(row.getByTestId("draft-next")).toContainText("Next:");
+  await expect(row).toContainText("Last saved");
+  await expect(row.getByRole("progressbar")).toBeVisible();
+  await expectNoAxeViolations(page, "applications list with progress");
+  await row.getByRole("link").click();
+  await expect(page).toHaveURL(draftUrl);
+
   // Confirm a profile, then refresh: the fields are filled and marked as from
   // the profile, and the page says how many changed.
   await promoteAndConfirmProfile(page);

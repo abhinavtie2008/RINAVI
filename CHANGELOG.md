@@ -53,6 +53,11 @@ they change something a user, an operator or a reviewer would notice
   endpoints. A final review lists every value with its source, the evidence and the
   declaration before Finish. Web app only: no endpoint, consent or validation-rule
   changes.
+- The applications list shows each draft's progress: whether it is not started, in
+  progress (parts done out of the total, with a progress bar and the same counts
+  as the draft page) or ready to finish, the first thing left to do, and when it
+  was last saved. It reads the validation the list endpoint already returns; no
+  backend change.
 - Passkeys: audit by credential row id and a 64-bit sign counter, for PostgreSQL
   (#249).
 - The catalog loader validates form field types strictly, and the services page
