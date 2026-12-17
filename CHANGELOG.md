@@ -13,6 +13,20 @@ they change something a user, an operator or a reviewer would notice
 
 ### Privacy and safety
 
+- The exported draft text, which is also the text stored with the locker packet,
+  now writes citizen-controlled text safely. A typed value, a value read from a
+  document and an uploaded filename could carry a line break (or a Unicode line or
+  paragraph separator, another control character, or a right-to-left override) and
+  so start a line that looked like another field, a heading or the declaration; a
+  filename with a comma could pass for two documents. Such characters are now
+  written as visible backslash escapes (`\n`, `\u2028`; a backslash is doubled), a
+  filename with a comma or quote is quoted, and a one-line note says so when it
+  happened. The escape is lossless and applied only when the text is written:
+  stored values, the structured packet snapshot and ordinary values are unchanged,
+  and the source labels, declaration status and NOT-a-submission notices are as
+  before. The packet page shows the same representation. See
+  `docs/services/export-and-packet-text.md`. Backend and web; no change to consent,
+  retention or the audit trail.
 - New and refreshed drafts pre-fill from the profile only while profile storage
   is allowed; existing draft values stay, and allowing it again restores
   pre-filling. Nothing is deleted (backend and demo).

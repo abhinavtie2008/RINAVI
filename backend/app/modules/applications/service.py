@@ -11,6 +11,11 @@ from app.core.privacy import (
     is_restricted_format,
 )
 from app.modules.applications.models import ApplicationDraft
+from app.modules.applications.safe_text import (
+    ESCAPE_NOTE,
+    escape_text,
+    list_item,
+)
 from app.modules.applications.schemas import DraftOut, ValidationIssueOut
 from app.modules.applications.validator import validate_draft
 from app.modules.catalog import loader
@@ -354,20 +359,32 @@ async def build_export(
         "",
         "Fields",
     ]
+    # Citizen-controlled text (typed values, values read from documents,
+    # filenames) is escaped here so it cannot start a line of its own. The
+    # stored values are not touched.
+    escaped_any = False
     for field in _public_snapshot(draft.template_snapshot)["fields"]:
         entry = draft.values.get(field["id"])
         if entry is None:
             continue
         source = "profile" if entry["origin"] == "profile" else "entered by you"
-        lines.append(f"- {field['label']}: {entry['value']} ({source})")
+        value = escape_text(entry["value"])
+        escaped_any = escaped_any or value != entry["value"]
+        lines.append(f"- {field['label']}: {value} ({source})")
     lines.extend(["", "Evidence"])
     for group in draft.template_snapshot["checklist_groups"]:
         linked_names = [
             names.get(doc_id, str(doc_id))
             for doc_id in draft.document_links.get(group["id"], [])
         ]
+        escaped_any = escaped_any or any(
+            escape_text(name) != name for name in linked_names
+        )
         if linked_names:
-            lines.append(f"- {group['label']}: {', '.join(linked_names)}")
+            items = ", ".join(list_item(name) for name in linked_names)
+            lines.append(f"- {group['label']}: {items}")
+    if escaped_any:
+        lines.extend(["", ESCAPE_NOTE])
     lines.extend(
         [
             "",
