@@ -6,6 +6,7 @@ import { SiteNav } from "@/components/SiteNav";
 import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { getCase, type CaseRecord } from "@/lib/locker";
 import { usePageTitle } from "@/lib/page-title";
+import { escapeText } from "@/lib/safeText";
 
 export function PacketPage({ caseId }: { caseId: string }) {
   const [record, setRecord] = useState<CaseRecord | null>(null);
@@ -57,7 +58,7 @@ export function PacketPage({ caseId }: { caseId: string }) {
         <ul className="flex flex-col gap-1 text-sm">
           {snapshot.fields.map((field) => (
             <li key={field.id}>
-              <span className="font-medium">{field.label}:</span> {field.value}{" "}
+              <span className="font-medium">{field.label}:</span> {escapeText(field.value)}{" "}
               <span className="text-neutral-500">
                 ({field.origin === "profile" ? "from your profile" : "entered by you"})
               </span>
@@ -76,7 +77,7 @@ export function PacketPage({ caseId }: { caseId: string }) {
             ) : (
               <ul className="list-disc pl-5">
                 {group.documents.map((document) => (
-                  <li key={document.document_id}>{document.filename}</li>
+                  <li key={document.document_id}>{escapeText(document.filename)}</li>
                 ))}
               </ul>
             )}
