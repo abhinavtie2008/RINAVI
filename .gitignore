@@ -37,4 +37,6 @@ Thumbs.db
 # Pilot deployment settings and secrets
 .env.pilot
 infra/compose/.env.pilot
+.env.local-https
+infra/compose/.env.local-https
 infra/compose/secrets/

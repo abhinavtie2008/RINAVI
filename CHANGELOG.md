@@ -29,6 +29,11 @@ they change something a user, an operator or a reviewer would notice
 
 ### Fixed
 
+- The reverse proxy refused its closed paths (`/docs`, `/openapi.json`,
+  `/api/v1/auth/dev-signin`) with a bare `respond`, which Caddy orders after
+  every `handle`, so the rule never ran and those paths went upstream. They now
+  have their own `handle` ahead of the others, and the checker requires it. The
+  backend still closes them in production; this was the proxy's second layer.
 - Concurrent requests to the same draft, profile, case, consent or session are
   serialised, so acknowledged writes are no longer lost (#243).
 - Income extraction keeps other minus signs, currencies, periods and wrapped
@@ -61,6 +66,11 @@ they change something a user, an operator or a reviewer would notice
   (#234).
 - Pilot deployment configuration as code, with a closed-shape probe and drift
   checks; reverse proxy prepared (#236, #237).
+- Local-only HTTPS for one operator machine, prepared and not started: a
+  loopback-only Caddy on `127.0.0.1:8443` with its own local CA in front of the
+  pilot stack (`compose.local-https.yaml`, `Caddyfile.local`,
+  `.env.local-https.example`), with `scripts/check_local_https.py` and CI
+  validation. The backend, web, database and cache publish no port in it.
 - `dev.sh` reports a failed server's status and stops only the servers it started
   (#247, #253); drill output is written atomically with timeouts (#247).
 - Dependency locks: the Python build backend is hash-locked (#252).

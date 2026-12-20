@@ -1,4 +1,9 @@
-# Reverse proxy for rung 3 (prepared, not deployed)
+# Reverse proxy: rung 3 and local-only HTTPS (prepared, not deployed)
+
+This directory holds two Caddyfiles. `Caddyfile` is rung 3 (a public hostname); the
+first half of this page is about it. `Caddyfile.local` is the **local-only HTTPS**
+config for one operator machine, with nothing internet-reachable; it is described in
+[Local-only HTTPS](#local-only-https) below and needs no host, no domain and no gate.
 
 ADR-0004's third rung puts the compose stack on an always-on VM behind a reverse
 proxy whose read and send timeouts are at least as long as the web client's. This
@@ -27,11 +32,13 @@ building the web image: it is baked in at build time and is also in the CSP.
 
 ## Keeping it honest
 
-`scripts/check_proxy_config.py` reads the client's timeouts from `apps/web/src/lib/api.ts`,
+`scripts/check_proxy_config.py` (which holds both Caddyfiles to the same numbers) reads the client's timeouts from `apps/web/src/lib/api.ts`,
 the upload cap from `backend/app/modules/vault/validation.py` and the parse limit from
 `documents/extraction.py`, and fails if the Caddyfile would give up first, refuse a
 legal upload, accept a large body on the API or web routes, stop overwriting
-`X-Forwarded-For`, or stop refusing the closed paths. CI runs it, validates the Caddyfile
+`X-Forwarded-For`, or stop refusing the closed paths (a `handle @closed` block ahead of
+the other `handle`s: a bare `respond` is ordered after every `handle` in Caddy and never
+runs, which the earlier version of both files did not know). CI runs it, validates the Caddyfile
 with `caddy validate`, and checks that the overlay composes; it also fails if a workflow
 or the demo compose would start the proxy. If you change a client
 timeout, the upload cap or the parse limit, the check tells you which proxy number to move.
@@ -53,3 +60,85 @@ The overlay assumes the services are named `backend` and `web`.
 
 Caddy rather than nginx: automatic certificates and fewer moving parts for a two-person
 project. Rate limiting stays in the app (`RINAVI_RATE_LIMIT_*`); the proxy adds none.
+
+## Local-only HTTPS
+
+Phase A runs on one operator-controlled machine with no internet-facing deployment. The
+pilot backend still insists on its production posture (secure cookies, an `https` origin,
+a WebAuthn RP ID that matches it), so even a local run needs a real https origin.
+`compose.local-https.yaml` + `Caddyfile.local` provide it without anything leaving the
+machine.
+
+| Concern | Setting |
+|---|---|
+| Origin | `https://rinavi.localhost:8443`, fixed (not configurable) in the overlay, the example env file and the checker |
+| Published ports | `127.0.0.1:8443` on the proxy and nothing else: no 80, no 443, no `0.0.0.0`. The backend, web, PostgreSQL and Redis publish no port at all, so the proxy is the only way in |
+| Certificate | Caddy's built-in local CA (`tls internal`), for `rinavi.localhost` only. No ACME, no Let's Encrypt, no public DNS |
+| Proxy headers | `RINAVI_TRUST_PROXY_HEADERS=true`, which is safe here because the proxy is the sole way in and overwrites `X-Forwarded-For` |
+| Caddy admin API | Off |
+| HSTS | Not sent (a browser would remember the host name as https-only) |
+| Routes, caps, timeouts, closed paths | Identical to the rung-3 file; `scripts/check_proxy_config.py` holds both to the same numbers |
+
+`rinavi.localhost` rather than `localhost`: the session cookie and the passkey are then
+scoped to this app and not shared with whatever else runs on `localhost`. Chrome, Edge and
+Firefox resolve any `*.localhost` name to the loopback address themselves. Tools using the
+system resolver (curl, Python, and Safari on some systems) may not; add
+`127.0.0.1 rinavi.localhost` to the hosts file, or pass `curl --resolve
+rinavi.localhost:8443:127.0.0.1`.
+
+### Bringing it up
+
+```sh
+cd infra/compose
+cp .env.local-https.example .env.local-https     # fill POSTGRES_PASSWORD and RINAVI_STORAGE_KEY_FILE
+docker compose --env-file .env.local-https \
+  -f compose.pilot.yaml -f compose.local-https.yaml up --build -d --wait
+```
+
+The two secrets are the same as for `compose.pilot.yaml` (see `.env.pilot.example`). The
+five origin values in `.env.local-https.example` are required by the base file but pinned
+by the overlay, so leave them as they are. The web image bakes the origin in at build
+time, which is why `--build` is there on the first run.
+
+### Trusting the local CA (once, on this machine only)
+
+The browser will refuse the certificate until the machine trusts Caddy's local root.
+Copy it out of the proxy's data volume:
+
+```sh
+docker compose --env-file .env.local-https \
+  -f compose.pilot.yaml -f compose.local-https.yaml \
+  cp proxy:/data/caddy/pki/authorities/local/root.crt ./rinavi-local-root.crt
+```
+
+Then add `rinavi-local-root.crt` to the trust store of the browser or machine you will use
+(Keychain Access on macOS, the certificate manager on Windows, Firefox's own certificate
+settings, or `/usr/local/share/ca-certificates` plus `update-ca-certificates` on Debian
+or Ubuntu). Take care with two things:
+
+- The CA's **private key** is in the `caddy_local_data` volume. Anyone holding it can mint a
+  certificate this machine trusts for any name, so keep that volume on this machine, never
+  copy `intermediate.key` or `root.key` anywhere, and trust only the public `root.crt`.
+- Caddy is configured with `skip_install_trust`, so it never edits a trust store itself.
+  Trusting the root is a deliberate step you take, and one you undo.
+
+When the pilot ends: remove the root from the trust store, then
+`docker compose --env-file .env.local-https -f compose.pilot.yaml -f compose.local-https.yaml down -v`
+(which also wipes the vault and the database, per the runbook's close-out) and delete
+`rinavi-local-root.crt`.
+
+### Probing it
+
+`scripts/pilot_closed_shape.py https://rinavi.localhost:8443` checks the closed shape. It
+needs the hosts-file line above and the root certificate:
+`SSL_CERT_FILE=./rinavi-local-root.crt python3 scripts/pilot_closed_shape.py https://rinavi.localhost:8443`.
+
+### What this does not settle
+
+- It does not make ADR-0004 or the runbook's gates say "local-only": they still describe
+  rung 2 (a Cloudflare Tunnel). Reconciling those with the phase A decision is the
+  owner's, and this change touches no ADR or compliance document.
+- It does not decide where a participant sits (reviewer brief D-2 / R2): a participant on
+  another machine cannot reach a loopback-only port, by design.
+- Nothing here has been run under Docker or in a real browser yet: see the pull request for
+  exactly what was and was not exercised.

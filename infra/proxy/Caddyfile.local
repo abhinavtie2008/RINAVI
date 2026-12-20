@@ -1,0 +1,135 @@
+# Local-only HTTPS for ONE operator machine (Phase A: local-only, assist-only).
+# PREPARED, NOT DEPLOYED: nothing in the repo starts it. Used only through
+# infra/compose/compose.local-https.yaml, which publishes it on 127.0.0.1:8443 and
+# nowhere else. See infra/proxy/README.md ("Local-only HTTPS").
+#
+# What this is for: the production posture the pilot backend insists on (secure
+# cookies, an https origin, a WebAuthn RP ID that matches it) needs a real https
+# origin even when nobody but the operator ever reaches it. Caddy's own local CA
+# (`tls internal`) supplies the certificate; the operator machine trusts that CA
+# once (infra/proxy/README.md). No public DNS, no ACME, no Let's Encrypt, no port
+# 80 or 443, and nothing that can be reached from another machine.
+#
+# What is the same as the rung-3 Caddyfile, on purpose: the routes, the closed
+# paths, the body caps, the upstream timeouts and the X-Forwarded-For overwrite are
+# the same, and scripts/check_proxy_config.py holds both files to the same numbers.
+# What differs: the site address, `tls internal`, no ACME contact, `admin off`, no
+# HSTS (a browser would remember it for this host name), and no port 80 listener.
+#
+# One origin on purpose: the session cookie is SameSite=lax, so the web app and the
+# API must be same-site. Everything under /api goes to the backend, the rest to the
+# web app, so NEXT_PUBLIC_API_URL is this site's own https origin and no CORS is
+# involved. `rinavi.localhost` (not `localhost`) keeps the cookie and the passkey
+# scoped to this app rather than shared with whatever else runs on localhost.
+
+{
+	# No admin API socket: nothing needs it, and it is one less thing to reach.
+	admin off
+
+	# Serve the one https site; do not open a port 80 redirect listener.
+	auto_https disable_redirects
+
+	# Never touch the host's trust store from a container. The operator installs the
+	# local CA deliberately, and removes it afterwards (infra/proxy/README.md).
+	skip_install_trust
+
+	servers {
+		timeouts {
+			read_header 10s
+			# Time to receive a request body: covers a 10 MiB upload.
+			read_body 120s
+			# Time from the request being read to the response being written. It
+			# includes waiting for the backend, so it must outlast the upload bound.
+			write 130s
+			idle 2m
+		}
+	}
+}
+
+rinavi.localhost:8443 {
+	# Certificate from Caddy's built-in local CA, for this host name only.
+	tls internal
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			# Never log credentials. (Pilot invite tokens travel in the URL
+			# fragment, which a browser does not send, and in a POST body.)
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+
+	header {
+		?X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	# Closed in the backend when RINAVI_ENVIRONMENT=production; refused here too
+	# so a misconfigured backend still does not publish them. A `handle`, and first:
+	# a bare `respond` is ordered after every `handle`, so the catch-all `handle`
+	# below would take these paths and send them upstream.
+	@closed path /docs /docs/* /redoc /redoc/* /openapi.json /api/v1/auth/dev-signin
+	handle @closed {
+		respond 404
+	}
+
+	@upload {
+		method POST
+		path /api/v1/vault/documents
+	}
+
+	handle @upload {
+		# 10 MiB file plus multipart framing.
+		request_body {
+			max_size 11MiB
+		}
+		reverse_proxy backend:8000 {
+			# The backend sees one client address, set here and not appended to
+			# whatever the client sent: RINAVI_TRUST_PROXY_HEADERS=true is only safe
+			# while this proxy is the sole way in.
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 125s
+				read_timeout 125s
+				write_timeout 125s
+			}
+		}
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 1MiB
+		}
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 35s
+				read_timeout 35s
+				write_timeout 35s
+			}
+		}
+	}
+
+	handle {
+		request_body {
+			max_size 1MiB
+		}
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 35s
+				read_timeout 35s
+				write_timeout 35s
+			}
+		}
+	}
+}
