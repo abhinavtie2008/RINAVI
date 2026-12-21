@@ -52,6 +52,12 @@ they change something a user, an operator or a reviewer would notice
 
 ### Operations and tooling
 
+- The web app now declares the Node versions it supports (`engines` in
+  `apps/web/package.json` and its lockfile): `^22.22.2 || ^24.15.0 || >=26.0.0`,
+  the range the current `jsdom` test dependency already needs. CI and the web
+  Dockerfile use Node 24 and are unaffected; an older local Node now gets an
+  install warning instead of a confusing test failure. Tooling only.
+
 - CI proves the hashed lock installs offline from a wheelhouse, with the package
   index off (`scripts/check_offline_install.py`, job `offline-install`; not a
   required check).
