@@ -1,9 +1,10 @@
 # RINAVI V1 execution plan — engineering and operations
 
 **Status:** proposed execution plan, reconciled 2026-12-14. **Baseline
-checked:** 2026-12-14, `origin/main` at `8f6c89f` (#267). The commit had 14 check
-runs: 13 successful and `e2e` skipped on the push event; that skip is not an E2E
-pass. The only open PR was #241 (discovery findings, not part of this plan) and
+checked:** 2026-12-14, `origin/main` at `8f6c89f` (#267). On that commit the CI
+jobs (backend, backend-postgres, offline-install, web, docker, changes) and the
+CodeQL analyses succeeded, and `e2e` was skipped on the push event; that skip is
+not an E2E pass. The only open PR was #241 (discovery findings, not part of this plan) and
 there were no open issues.
 
 **Scope:** finish the engineering, security, product-quality and operational

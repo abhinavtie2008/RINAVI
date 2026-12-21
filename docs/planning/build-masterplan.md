@@ -7,8 +7,10 @@ letting user evidence guide what is built next.
 **Baseline checked:** 2026-12-14, `main` at `8f6c89f` (`Update the reviewer brief
 and answer sheet for phase A as it now stands (#267)`). The checkout was taken from
 `origin/main`; the only open PR was #241 (discovery findings, not part of this
-plan) and there were no open issues. The main commit had 14 check runs: 13
-successful and `e2e` skipped on the push event. A skip is not a pass. This is a
+plan) and there were no open issues. On that commit the CI jobs
+(backend, backend-postgres, offline-install, web, docker, changes) and the
+CodeQL analyses succeeded, and `e2e` was skipped on the push event. A skip is
+not a pass. This is a
 baseline, not a claim that any pilot gate has passed.
 
 **Scope:** keep the product Assist-only. RINAVI prepares, explains and organizes;
