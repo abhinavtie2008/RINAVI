@@ -30,6 +30,12 @@ HOST = "rinavi.localhost"
 pytestmark = pytest.mark.skipif(CADDY is None, reason="no caddy binary (set RINAVI_CADDY_BIN)")
 
 
+def _tls12_context(cafile: str | None = None) -> ssl.SSLContext:
+    context = ssl.create_default_context(cafile=cafile)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
+
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -72,7 +78,7 @@ def _serve(name: str, port: int) -> ThreadingHTTPServer:
 class _Proxy:
     def __init__(self, port: int, root_pem: Path) -> None:
         self.port = port
-        self.ctx = ssl.create_default_context(cafile=str(root_pem))
+        self.ctx = _tls12_context(cafile=str(root_pem))
 
     def request(
         self,
@@ -201,7 +207,7 @@ def test_http3_is_off_and_no_hsts_or_server_header_is_added(proxy: _Proxy) -> No
 def test_a_client_that_does_not_trust_the_local_ca_is_refused(proxy: _Proxy) -> None:
     sock = socket.create_connection(("127.0.0.1", proxy.port), timeout=20)
     with pytest.raises(ssl.SSLCertVerificationError):
-        ssl.create_default_context().wrap_socket(sock, server_hostname=HOST)
+        _tls12_context().wrap_socket(sock, server_hostname=HOST)
 
 
 def test_only_the_local_site_name_gets_a_certificate(proxy: _Proxy) -> None:
