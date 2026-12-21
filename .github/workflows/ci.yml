@@ -32,6 +32,20 @@ jobs:
       - name: Types
         working-directory: backend
         run: pyright
+      # tests/unit/test_caddy_runtime.py runs the real Caddy against the local-only
+      # proxy config; it skips itself when there is no binary. The release is pinned
+      # and its checksum compared to the value recorded here (SHA-512 of the
+      # caddy_2.10.0_linux_amd64.tar.gz release asset, also in the release's own
+      # checksums file). Nothing is installed: the binary sits in the runner's temp dir.
+      - name: Fetch Caddy for the proxy runtime test
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/caddy.tgz" \
+            https://github.com/caddyserver/caddy/releases/download/v2.10.0/caddy_2.10.0_linux_amd64.tar.gz
+          echo "626682d623ca04356ab3c9a93a82386cfde6d8243b11f2d0eea9e97ba630c7ada62373401e96b72c6690c98ae8dd004d61fafe477f5249690d5cb251ebbfd2d9  $RUNNER_TEMP/caddy.tgz" | sha512sum -c -
+          mkdir "$RUNNER_TEMP/caddy-bin"
+          tar -xzf "$RUNNER_TEMP/caddy.tgz" -C "$RUNNER_TEMP/caddy-bin" caddy
+          echo "RINAVI_CADDY_BIN=$RUNNER_TEMP/caddy-bin/caddy" >> "$GITHUB_ENV"
       - name: Tests
         working-directory: backend
         # The floor is a few points under the measured 97%: it catches a suite

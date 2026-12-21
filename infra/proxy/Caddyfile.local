@@ -14,7 +14,9 @@
 # paths, the body caps, the upstream timeouts and the X-Forwarded-For overwrite are
 # the same, and scripts/check_proxy_config.py holds both files to the same numbers.
 # What differs: the site address, `tls internal`, no ACME contact, `admin off`, no
-# HSTS (a browser would remember it for this host name), and no port 80 listener.
+# HTTP/3, and no port 80 listener. Caddy adds no HSTS here: the web app and the
+# backend send their own (production posture), so a browser does remember this host
+# name as https-only; the README says how to clear that when the pilot ends.
 #
 # One origin on purpose: the session cookie is SameSite=lax, so the web app and the
 # API must be same-site. Everything under /api goes to the backend, the rest to the
@@ -34,6 +36,10 @@
 	skip_install_trust
 
 	servers {
+		# HTTP/1.1 and HTTP/2 only: no HTTP/3, so no UDP listener and no Alt-Svc
+		# advertisement. The compose overlay publishes TCP only anyway.
+		protocols h1 h2
+
 		timeouts {
 			read_header 10s
 			# Time to receive a request body: covers a 10 MiB upload.

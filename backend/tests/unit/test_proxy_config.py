@@ -219,6 +219,7 @@ def test_the_committed_local_config_passes() -> None:
         ("\tadmin off\n", "", 1, "admin API"),
         ("\tauto_https disable_redirects\n", "", 1, "port 80"),
         ("\tskip_install_trust\n", "", 1, "trust store"),
+        ("\t\tprotocols h1 h2\n", "", 1, "HTTP/3"),
         ("\tservers {", "\temail ops@example.test\n\tservers {", 1, "`email`"),
         ("\tservers {", "\tacme_ca https://acme.example.test/dir\n\tservers {", 1, "`acme_ca`"),
         ("\tservers {", "\thttps_port 443\n\tservers {", 1, "ports and bind"),

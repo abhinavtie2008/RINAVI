@@ -162,10 +162,12 @@ def check_local(root: Path) -> list[str]:
     host, _, port = LOCAL_SITE.rpartition(":")
     if not host.endswith(".localhost") or port in ("80", "443"):
         problems.append(f"local: site address {LOCAL_SITE!r} is not a *.localhost host on a non-default port")
+    if not re.search(r"^[ \t]*protocols h1 h2[ \t]*$", glob, re.MULTILINE):
+        problems.append("local: HTTP/3 is not switched off (`protocols h1 h2`): it opens a UDP listener")
     if re.search(r"^[ \t]*(http_port|https_port|bind)\b", text, re.MULTILINE):
         problems.append("local: ports and bind addresses are set in compose, not in the Caddyfile")
     if "Strict-Transport-Security" in text:
-        problems.append("local: HSTS would make a browser remember this host name as https-only")
+        problems.append("local: the proxy must not add HSTS; the apps already send theirs")
     return problems
 
 

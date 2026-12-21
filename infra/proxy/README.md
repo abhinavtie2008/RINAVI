@@ -76,15 +76,17 @@ machine.
 | Certificate | Caddy's built-in local CA (`tls internal`), for `rinavi.localhost` only. No ACME, no Let's Encrypt, no public DNS |
 | Proxy headers | `RINAVI_TRUST_PROXY_HEADERS=true`, which is safe here because the proxy is the sole way in and overwrites `X-Forwarded-For` |
 | Caddy admin API | Off |
-| HSTS | Not sent (a browser would remember the host name as https-only) |
+| HTTP/3 | Off (`protocols h1 h2`): no UDP listener, no `Alt-Svc` |
+| HSTS | The proxy adds none; the web app and the backend send their own (`max-age=31536000; includeSubDomains`), so a browser will remember `rinavi.localhost` as https-only until you clear it (see the end of the next section) |
+| Certificate lifetime | Caddy's local CA issues short-lived leaf certificates (12 hours when checked) and renews them while the proxy runs, so leave the proxy running; the root you trust lasts years |
 | Routes, caps, timeouts, closed paths | Identical to the rung-3 file; `scripts/check_proxy_config.py` holds both to the same numbers |
 
 `rinavi.localhost` rather than `localhost`: the session cookie and the passkey are then
 scoped to this app and not shared with whatever else runs on `localhost`. Chrome, Edge and
-Firefox resolve any `*.localhost` name to the loopback address themselves. Tools using the
-system resolver (curl, Python, and Safari on some systems) may not; add
-`127.0.0.1 rinavi.localhost` to the hosts file, or pass `curl --resolve
-rinavi.localhost:8443:127.0.0.1`.
+Firefox resolve any `*.localhost` name to the loopback address themselves (Chrome checked
+with no hosts-file entry). Other tools may not: recent curl does, but Python and Node
+(`getaddrinfo` / `dns.lookup`) did not on the Ubuntu 24.04 machine used for testing, and
+Safari has not been checked. For those, add `127.0.0.1 rinavi.localhost` to the hosts file.
 
 ### Bringing it up
 
@@ -111,26 +113,41 @@ docker compose --env-file .env.local-https \
   cp proxy:/data/caddy/pki/authorities/local/root.crt ./rinavi-local-root.crt
 ```
 
-Then add `rinavi-local-root.crt` to the trust store of the browser or machine you will use
-(Keychain Access on macOS, the certificate manager on Windows, Firefox's own certificate
-settings, or `/usr/local/share/ca-certificates` plus `update-ca-certificates` on Debian
-or Ubuntu). Take care with two things:
+Then trust `rinavi-local-root.crt` where your browser looks for it:
+
+- **Chrome, Chromium and Edge on Linux** read the per-user NSS database, not the system
+  store (needs `certutil`, package `libnss3-tools`). Verified on Ubuntu 24.04 with Chrome 158:
+  `certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n "RINAVI local CA" -i rinavi-local-root.crt`.
+  Removal: `certutil -d sql:$HOME/.pki/nssdb -D -n "RINAVI local CA"`.
+  Adding the file to `/usr/local/share/ca-certificates` and running `update-ca-certificates`
+  does **not** make Chrome trust it (tested); that only covers curl, Python and similar tools.
+- **Firefox** keeps its own store: Settings, Privacy and Security, View Certificates,
+  Authorities, Import. Not tested.
+- **macOS** (Keychain Access, set the root to "Always Trust") and **Windows** (the
+  Trusted Root Certification Authorities store) are standard procedures and were not tested.
+
+Take care with two things:
 
 - The CA's **private key** is in the `caddy_local_data` volume. Anyone holding it can mint a
   certificate this machine trusts for any name, so keep that volume on this machine, never
   copy `intermediate.key` or `root.key` anywhere, and trust only the public `root.crt`.
 - Caddy is configured with `skip_install_trust`, so it never edits a trust store itself.
-  Trusting the root is a deliberate step you take, and one you undo.
+  Trusting the root is a deliberate step you take, and one you undo. (Caddy run without that
+  setting installs its root into every store it can reach, which is how a throwaway test CA
+  ended up in a sandbox's trust stores during testing.)
 
-When the pilot ends: remove the root from the trust store, then
+When the pilot ends: remove the root from the trust store (commands above), clear the
+remembered HSTS entry for `rinavi.localhost` (Chrome: `chrome://net-internals/#hsts`, "Delete
+domain security policies"), then
 `docker compose --env-file .env.local-https -f compose.pilot.yaml -f compose.local-https.yaml down -v`
 (which also wipes the vault and the database, per the runbook's close-out) and delete
 `rinavi-local-root.crt`.
 
 ### Probing it
 
-`scripts/pilot_closed_shape.py https://rinavi.localhost:8443` checks the closed shape. It
-needs the hosts-file line above and the root certificate:
+`scripts/pilot_closed_shape.py https://rinavi.localhost:8443` checks the closed shape. Python
+does not resolve `*.localhost` on its own, so it needs the hosts-file line above, and it needs
+the root certificate:
 `SSL_CERT_FILE=./rinavi-local-root.crt python3 scripts/pilot_closed_shape.py https://rinavi.localhost:8443`.
 
 ### What this does not settle
@@ -140,5 +157,6 @@ needs the hosts-file line above and the root certificate:
   owner's, and this change touches no ADR or compliance document.
 - It does not decide where a participant sits (reviewer brief D-2 / R2): a participant on
   another machine cannot reach a loopback-only port, by design.
-- Nothing here has been run under Docker or in a real browser yet: see the pull request for
-  exactly what was and was not exercised.
+- The containers themselves have not been started: the compose files were only resolved. The
+  pull request lists what was run natively (real Caddy, backend, web build, PostgreSQL and
+  headless Chrome) and what was not.
