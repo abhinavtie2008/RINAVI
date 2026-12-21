@@ -24,7 +24,8 @@ they change something a user, an operator or a reviewer would notice
   happened. The escape is lossless and applied only when the text is written:
   stored values, the structured packet snapshot and ordinary values are unchanged,
   and the source labels, declaration status and NOT-a-submission notices are as
-  before. The packet page shows the same representation. See
+  before. The packet page shows the same representation, with the same one-line
+  note when anything was escaped. See
   `docs/services/export-and-packet-text.md`. Backend and web; no change to consent,
   retention or the audit trail.
 - New and refreshed drafts pre-fill from the profile only while profile storage

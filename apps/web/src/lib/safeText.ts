@@ -45,3 +45,14 @@ export function escapeText(value: string): string {
   }
   return out;
 }
+
+/**
+ * The same sentence the exported text carries when anything was escaped
+ * (ESCAPE_NOTE in backend/app/modules/applications/safe_text.py), so a
+ * citizen who sees `\\` or `\n` on the packet page is told what it means.
+ */
+export const ESCAPE_NOTE =
+  "Note: line breaks and other control characters in the entries above are " +
+  "written as escape sequences (for example \\n for a line break and \\\\ for " +
+  "a backslash) so they cannot change the layout of this document. The " +
+  "stored entries are unchanged.";

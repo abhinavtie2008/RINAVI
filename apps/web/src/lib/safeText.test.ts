@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { escapeText } from "./safeText";
+import { ESCAPE_NOTE, escapeText } from "./safeText";
 
 // The same cases as backend/tests/unit/test_safe_text.py: the page and the
 // exported text must show a value the same way.
@@ -45,5 +45,18 @@ describe("escapeText", () => {
   it("does not cut a long value", () => {
     const value = `${"x".repeat(400)}\n${"y".repeat(400)}`;
     expect(escapeText(value)).toHaveLength(802);
+  });
+});
+
+describe("ESCAPE_NOTE", () => {
+  // Kept word for word equal to ESCAPE_NOTE in backend/.../safe_text.py, so the
+  // page and the exported text explain the escapes the same way.
+  it("matches the sentence the exported text carries", () => {
+    expect(ESCAPE_NOTE).toBe(
+      "Note: line breaks and other control characters in the entries above are " +
+        "written as escape sequences (for example \\n for a line break and \\\\ for " +
+        "a backslash) so they cannot change the layout of this document. The " +
+        "stored entries are unchanged.",
+    );
   });
 });

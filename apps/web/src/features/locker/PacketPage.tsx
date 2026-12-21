@@ -6,7 +6,7 @@ import { SiteNav } from "@/components/SiteNav";
 import { LoadingMessage, StatusMessage } from "@/components/StatusMessage";
 import { getCase, type CaseRecord } from "@/lib/locker";
 import { usePageTitle } from "@/lib/page-title";
-import { escapeText } from "@/lib/safeText";
+import { ESCAPE_NOTE, escapeText } from "@/lib/safeText";
 
 export function PacketPage({ caseId }: { caseId: string }) {
   const [record, setRecord] = useState<CaseRecord | null>(null);
@@ -39,6 +39,15 @@ export function PacketPage({ caseId }: { caseId: string }) {
   }
 
   const snapshot = record.packet_snapshot;
+  // Say so only when the page shows something other than what was stored, the
+  // same rule the exported text follows.
+  const escapedAny =
+    snapshot.fields.some((field) => escapeText(field.value) !== field.value) ||
+    snapshot.evidence.some((group) =>
+      group.documents.some(
+        (document) => escapeText(document.filename) !== document.filename,
+      ),
+    );
 
   return (
     <main id="main" className="flex w-full max-w-2xl flex-col gap-6 break-words">
@@ -83,6 +92,11 @@ export function PacketPage({ caseId }: { caseId: string }) {
             )}
           </div>
         ))}
+        {escapedAny ? (
+          <p data-testid="packet-escape-note" className="text-xs text-neutral-600">
+            {ESCAPE_NOTE}
+          </p>
+        ) : null}
       </section>
 
       <section className="flex flex-col gap-2">

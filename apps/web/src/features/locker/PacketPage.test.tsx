@@ -83,6 +83,39 @@ describe("PacketPage", () => {
     // The real entries are still one each, and ordinary values are unchanged.
     expect(screen.getAllByText("Applicant name:")).toHaveLength(1);
     expect(screen.getByText(/Asha Devi/)).toBeInTheDocument();
+    // The page says what the backslashes mean, as the exported text does.
+    expect(screen.getByTestId("packet-escape-note")).toHaveTextContent(
+      /written as escape sequences/,
+    );
+  });
+
+  it("explains a doubled backslash and says nothing when nothing was escaped", async () => {
+    mockApi([
+      [
+        "/api/v1/locker/cases/case-1",
+        () =>
+          jsonResponse(
+            caseRecord({
+              packet_snapshot: packetSnapshot({
+                fields: [
+                  { id: "address", label: "Address", value: "12\\3 Main Road", origin: "citizen" },
+                ],
+              }),
+            }),
+          ),
+      ],
+    ]);
+
+    const { unmount } = render(<PacketPage caseId="case-1" />);
+
+    expect(await screen.findByText(/12\\\\3 Main Road/)).toBeInTheDocument();
+    expect(screen.getByTestId("packet-escape-note")).toBeInTheDocument();
+    unmount();
+
+    mockApi([["/api/v1/locker/cases/case-1", () => jsonResponse(caseRecord())]]);
+    render(<PacketPage caseId="case-1" />);
+    expect(await screen.findByText(/Asha Devi/)).toBeInTheDocument();
+    expect(screen.queryByTestId("packet-escape-note")).not.toBeInTheDocument();
   });
 
   it("titles the page with the case reference and the packet section", async () => {

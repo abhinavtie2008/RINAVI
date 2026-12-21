@@ -40,7 +40,9 @@ entered. The escape is applied where the text is written (`safe_text.py`,
 (`apps/web/src/lib/safeText.ts`).
 
 The packet page shows the structured snapshot, not the text. It escapes the same
-characters so the two agree. Tests check that every snapshot field and filename
+characters so the two agree. When anything on the page was escaped
+(a backslash counts), the page carries the same one-line note as the text, so a
+citizen who sees `\\` or `\n` knows what it means. Tests check that every snapshot field and filename
 appears, escaped, in the text, and that the first line, the last line, the
 headings and the declaration line are exactly what the draft says.
 
