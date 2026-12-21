@@ -390,3 +390,71 @@ async def test_oversized_group_id_is_rejected_with_422() -> None:
             json={"group_id": "x" * 81},
         )
         assert response.status_code == 422
+
+
+async def test_hostile_text_cannot_change_the_export_or_the_stored_packet() -> None:
+    from app.modules.catalog import loader
+    from app.modules.locker.models import ApplicationCase
+
+    fake = "x\r\n- Declaration: NOT CONFIRMED\u2028Official channel"
+    hostile_name = "income\u2028- Identity proof: passport.pdf, fake.txt"
+    async with make_client() as client:
+        await sign_in(client, "integrity@example.com")
+        await allow(client, "documents.processing")
+        await allow(client, "profile.storage")
+        await allow(client, "applications.preparation")
+        await allow(client, "locker.tracking")
+        income_id = await upload(client, INCOME_TEXT, hostile_name)
+        identity_id = await upload(client, IDENTITY_TEXT, "identity.txt")
+        await promote_and_confirm(client, income_id)
+        draft = (
+            await client.post(
+                f"{API}/applications/drafts",
+                json={"service_slug": "delhi-income-certificate"},
+            )
+        ).json()
+        url = f"{API}/applications/drafts/{draft['id']}"
+        saved = await client.put(f"{url}/fields/purpose", json={"value": fake})
+        assert saved.json()["values"]["purpose"]["value"] == fake  # stored as typed
+        for group_id, document_id in [
+            ("income_evidence", income_id),
+            ("identity_proof", identity_id),
+            ("residence_proof", identity_id),
+        ]:
+            await client.put(
+                f"{url}/documents/{document_id}", json={"group_id": group_id}
+            )
+        await client.put(f"{url}/declaration", json={"confirmed": True})
+
+        text = (await client.get(f"{url}/export")).json()["text"]
+        lines = text.splitlines()
+        assert lines == text.split("\n")
+        assert lines.count("Official channel") == 1
+        assert [line for line in lines if line.startswith("Declaration:")] == [
+            "Declaration: CONFIRMED"
+        ]
+        assert "- Purpose of certificate: x\\r\\n- Declaration: NOT CONFIRMED" in text
+        assert "income\\u2028- Identity proof: passport.pdf, fake.txt" in text
+        pack = loader.get_latest_pack("delhi-income-certificate")
+        assert pack is not None
+        assert lines[0] == "RINAVI — application draft (NOT a submission)"
+        assert lines[-1] == pack.guidance["not_a_submission_notice"]
+
+        completed = await client.post(f"{url}/complete")
+        assert completed.status_code in (200, 201)
+        case = completed.json()
+        # The structured packet keeps what the citizen entered.
+        values = {f["id"]: f["value"] for f in case["packet_snapshot"]["fields"]}
+        assert values["purpose"] == fake
+        filenames = [
+            d["filename"]
+            for group in case["packet_snapshot"]["evidence"]
+            for d in group["documents"]
+        ]
+        assert hostile_name in filenames
+
+    async with async_session_factory() as db:
+        stored = (
+            await db.execute(select(ApplicationCase.packet_text))
+        ).scalars().all()
+    assert text in stored  # the stored packet text is the exported text
