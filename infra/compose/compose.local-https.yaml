@@ -1,0 +1,61 @@
+# Local-only HTTPS for one operator machine, as a compose overlay on compose.pilot.yaml.
+# WRITTEN, NOT DEPLOYED: nothing in the repo starts it, and it exposes nothing beyond
+# this machine's loopback interface.
+#
+#   cd infra/compose
+#   cp .env.local-https.example .env.local-https   # fill the two secrets; never commit it
+#   docker compose --env-file .env.local-https \
+#     -f compose.pilot.yaml -f compose.local-https.yaml up --build -d --wait
+#   # trust Caddy's local CA once, then open https://rinavi.localhost:8443
+#   # (infra/proxy/README.md, "Local-only HTTPS")
+#
+# What this adds to compose.pilot.yaml, and why it is an overlay rather than a copy:
+#   * `proxy`: a Caddy that terminates TLS with its own local CA (`tls internal`) and
+#     publishes ONE port, 127.0.0.1:8443. It never publishes 80 or 443 and never binds
+#     anything but loopback, so the machine's network address reaches nothing;
+#   * the backend and web ports compose.pilot.yaml publishes on 127.0.0.1 are removed
+#     (`!reset`): the proxy is the only way in, which is what makes
+#     RINAVI_TRUST_PROXY_HEADERS=true safe (the proxy overwrites X-Forwarded-For);
+#   * the five origin values are pinned to https://rinavi.localhost:8443 here, so a
+#     stale or hostile environment cannot point the invite links, the passkey origin or
+#     the web build somewhere else. The production posture itself stays in
+#     compose.pilot.yaml, untouched.
+# `scripts/check_local_https.py` (run in CI) fails if any of that drifts. For a public
+# hostname use compose.proxy.yaml instead; ADR-0004 forbids that before legal item 83.
+services:
+  proxy:
+    image: caddy:2.10
+    restart: unless-stopped
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    volumes:
+      - ../proxy/Caddyfile.local:/etc/caddy/Caddyfile:ro
+      # The local CA's root key lives in this volume: treat it like a secret, and
+      # `docker compose down -v` it with the rest when the pilot ends.
+      - caddy_local_data:/data
+    ports:
+      - "127.0.0.1:8443:8443"
+    depends_on:
+      backend:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+  backend:
+    # Reset, not merged: with no published port the proxy is the sole way in.
+    ports: !reset []
+    environment:
+      RINAVI_PILOT_INVITE_BASE_URL: https://rinavi.localhost:8443
+      RINAVI_WEBAUTHN_ORIGIN: https://rinavi.localhost:8443
+      RINAVI_WEBAUTHN_RP_ID: rinavi.localhost
+      RINAVI_CORS_ORIGINS: '["https://rinavi.localhost:8443"]'
+      # Safe only because the proxy is the sole way in and overwrites the header.
+      RINAVI_TRUST_PROXY_HEADERS: "true"
+
+  web:
+    ports: !reset []
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: https://rinavi.localhost:8443
+
+volumes:
+  caddy_local_data:

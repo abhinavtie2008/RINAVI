@@ -32,6 +32,20 @@ jobs:
       - name: Types
         working-directory: backend
         run: pyright
+      # tests/unit/test_caddy_runtime.py runs the real Caddy against the local-only
+      # proxy config; it skips itself when there is no binary. The release is pinned
+      # and its checksum compared to the value recorded here (SHA-512 of the
+      # caddy_2.10.0_linux_amd64.tar.gz release asset, also in the release's own
+      # checksums file). Nothing is installed: the binary sits in the runner's temp dir.
+      - name: Fetch Caddy for the proxy runtime test
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/caddy.tgz" \
+            https://github.com/caddyserver/caddy/releases/download/v2.10.0/caddy_2.10.0_linux_amd64.tar.gz
+          echo "626682d623ca04356ab3c9a93a82386cfde6d8243b11f2d0eea9e97ba630c7ada62373401e96b72c6690c98ae8dd004d61fafe477f5249690d5cb251ebbfd2d9  $RUNNER_TEMP/caddy.tgz" | sha512sum -c -
+          mkdir "$RUNNER_TEMP/caddy-bin"
+          tar -xzf "$RUNNER_TEMP/caddy.tgz" -C "$RUNNER_TEMP/caddy-bin" caddy
+          echo "RINAVI_CADDY_BIN=$RUNNER_TEMP/caddy-bin/caddy" >> "$GITHUB_ENV"
       - name: Tests
         working-directory: backend
         # The floor is a few points under the measured 97%: it catches a suite
@@ -179,7 +193,7 @@ jobs:
               exit 0
             fi
           fi
-          if git diff --name-only "$base" HEAD | grep -Eq '^(backend/|apps/web/|catalog/|infra/compose/|infra/proxy/|scripts/check_proxy_config\.py|\.dockerignore|\.github/workflows/ci\.yml)'; then
+          if git diff --name-only "$base" HEAD | grep -Eq '^(backend/|apps/web/|catalog/|infra/compose/|infra/proxy/|scripts/check_proxy_config\.py|scripts/check_local_https\.py|\.dockerignore|\.github/workflows/ci\.yml)'; then
             echo "images=true" >> "$GITHUB_OUTPUT"
           else
             echo "images=false" >> "$GITHUB_OUTPUT"
@@ -228,6 +242,17 @@ jobs:
           docker compose -f infra/compose/compose.yaml -f infra/compose/compose.proxy.yaml config --quiet
           docker run --rm -e RINAVI_SITE_ADDRESS -e RINAVI_ACME_EMAIL \
             -v "$PWD/infra/proxy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 \
+            caddy validate --config /etc/caddy/Caddyfile
+      # Local-only HTTPS (one operator machine, loopback only) is prepared, not
+      # deployed either: this checks that it still parses, still publishes only
+      # 127.0.0.1:8443 and still pins the production posture and the local origin.
+      - name: Validate the local-only HTTPS overlay
+        if: steps.changes.outputs.images == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/check_local_https.py
+          docker run --rm \
+            -v "$PWD/infra/proxy/Caddyfile.local:/etc/caddy/Caddyfile:ro" caddy:2 \
             caddy validate --config /etc/caddy/Caddyfile
       - name: Assert the image contract
         if: steps.changes.outputs.images == 'true'

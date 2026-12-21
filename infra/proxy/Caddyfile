@@ -55,9 +55,13 @@
 	}
 
 	# Closed in the backend when RINAVI_ENVIRONMENT=production; refused here too
-	# so a misconfigured backend still does not publish them.
+	# so a misconfigured backend still does not publish them. A `handle`, and first:
+	# a bare `respond` is ordered after every `handle`, so the catch-all `handle`
+	# below would take these paths and send them upstream.
 	@closed path /docs /docs/* /redoc /redoc/* /openapi.json /api/v1/auth/dev-signin
-	respond @closed 404
+	handle @closed {
+		respond 404
+	}
 
 	@upload {
 		method POST

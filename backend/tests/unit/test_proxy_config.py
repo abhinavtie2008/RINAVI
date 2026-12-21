@@ -9,6 +9,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[3]
 FILES = (
     "infra/proxy/Caddyfile",
+    "infra/proxy/Caddyfile.local",
     "apps/web/src/lib/api.ts",
     "backend/app/modules/vault/validation.py",
     "backend/app/modules/documents/extraction.py",
@@ -16,6 +17,7 @@ FILES = (
 
 
 CADDY = "infra/proxy/Caddyfile"
+LOCAL = "infra/proxy/Caddyfile.local"
 API_TS = "apps/web/src/lib/api.ts"
 VALIDATION = "backend/app/modules/vault/validation.py"
 EXTRACTION = "backend/app/modules/documents/extraction.py"
@@ -104,7 +106,22 @@ def test_the_committed_config_passes() -> None:
         # Paths that must stay closed.
         (CADDY, " /openapi.json", "", 1, "/openapi.json is not refused"),
         (CADDY, " /api/v1/auth/dev-signin", "", 1, "dev-signin is not refused"),
-        (CADDY, "respond @closed 404", "respond @closed 200", 1, "404"),
+        (CADDY, "\t\trespond 404\n", "\t\trespond 200\n", 1, "404"),
+        # A bare `respond` is ordered after every `handle`: it never runs.
+        (
+            CADDY,
+            "\thandle @closed {\n\t\trespond 404\n\t}\n",
+            "\trespond @closed 404\n",
+            1,
+            "handle @closed",
+        ),
+        (
+            CADDY,
+            "\thandle @closed {\n\t\trespond 404\n\t}\n",
+            "",
+            1,
+            "handle @closed",
+        ),
     ],
 )
 def test_drift_is_caught(
@@ -128,6 +145,7 @@ def test_main_exits_one_on_a_failure_and_zero_on_a_pass(tree: Path) -> None:
     assert _script().main(["--root", str(tree)]) == 0
     _edit(tree, CADDY, "write 130s", "write 100s")
     assert _script().main(["--root", str(tree)]) == 1
+
 
 def test_nothing_starts_the_proxy() -> None:
     assert _script().check_nothing_starts_it(REPO) == []
@@ -163,3 +181,82 @@ def test_a_demo_that_includes_the_proxy_is_caught(tmp_path: Path) -> None:
     (compose / "compose.yaml").write_text("include:\n  - compose.proxy.yaml\n")
 
     assert any("demo compose" in p for p in _script().check_nothing_starts_it(tmp_path))
+
+
+def test_the_committed_local_config_passes() -> None:
+    assert _script().check_local(REPO) == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "count", "expect"),
+    [
+        # The loopback-only file is held to the same numbers as the public one.
+        (
+            "response_header_timeout 125s",
+            "response_header_timeout 60s",
+            1,
+            "upload: response_header_timeout",
+        ),
+        ("read_timeout 35s", "read_timeout 20s", 2, "read_timeout"),
+        ("write 130s", "write 100s", 1, "server write"),
+        ("max_size 11MiB", "max_size 5MiB", 1, "upload: body cap"),
+        (
+            "header_up X-Forwarded-For {remote_host}",
+            "header_up X-Real-IP {remote_host}",
+            3,
+            "X-Forwarded-For",
+        ),
+        (" /openapi.json", "", 1, "/openapi.json is not refused"),
+        ("\t\trespond 404\n", "\t\trespond 200\n", 1, "404"),
+        (
+            "\thandle @closed {\n\t\trespond 404\n\t}\n",
+            "\trespond @closed 404\n",
+            1,
+            "handle @closed",
+        ),
+        # ...and to what makes it local-only.
+        ("\ttls internal\n", "", 1, "tls internal"),
+        ("\tadmin off\n", "", 1, "admin API"),
+        ("\tauto_https disable_redirects\n", "", 1, "port 80"),
+        ("\tskip_install_trust\n", "", 1, "trust store"),
+        ("\t\tprotocols h1 h2\n", "", 1, "HTTP/3"),
+        ("\tservers {", "\temail ops@example.test\n\tservers {", 1, "`email`"),
+        ("\tservers {", "\tacme_ca https://acme.example.test/dir\n\tservers {", 1, "`acme_ca`"),
+        ("\tservers {", "\thttps_port 443\n\tservers {", 1, "ports and bind"),
+        ("rinavi.localhost:8443 {", "pilot.example.in {", 1, "no block starting"),
+        ("-Server\n", '-Server\n\t\t?Strict-Transport-Security "max-age=1"\n', 1, "HSTS"),
+    ],
+)
+def test_local_drift_is_caught(tree: Path, old: str, new: str, count: int, expect: str) -> None:
+    _edit(tree, LOCAL, old, new, count=count)
+
+    try:
+        problems = _script().check_local(tree)
+    except ValueError as exc:
+        problems = [str(exc)]
+
+    assert any(expect in problem for problem in problems), problems
+
+
+@pytest.mark.parametrize("overlay", ["compose.proxy.yaml", "compose.local-https.yaml"])
+def test_a_workflow_that_starts_either_overlay_is_caught(tmp_path: Path, overlay: str) -> None:
+    _workflow(tmp_path, f"run: docker compose -f compose.yaml -f {overlay} up -d proxy")
+
+    assert any(overlay in p for p in _script().check_nothing_starts_it(tmp_path))
+
+
+def test_a_workflow_that_validates_the_local_overlay_is_allowed(tmp_path: Path) -> None:
+    _workflow(
+        tmp_path,
+        "run: docker compose -f compose.pilot.yaml -f compose.local-https.yaml config --quiet",
+    )
+
+    assert _script().check_nothing_starts_it(tmp_path) == []
+
+
+def test_a_demo_that_includes_the_local_overlay_is_caught(tmp_path: Path) -> None:
+    compose = tmp_path / "infra" / "compose"
+    compose.mkdir(parents=True)
+    (compose / "compose.yaml").write_text("include:\n  - compose.local-https.yaml\n")
+
+    assert any("local-https" in p for p in _script().check_nothing_starts_it(tmp_path))

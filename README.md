@@ -53,6 +53,7 @@ and not built.
 - `backend` — FastAPI modular monolith (Python)
 - `catalog` — versioned, source-linked service definitions and form templates
 - `infra/compose/compose.pilot.yaml` — the pilot host's production-posture stack (fixed settings, required secrets, loopback-only ports); see the pilot runbook §2. Nothing starts it: `scripts/check_pilot_compose.py` fails if CI or the demo compose refers to it, and `scripts/pilot_closed_shape.py` probes a running stack
+- `infra/compose/compose.local-https.yaml` + `infra/proxy/Caddyfile.local` — local-only HTTPS for one operator machine: a loopback-only Caddy on `127.0.0.1:8443` with its own local CA, in front of the pilot stack, nothing internet-reachable; see `infra/proxy/README.md`. Nothing starts it: `scripts/check_local_https.py` (run in CI) fails if it publishes anything else, drifts from the production posture, or if CI or the demo compose refers to it
 - `infra/compose` — one-command local demo (PostgreSQL, backend, web) with a Redis service for the shared rate-limit store (opt-in: export `RINAVI_RATE_LIMIT_STORAGE_URI=redis://redis:6379/0` before `up`; the default is per-process `memory://`) (object storage is not wired yet)
 - `docs` — architecture decision records, compliance, evaluation, handbook, and a static demo of the web UI (see `docs/README.md`)
 - `scripts` — bootstrap, dev, and check commands
