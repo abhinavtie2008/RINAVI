@@ -154,6 +154,28 @@ describe("CaseDetail", () => {
     expect(events[2]).toHaveTextContent("Application prepared");
   });
 
+  // Phase 1C: a green "Acknowledged" chip reads as portal confirmation. The
+  // status is only what the citizen recorded, so the page says that beside the
+  // chip, for every status, not only in the consent gate.
+  it.each(["prepared", "submitted", "acknowledged", "outcome_received"] as const)(
+    "says next to the %s status that the citizen recorded it and RINAVI cannot see the portal",
+    async (status) => {
+      mockApi([
+        [
+          "/api/v1/locker/cases/case-1",
+          () => jsonResponse(caseRecord({ status })),
+        ],
+      ]);
+
+      render(<CaseDetail caseId="case-1" />);
+
+      const note = await screen.findByTestId("status-recorded-note");
+      expect(note).toHaveTextContent("You record each status yourself");
+      expect(note).toHaveTextContent("RINAVI cannot see the portal");
+      expect(note).toHaveTextContent("does not update it");
+    },
+  );
+
   it("titles the page with the case reference", async () => {
     mockApi([
       [

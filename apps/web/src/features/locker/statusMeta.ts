@@ -11,3 +11,9 @@ export const STATUS_META: Record<CaseStatus, { label: string; className: string 
   abandoned: { label: "Abandoned", className: "bg-neutral-200 text-neutral-600" },
   uncertain: { label: "Uncertain", className: "bg-amber-100 text-amber-800" },
 };
+
+// A status chip (a green "Acknowledged" above all) reads as portal
+// confirmation. Every status is something the citizen recorded, so the
+// locker pages say so next to the chip.
+export const STATUS_RECORDED_NOTE =
+  "You record each status yourself. RINAVI cannot see the portal and does not update it for you.";

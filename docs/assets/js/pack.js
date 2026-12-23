@@ -126,7 +126,7 @@
     },
     requirement: { at_least_one: "At least one needed", optional: "Optional" },
     note: {
-      ocr_not_configured: "Images wait for text recognition, which isn't available yet.",
+      ocr_not_configured: "Image text recognition is not configured, so RINAVI could not read this image. Upload a text-based PDF or TXT instead.",
       pdf_not_read_in_demo: "This demo reads text files only. Use a .txt file, or the full app for PDFs.",
       no_fields_detected: "No fields were found. Each line should look like “Name: …”.",
       empty_file: "The file is empty.",
