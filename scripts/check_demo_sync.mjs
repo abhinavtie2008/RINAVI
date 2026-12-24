@@ -7,6 +7,7 @@
 //   4. docs/assets/js/core.js -> the five promises the trust page makes (D8), asserted below
 //   5. docs/assets/js/pages.js, ui.js -> visitor-supplied text is escaped in the HTML (check_demo_escaping.mjs)
 //   6. docs/assets/js/core.js -> blocked storage is reported, impossible dates are refused (check_demo_storage.mjs)
+//   7. docs/assets/js/*, docs/*.html -> an image is never shown as readable, and no wording promises image reading (check_demo_documents.mjs)
 //
 // Usage (from anywhere): node scripts/check_demo_sync.mjs
 // Needs Python 3.10+ for step 3 (PYTHON=... to choose one). It stubs pypdf, so no install is needed.
@@ -20,6 +21,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { runDocumentChecks } from "./check_demo_documents.mjs";
 import { runEscapingChecks } from "./check_demo_escaping.mjs";
 import { runStorageChecks } from "./check_demo_storage.mjs";
 
@@ -553,6 +555,9 @@ runEscapingChecks(check, root);
 
 // ------------------------------------------------- 6. blocked storage and impossible dates in the demo
 runStorageChecks(check, root);
+
+// ------------------------------------------------- 7. what the demo says about document types
+runDocumentChecks(check, root);
 
 if (failures.length) {
   console.error(`\n${failures.length} check(s) failed. The demo under docs/ has drifted from the code it copies.`);

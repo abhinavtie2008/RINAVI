@@ -13,7 +13,7 @@ import {
 } from "@/lib/locker";
 import { grantConsent, hasActiveGrant, listGrants } from "@/lib/vault";
 
-import { STATUS_META } from "./statusMeta";
+import { STATUS_META, STATUS_RECORDED_NOTE } from "./statusMeta";
 
 export function CasesPage() {
   const [ready, setReady] = useState(false);
@@ -221,35 +221,43 @@ export function CasesPage() {
           </p>
         ) : null
       ) : (
-        <ul className="flex flex-col gap-2">
-          {cases.map((caseRecord) => (
-            <li
-              key={caseRecord.id}
-              data-testid="case-row"
-              className="rounded border border-neutral-200 p-4"
-            >
-              <div className="flex items-center gap-3">
-                <Link
-                  href={`/locker/${caseRecord.id}`}
-                  className="font-medium underline"
-                >
-                  {caseRecord.service_name}
-                </Link>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs ${STATUS_META[caseRecord.status].className}`}
-                >
-                  {STATUS_META[caseRecord.status].label}
-                </span>
-              </div>
-              <p className="text-xs text-neutral-500">
-                Started {new Date(caseRecord.created_at).toLocaleDateString()}
-                {caseRecord.reference_number
-                  ? ` · Reference ${caseRecord.reference_number}`
-                  : ""}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p
+            data-testid="status-recorded-note"
+            className="text-xs text-neutral-600"
+          >
+            {STATUS_RECORDED_NOTE}
+          </p>
+          <ul className="flex flex-col gap-2">
+            {cases.map((caseRecord) => (
+              <li
+                key={caseRecord.id}
+                data-testid="case-row"
+                className="rounded border border-neutral-200 p-4"
+              >
+                <div className="flex items-center gap-3">
+                  <Link
+                    href={`/locker/${caseRecord.id}`}
+                    className="font-medium underline"
+                  >
+                    {caseRecord.service_name}
+                  </Link>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs ${STATUS_META[caseRecord.status].className}`}
+                  >
+                    {STATUS_META[caseRecord.status].label}
+                  </span>
+                </div>
+                <p className="text-xs text-neutral-500">
+                  Started {new Date(caseRecord.created_at).toLocaleDateString()}
+                  {caseRecord.reference_number
+                    ? ` · Reference ${caseRecord.reference_number}`
+                    : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {error !== null ? (
         <StatusMessage testId="locker-error">{error}</StatusMessage>

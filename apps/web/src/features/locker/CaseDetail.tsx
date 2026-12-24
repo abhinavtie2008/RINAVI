@@ -19,7 +19,7 @@ import {
 import { usePageTitle } from "@/lib/page-title";
 import { grantConsent, hasActiveGrant, listGrants } from "@/lib/vault";
 
-import { STATUS_META } from "./statusMeta";
+import { STATUS_META, STATUS_RECORDED_NOTE } from "./statusMeta";
 
 const SUGGESTED_LINKS_PREFIX = "rinavi:suggested-links:";
 
@@ -259,6 +259,12 @@ export function CaseDetail({ caseId }: { caseId: string }) {
         <p className="text-xs text-neutral-500">
           Pack {record.pack_version} · Prepared{" "}
           {new Date(record.created_at).toLocaleDateString()}
+        </p>
+        <p
+          data-testid="status-recorded-note"
+          className="text-xs text-neutral-600"
+        >
+          {STATUS_RECORDED_NOTE}
         </p>
       </header>
 

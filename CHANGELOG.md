@@ -13,6 +13,13 @@ they change something a user, an operator or a reviewer would notice
 
 ### Privacy and safety
 
+- The case locker and each case page now say, beside the status, that the citizen
+  records every status and that RINAVI cannot see the portal (a green
+  "Acknowledged" chip no longer stands alone). The static demo's unsupported-file
+  and image notes, upload hint and About page no longer list images as usable or
+  promise image text recognition later, and `scripts/check_demo_documents.mjs`
+  (run by `check_demo_sync.mjs`) fails if that wording returns. A browser spec
+  covers the case-status note on desktop and at 390px (Phase 1C copy audit).
 - New and refreshed drafts pre-fill from the profile only while profile storage
   is allowed; existing draft values stay, and allowing it again restores
   pre-filling. Nothing is deleted (backend and demo).

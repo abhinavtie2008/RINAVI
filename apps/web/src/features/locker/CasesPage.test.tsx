@@ -121,6 +121,37 @@ describe("CasesPage", () => {
     expect(screen.getByText(/REF-42/)).toBeInTheDocument();
   });
 
+  it("says once above the list that statuses are recorded by the citizen", async () => {
+    mockApi([
+      ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+      [
+        "/api/v1/locker/cases",
+        () =>
+          jsonResponse([
+            caseSummary({ id: "case-3", status: "acknowledged" }),
+          ]),
+      ],
+    ]);
+
+    render(<CasesPage />);
+
+    const note = await screen.findByTestId("status-recorded-note");
+    expect(note).toHaveTextContent("You record each status yourself");
+    expect(note).toHaveTextContent("RINAVI cannot see the portal");
+  });
+
+  it("does not show the recorded-status note on an empty locker", async () => {
+    mockApi([
+      ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+      ["/api/v1/locker/cases", () => jsonResponse([])],
+    ]);
+
+    render(<CasesPage />);
+
+    await screen.findByTestId("locker-empty");
+    expect(screen.queryByTestId("status-recorded-note")).not.toBeInTheDocument();
+  });
+
   it("does not call a failed case list an empty locker, and retries it", async () => {
     let listCalls = 0;
     mockApi([
