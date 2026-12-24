@@ -188,7 +188,7 @@
     const name = String(meta.name || "document").slice(0, 120);
     const ext = (name.split(".").pop() || "").toLowerCase();
     if (meta.size > MAX_UPLOAD) throw new ApiError(413, "That file is larger than 10 MB.");
-    if (!["pdf", "png", "jpg", "jpeg", "txt"].includes(ext)) throw new ApiError(415, "RINAVI cannot use this type of file. Upload a text-based PDF or a TXT file.");
+    if (!["pdf", "png", "jpg", "jpeg", "txt"].includes(ext)) throw new ApiError(415, "RINAVI cannot use this type of file. Upload a TXT file here (the full app also reads text-based PDFs).");
     const mime = ext === "pdf" ? "application/pdf" : ext === "txt" ? "text/plain" : "image/" + (ext === "png" ? "png" : "jpeg");
     const doc = { id: uid("doc"), original_filename: name, size: meta.size || 0, mime, created_at: now(), text: null };
     // Aadhaar stays on the portal: the number is dropped before anything is stored or shown.
