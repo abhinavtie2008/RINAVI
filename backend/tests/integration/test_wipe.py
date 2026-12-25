@@ -416,3 +416,25 @@ def test_command_accepts_a_uuid_or_all() -> None:
     with pytest.raises(SystemExit):
         script._parse_args(["--user", str(user_id), "--all"])
 
+
+def test_command_reports_a_storage_failure_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A purge that cannot unlink a blob raises OSError. The operator reading
+    # runbook section 5 needs the next step, not a Python traceback, and the
+    # message names the error class only, as the account route's log does.
+    script = _load_script()
+    user_id = uuid.uuid4()
+
+    async def storage_fault(_args) -> int:
+        raise PermissionError(13, "Operation not permitted", f"/vault/{user_id}")
+
+    monkeypatch.setattr(script, "_run", storage_fault)
+
+    assert script.main(["--user", str(user_id)]) == 1
+
+    captured = capsys.readouterr()
+    assert "wipe failed: storage error (PermissionError)" in captured.err
+    assert "retry once" in captured.err
+    assert "Traceback" not in captured.err
+    assert str(user_id) not in captured.err
