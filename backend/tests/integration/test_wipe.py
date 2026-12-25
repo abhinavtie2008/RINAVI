@@ -24,6 +24,7 @@ from app.modules.consent.models import ConsentRecord
 from app.modules.documents.models import ExtractedField
 from app.modules.identity.models import Credential, PilotInvite, Session, User, utcnow
 from app.modules.identity.wipe import WipeReport, wipe_all, wipe_participant
+from app.modules.identity.wipe_verify import verify_participant
 from app.modules.locker.models import ApplicationCase, CaseEvent
 from app.modules.profile.models import ProfileValue
 from app.modules.vault.models import Document
@@ -258,6 +259,134 @@ async def test_wipe_of_one_participant_leaves_the_other_untouched(
         assert (storage_root / str(bob_id)).exists()
 
 
+# The tables a participant's rows live in, read the same way before and after.
+_PARTICIPANT_MODELS = (
+    User,
+    Session,
+    Credential,
+    PilotInvite,
+    Document,
+    ExtractedField,
+    ProfileValue,
+    ApplicationDraft,
+    ApplicationCase,
+    CaseEvent,
+    ConsentRecord,
+)
+
+
+async def _snapshot(db) -> dict[str, int]:
+    return {model.__name__: await _count(db, model) for model in _PARTICIPANT_MODELS}
+
+
+def _fail_after_removing_one_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A purge that dies part-way: one blob gone, the rest still on disk."""
+    import app.modules.identity.wipe as wipe_module
+
+    def broken_rmtree(path, *args, **kwargs):
+        first = sorted(Path(path).rglob("*.bin"))[0]
+        first.unlink()
+        raise OSError("storage unavailable")
+
+    monkeypatch.setattr(wipe_module.shutil, "rmtree", broken_rmtree)
+
+
+async def test_failed_blob_purge_keeps_every_row_and_writes_no_deletion_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # retention-policy.md §3 and the runbook's step 1: blobs go first, so a
+    # failed purge must leave the account whole and recoverable, and must not
+    # leave behind an `account.deleted` row that says the wipe happened.
+    storage_root = tmp_path / "vault"
+    async with async_session_factory() as db:
+        user = await _seed(db, storage_root)
+        user_id = user.id
+        (storage_root / str(user_id) / f"{uuid.uuid4()}.bin").write_bytes(b"more")
+        before = await _snapshot(db)
+        audit_before = (
+            await db.execute(select(AuditEvent.action, AuditEvent.actor_user_id))
+        ).all()
+
+        _fail_after_removing_one_file(monkeypatch)
+        with pytest.raises(OSError, match="storage unavailable"):
+            await wipe_participant(db, user_id, storage_root)
+
+    async with async_session_factory() as db:
+        assert await _snapshot(db) == before
+        assert all(count > 0 for count in before.values()), before
+        # No deletion record, and the existing audit row still names the actor:
+        # severing is part of a *completed* wipe only.
+        audit_after = (
+            await db.execute(select(AuditEvent.action, AuditEvent.actor_user_id))
+        ).all()
+        assert audit_after == audit_before
+        assert "account.deleted" not in {action for action, _ in audit_after}
+        assert all(actor == user_id for _, actor in audit_after)
+    # The directory is still there (one blob already gone): the rows and the
+    # blobs now disagree, which is exactly why the operator retries instead of
+    # deleting the folder by hand.
+    assert (storage_root / str(user_id)).exists()
+    assert len(list((storage_root / str(user_id)).glob("*.bin"))) == 1
+
+
+async def test_retry_after_a_failed_purge_removes_everything_and_the_verifier_agrees(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    storage_root = tmp_path / "vault"
+    async with async_session_factory() as db:
+        user = await _seed(db, storage_root)
+        user_id = user.id
+        (storage_root / str(user_id) / f"{uuid.uuid4()}.bin").write_bytes(b"more")
+
+        _fail_after_removing_one_file(monkeypatch)
+        with pytest.raises(OSError):
+            await wipe_participant(db, user_id, storage_root)
+        # The independent verifier must see the failure for what it is.
+        failed = await verify_participant(db, user_id, storage_root, label="P07")
+        assert not failed.ok
+        assert failed.counts["users"] == 1
+        assert failed.counts["pilot_invites"] == 2
+        assert len(failed.blobs) == 1
+
+        monkeypatch.undo()
+        report = await wipe_participant(db, user_id, storage_root)
+        assert report.ok
+        # Only the blob the failed attempt did not reach is left to remove.
+        assert report.blobs_removed == 1
+        assert report.removed["users"] == 1
+        assert report.removed["pilot_invites"] == 2
+
+        clean = await verify_participant(db, user_id, storage_root, label="P07")
+
+    assert clean.ok, clean.survivors
+    assert clean.blobs == []
+    assert not (storage_root / str(user_id)).exists()
+    async with async_session_factory() as db:
+        assert set((await _snapshot(db)).values()) == {0}
+        events = (await db.execute(select(AuditEvent))).scalars().all()
+        # Exactly one deletion record, written by the attempt that succeeded.
+        assert [event.action for event in events].count("account.deleted") == 1
+        assert all(event.actor_user_id is None for event in events)
+
+
+async def test_failed_purge_of_one_participant_leaves_the_other_untouched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    storage_root = tmp_path / "vault"
+    async with async_session_factory() as db:
+        alice = await _seed(db, storage_root, "pilot+alice@rinavi.test", label="ALICE")
+        bob = await _seed(db, storage_root, "pilot+bob@rinavi.test", label="BOB")
+        alice_id, bob_id = alice.id, bob.id
+        _fail_after_removing_one_file(monkeypatch)
+        with pytest.raises(OSError):
+            await wipe_participant(db, alice_id, storage_root)
+
+        assert await _count(db, User) == 2
+        assert await _count(db, Document, user_id=bob_id) == 1
+        assert await _count(db, Session, user_id=bob_id) == 1
+        assert len(list((storage_root / str(bob_id)).glob("*.bin"))) == 1
+
+
 def _load_script():
     path = Path(__file__).resolve().parents[3] / "scripts" / "wipe_session.py"
     spec = importlib.util.spec_from_file_location("wipe_session", path)
@@ -287,3 +416,25 @@ def test_command_accepts_a_uuid_or_all() -> None:
     with pytest.raises(SystemExit):
         script._parse_args(["--user", str(user_id), "--all"])
 
+
+def test_command_reports_a_storage_failure_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A purge that cannot unlink a blob raises OSError. The operator reading
+    # runbook section 5 needs the next step, not a Python traceback, and the
+    # message names the error class only, as the account route's log does.
+    script = _load_script()
+    user_id = uuid.uuid4()
+
+    async def storage_fault(_args) -> int:
+        raise PermissionError(13, "Operation not permitted", f"/vault/{user_id}")
+
+    monkeypatch.setattr(script, "_run", storage_fault)
+
+    assert script.main(["--user", str(user_id)]) == 1
+
+    captured = capsys.readouterr()
+    assert "wipe failed: storage error (PermissionError)" in captured.err
+    assert "retry once" in captured.err
+    assert "Traceback" not in captured.err
+    assert str(user_id) not in captured.err

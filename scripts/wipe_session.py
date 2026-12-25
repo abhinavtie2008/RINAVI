@@ -90,6 +90,17 @@ def main(argv: list[str] | None = None) -> int:
     except WipeVerificationError as exc:
         print(f"wipe failed: {exc}", file=sys.stderr)
         return 1
+    except OSError as exc:
+        # The blob purge runs before any row is touched, so this is the
+        # runbook's retry case. Name the error class only: the message carries
+        # the participant's storage path.
+        print(
+            f"wipe failed: storage error ({type(exc).__name__}). The blob purge runs "
+            "before any row is touched. Check with scripts/verify_wipe.py, retry "
+            "once, and stop the pilot if it fails again (pilot-runbook.md section 5).",
+            file=sys.stderr,
+        )
+        return 1
 
 
 if __name__ == "__main__":
