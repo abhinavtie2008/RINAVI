@@ -3,6 +3,8 @@
 Status: draft for owner review. Scope: the error-taxonomy deliverable for item 88.
 Baseline: `main` at `be19232`, read on 2026-12-01.
 
+**Update, 2026-12-27 (G8 follow-up synchronisation).** The vault upload rows below (sections 4, 5, 6.2, 6.5, 7, 8.4, 8.7, 10.2, 11, 12 and 13) now describe the upload validation and recovery behaviour of PR #288, read at its head `f35e326`: an empty file is refused as its own case, and a failed upload is no longer reported as a flat "Upload failed.". That PR is not on `main` until it is merged, so until then these rows describe `f35e326`, not `be19232`. Merge this documentation change with or after #288, not before it. Every other row keeps the 2026-12-01 baseline and was not re-read. This update changes documentation only. It does not decide the open G8 owner and legal questions (the deletion of documents after a withdrawal, the second failed deletion message, the runbook's deletion wording, and the support-boundary wording in the briefing), and it does not change consent, retention, encryption or authentication policy.
+
 This document is the citizen-support contract for every deliberate error the RINAVI API can return, the framework responses the web app can receive, and every error surface the web app currently has. It is documentation only: it does not change error handling, copy, or behaviour.
 
 ## 1. What this covers, and what it does not
@@ -63,24 +65,27 @@ Exceptions:
 - A production **500** is normally plain text `Internal Server Error`, not JSON, because no generic JSON handler is registered. The web wrapper falls back to `API request failed: 500`.
 - A **413** from the body-limit middleware and a **429** from the limiter are JSON with `detail`.
 - A deliberate `HTTPException` with no `detail` can return an empty/default detail. Treat an empty detail as "not found", not as a code.
+- An upload of a zero-byte file returns **422** with a plain-string `detail` of exactly `File is empty`, not the validation array above. The same string is a constant in `backend/app/modules/vault/validation.py` and in `apps/web/src/lib/vault.ts`, and a backend test fails if the two differ. The browser uses it to tell an empty file from any other 422.
 
-The web wrapper `apps/web/src/lib/api.ts` uses `detail` when it is a non-empty string or a validation array; otherwise it shows `API request failed: <status>`. It does not distinguish a network failure from a server failure.
+The web wrapper `apps/web/src/lib/api.ts` uses `detail` when it is a non-empty string or a validation array; otherwise it shows `API request failed: <status>`. It does not wrap a network failure or a timeout: the browser's own `TypeError` (no connection) or `AbortError` (timeout) reaches the caller unchanged. Ordinary requests give up after 30 s and an upload after 120 s. The vault upload handler tells these cases apart and answers them in plain language (section 7); no other page does yet.
 
 ## 5. Status map
 
 | Status | Meaning in RINAVI | First move |
 |---|---|---|
 | 400 | The request was understood but could not be processed, or a passkey ceremony failed. | Restart the passkey step; if it repeats, support. |
-| 401 | No valid session, or an unknown passkey credential. | Sign in again or use another passkey. |
-| 403 | The session is valid but the purpose consent is missing. | Grant the named permission, then retry. |
+| 401 | No valid session, or an unknown passkey credential. On an upload: the sign-in ended, and the upload was not accepted. | Sign in again or use another passkey; then upload again. |
+| 403 | The session is valid but the purpose consent is missing. On an upload the page returns to the consent gate. | Grant the named permission, then retry. |
 | 404 | The item, service, route, or field is not there. | Refresh; check the account and the link. |
 | 409 | A state conflict: unresolved draft, race, duplicate passkey, or a profile transition. | Resolve the state, then retry once. |
 | 413 | The request body or uploaded file is over the limit. | Use a smaller JSON body or a file under 10 MB. |
 | 415 | The uploaded file type is not supported. | Use PDF, PNG, JPEG, or TXT. |
-| 422 | Request validation failed, or the draft link is not allowed. | Fix the input or choose a suitable document. |
+| 422 | Request validation failed, or the draft link is not allowed. On an upload, `File is empty` means a zero-byte file. | Fix the input or choose a suitable document. For an empty upload, choose a file that is not empty. |
 | 429 | A rate limit was hit. | Wait, then retry once; do not create another account. |
-| 500 | An unhandled server fault. | Retry once after checking saved state; then support. |
+| 500 | An unhandled server fault. For an upload, the outcome is unknown: the file may or may not have been saved. | Check the saved state first (for an upload, the document list); retry once only if it is not there; then support. |
 | 503 | A storage erase failed, so RINAVI kept the record. | Retry; then support. Do not assume deletion. |
+
+For an upload, 401, 403, 413, 415, 422 and 429 are refusals made before the file is stored, so the file was not accepted. A 5xx, a lost connection and a timeout are different: the browser did not get a clear answer, so RINAVI cannot say whether the file was saved (sections 6.2 and 8.7).
 
 ## 6. Error catalogue
 
@@ -125,8 +130,12 @@ Withdrawing a permission stops the guarded action. It does not, by itself, erase
 | `PROFILE-05` | 409 | Rejecting a confirmed value; `Confirmed values cannot be rejected`. | "Confirmed values cannot be removed." | Correct it or leave it. Removing the source document marks linked values stale; it does not delete a confirmed value. | Yes |
 | `CATALOG-01` | 404 | A service is not in the live catalogue; `Service not found` on catalogue detail, draft creation, or apply-again. | "This service is not available." | Refresh the catalogue and choose a listed service. An existing draft can still open from its snapshot, but do not start a new one until the service is back. | Yes |
 | `VAULT-01` | 404 | The document is missing, not owned by the caller, or its stored copy is unavailable; default 404 body. | "That document was not found." | Refresh the vault. If the record exists but the file does not, upload it again. | Yes |
-| `VAULT-02` | 413 | The uploaded file is over 10 MB; `File exceeds the 10 MB limit`. | "That file is larger than 10 MB." | Choose a smaller file, compress it, or split the PDF. RINAVI has not saved the rejected upload. | Yes |
-| `VAULT-03` | 415 | The content is not PDF, PNG, JPEG, or TXT; `Supported types: PDF, PNG, JPEG, TXT`. | "That file type is not supported. Use PDF, PNG, JPEG, or TXT." | Convert or choose a supported file. Images are accepted but OCR is not configured yet; a text PDF or TXT is more reliable. | Yes |
+| `VAULT-02` | 413 | The uploaded file is over 10 MB; `File exceeds the 10 MB limit`. | "That file is larger than 10 MB." | Choose a smaller file, compress it, or split the PDF. This is a definitive refusal: it is made before anything is stored, so RINAVI has not saved the rejected upload. | Yes |
+| `VAULT-03` | 415 | The content is not PDF, PNG, JPEG, or TXT; `Supported types: PDF, PNG, JPEG, TXT`. | "That file type is not supported. Use PDF, PNG, JPEG, or TXT." The web app shows "Supported types: PDF, PNG, JPEG, TXT." | Convert or choose a supported file. Images are accepted but OCR is not configured yet; a text PDF or TXT is more reliable. A zero-byte file is not this case; see `VAULT-05`. | Yes |
+| `VAULT-05` | 422 | A zero-byte upload; `File is empty`. The check runs after the size check and before the type check, so an empty file is never reported as an unsupported type. | "That file is empty, so there is nothing to read. Choose a document that is not empty: a PDF, PNG, JPEG or TXT file." | Choose a file that has content. This is a definitive refusal: nothing was stored. A file that has bytes but no readable text (a whitespace-only TXT, a scanned PDF) is not refused here; it is accepted and lands in Needs attention with `no_text_layer` (section 10.2). | Yes |
+| `VAULT-06` | none (browser-side), or 5xx | The browser cannot confirm what happened to an upload: there was no connection (the browser's `TypeError`), no reply within 120 s (`AbortError` or `TimeoutError`), or the server answered 5xx. The file may have been stored before the reply was lost or before the server failed. Not an API row: the first two never reach the server's answer, and the third has no useful `detail` (a production 500 is plain text). | One of three sentences, each followed by "The file may or may not have been saved. Check your document list before trying again, so the same document is not added twice.": "RINAVI could not reach the server, so it could not complete or confirm this upload." (no connection), "RINAVI did not get a reply in time, so it could not complete or confirm this upload." (timeout), "RINAVI ran into a problem and could not complete or confirm this upload." (5xx). | Open the document list before doing anything else. If the file is there, do not upload it again. If it is not, upload once more. Never tell the citizen the file was not saved. The page re-reads the list by itself after such a failure; if that read also fails, the list stays as it was and the citizen must reload. | Yes, then support if it repeats |
+
+Two more upload refusals are definitive because they are made before storage, and reuse existing rows instead of new IDs: a 401 (`AUTH-02`) shows "RINAVI did not accept the upload because your sign-in has ended. Sign in again, then upload the file."; a 429 (`HTTP-429`) shows "RINAVI did not accept the upload because there were too many in a short time. Wait a while, then try again." Any other 4xx on an upload (for example `HTTP-400`) shows "RINAVI did not accept this upload. Check the file, then try again." A 403 shows no message: the page returns to the consent gate (`CONSENT-01`). The web app never shows the API `detail`, an exception message or a response body for an upload.
 | `VAULT-04` | 503 | Deleting the stored copy failed; `Document could not be erased; try again`. | "The document was not deleted. We could not erase the stored copy." | Retry the deletion. The record is kept so it can be retried; do not upload a duplicate unless support says so. | Retry, then support |
 
 ### 6.3 Drafts
@@ -158,13 +167,13 @@ Withdrawing a permission stops the guarded action. It does not, by itself, erase
 
 | ID | HTTP | Trigger and current `detail` | Citizen sentence | Recovery | Self-service |
 |---|---|---|---|---|---|
-| `HTTP-400` | 400 | A malformed multipart body or an upload the framework cannot parse; framework message. | "That upload could not be read. Try choosing the file again." | Retry from the page. If it repeats, convert the file or use another browser, then support. | Yes, then support |
+| `HTTP-400` | 400 | A malformed multipart body or an upload the framework cannot parse; framework message. | "That upload could not be read. Try choosing the file again." (Support wording. The vault page shows its general refusal for any other 4xx: "RINAVI did not accept this upload. Check the file, then try again.") | Retry from the page. If it repeats, convert the file or use another browser, then support. | Yes, then support |
 | `HTTP-413` | 413 | The JSON body is over the 1 MiB JSON limit; `Request body too large`. | "That request was too large." | This is an API/client problem, not a file-upload problem. Use the normal page; if it repeats, support. | No, usually a bug |
-| `HTTP-422` | 422 | FastAPI request validation failed: missing field, wrong type, invalid UUID, a value longer than its field limit, invalid date, invalid event type, or invalid consent purpose. | "Some details are missing or not in the expected format." | Use the page controls and fix the highlighted input. Do not send a hand-built request. | Yes |
+| `HTTP-422` | 422 | FastAPI request validation failed: missing field, wrong type, invalid UUID, a value longer than its field limit, invalid date, invalid event type, or invalid consent purpose. An empty upload is a 422 too, but with the plain-string detail `File is empty`; see `VAULT-05`. | "Some details are missing or not in the expected format." | Use the page controls and fix the highlighted input. Do not send a hand-built request. | Yes |
 | `HTTP-429` | 429 | A global, session, or route rate limit was hit; `Too many requests; please wait before retrying`. | "Too many tries in a short time. Wait a little, then try again." | Stop retrying. Wait for the window or use `Retry-After` / `X-RateLimit-Reset` when present. If it persists after a wait, support. | Yes, then support |
 | `HTTP-405` | 405 | The route exists but not for this method; framework `Method Not Allowed`. | "This action is not available from this page." | Refresh or update the app. This is normally a client bug, not a citizen error. | No, support if repeated |
 | `HTTP-404` | 404 | The path is not an API route; framework `Not Found`. | "This page or action was not found." | Check the link and update the app. Do not assume the citizen's data is gone. | Yes, if a stale link |
-| `HTTP-500` | 500 | An unhandled server exception; production plain text `Internal Server Error`, not JSON. | "Something went wrong on our side. Try once more." | Check the current draft, vault, or locker before retrying so a half-finished action is not repeated. If it happens again, support with the time and route. | Retry once, then support |
+| `HTTP-500` | 500 | An unhandled server exception; production plain text `Internal Server Error`, not JSON. | "Something went wrong on our side. Try once more." For an upload, see `VAULT-06`: the file may or may not have been saved, so the sentence there asks the citizen to check the document list first. | Check the current draft, vault, or locker before retrying so a half-finished action is not repeated. If it happens again, support with the time and route. | Retry once, then support |
 
 ### Rate-limit windows
 
@@ -193,7 +202,7 @@ This is what the citizen sees today. The last column is a future recommendation;
 | Sign-in | `/auth/dev-signin`, passkey begin/finish | "Sign-in failed. Is the backend running?", "Passkey sign-in failed.", "Passkey registration failed." | "Is the backend running?" is developer language. Replace with "Could not sign in. Try again." and keep passkey steps separate. |
 | Pilot invite | `/auth/pilot-invite/consume`, `/auth/mode` | Invalid, expired or used invite shows "This invite is invalid or has expired"; other failures say to ask for a re-issue; no token is echoed. | Keep the two invite sentences. A 429 or offline error must not be shown as "expired", because a re-issue will not fix connectivity. |
 | Account | `/auth/export`, `DELETE /auth/account` | Shows the raw `ApiError.message` for export/delete, so 429 and 503 details appear; unexpected errors fall back to `API request failed: N`. | Map 429 and 503 explicitly; never show `API request failed: N`. |
-| Vault | `/vault/documents` | 403 reopens the consent gate; 413 and 415 are specific; everything else is "Upload failed." or "Could not delete the document." | Add 429, 503, 500, and network sentences. Keep the 10 MB and type messages. |
+| Vault | `/vault/documents` | Upload (`features/vault/uploadMessages.ts`): 403 reopens the consent gate with no message; 413 "That file is larger than 10 MB."; 415 "Supported types: PDF, PNG, JPEG, TXT."; 422 `File is empty` the empty-file sentence in `VAULT-05`; 401, 429 and any other 4xx a "RINAVI did not accept…" sentence (definitive refusal); 5xx, no connection and timeout the unconfirmed-outcome sentences in `VAULT-06`. All are shown as an alert, none shows `detail` or exception text, and the upload picker is cleared after every attempt. After an unconfirmed outcome the page re-reads the document list (an error in that read is ignored). Other messages: "Could not load your vault. Sign in and try again.", "Could not record consent.", "Could not delete the document." Deleting a document first asks for confirmation, which says the document and what RINAVI read from it are deleted, that profile values already saved stay and are marked "Needs re-check" unless corrected, that they are corrected or removed separately on the profile page, and that it cannot be undone. | Delete failure is still one generic sentence for every status; map 503 (`VAULT-04`) and 429. The cross-page mapper in section 11 is still open. An idempotency key (section 11, gap 5) would remove the duplicate-upload risk. |
 | Applications | `/applications/drafts`, `/catalog/services` | Load failure is generic; 403 on create reopens the consent gate; other create errors are generic. | Keep the re-gate; add 429/500/network and a 404 service message. |
 | Draft detail | fields, link, declaration, export, complete, delete | 422 on link is specific; 409 on export/complete says "Resolve the highlighted issues first"; everything else is generic. | Keep 409; map 404 unknown field/group, 422 document not available/suitable, 429, 500, and delete failures. |
 | Locker | `/locker/cases` | Load failure is generic; 403 is handled by the tracking gate; event errors are "Could not record the update."; case and collection delete failures are "Could not delete the case." and "Could not delete your cases." | Map 404 case and 422 event; keep the gate and both erase paths. |
@@ -201,7 +210,7 @@ This is what the citizen sees today. The last column is a future recommendation;
 | Profile | `/profile/values` | Load, promote, confirm, correct, reject and the two delete routes are generic; delete failures are "Could not remove the value." and "Could not delete your profile values." | Map 404, 409, 422; distinguish "document not ready" from "value already confirmed"; keep both erase paths ungated. |
 | Consent | `/consent/grants` | Load and withdraw are generic. | Map 404 and 422; explain that withdrawal is not deletion. |
 | Catalogue | `/catalog/services` | 403 on start says "Allow application preparation first"; other failures are generic. | Keep 403; map 404, 429, and 500. |
-| API wrapper | every request | Uses `detail` when present, else `API request failed: N`; a network failure or timeout is not distinguished. | Add a shared mapper for status, network, and timeout; do not parse `detail` as a code. |
+| API wrapper | every request | Uses `detail` when present, else `API request failed: N`; a network failure or timeout is not wrapped and reaches the caller as the browser's own `TypeError` or `AbortError`. Only the vault upload handler tells these apart (section 4); on every other page they fall into that page's generic sentence. | Add a shared mapper for status, network, and timeout; do not parse `detail` as a code. |
 
 ## 8. Recovery playbooks
 
@@ -226,8 +235,22 @@ This is what the citizen sees today. The last column is a future recommendation;
 
 ### 8.4 Upload or document processing
 
+Sort the citizen's report into one of two kinds first, because they need opposite advice.
+
+**Refused before storage (definitive).** RINAVI answered and the file was not accepted. It is safe to say so, and to ask the citizen to fix the cause and upload again.
+
 - **413**: the file is over 10 MB. RINAVI has not saved it. Compress or split it.
 - **415**: only PDF, PNG, JPEG, and TXT are accepted. Images are accepted, but OCR is not configured, so they usually land in Needs attention. A text PDF or TXT is the reliable path.
+- **422 `File is empty` (`VAULT-05`)**: the file has no content at all. Do not call it an unsupported type and do not ask the citizen to convert it. Ask them to choose a document that has content. A file that has bytes but no readable text is accepted and shows Needs attention (`no_text_layer`, section 10.2); that is a processing result, not this refusal.
+- **401**: the sign-in ended; the upload was not accepted. Sign in, then upload again.
+- **429**: too many uploads in a short time (30 per hour by default); the upload was not accepted. Wait, then try again once.
+- **403**: consent for document processing is no longer active. The page returns to the consent gate; grant it, then upload again.
+
+**Outcome unknown (`VAULT-06`).** The browser lost the connection, waited 120 s with no reply, or got a 5xx. The file may or may not have been saved. Do not tell the citizen it was not saved, and do not tell them it was. Ask them to look at the document list first; the page has usually already refreshed it. If the document is there, they are done and must not upload it again. If it is not there, they upload once more. Uploading before looking is how the same document ends up in the vault twice (section 11, gap 5).
+
+**Other rows**
+
+
 - **VAULT-01**: refresh; if the record exists but the content is gone, upload again.
 - **VAULT-04 / ACCOUNT-01**: the record is kept because the erase failed. Retry; do not tell the citizen it was deleted.
 - If processing says Needs attention, read the note in section 10.2 before asking for a new upload.
@@ -247,8 +270,8 @@ This is what the citizen sees today. The last column is a future recommendation;
 
 ### 8.7 Server error or network failure
 
-- **HTTP-500**: retry once after checking the current state. For an upload, check the vault first; a timeout can hide a successful save.
-- **Network/timeout**: the web wrapper reports `API request failed: N` or a browser error. The request may have succeeded. Reload the list before repeating a create, upload, export, or complete.
+- **HTTP-500**: retry once after checking the current state. For an upload, check the vault first; a 5xx, like a timeout, can hide a successful save. The vault page already says so (`VAULT-06`) and refreshes the list.
+- **Network/timeout**: the request may have succeeded. The web wrapper does not wrap these: a lost connection reaches the caller as the browser's `TypeError` and a timeout as `AbortError`. On the vault upload they become the two unconfirmed-outcome sentences in `VAULT-06` ("could not reach the server" and "did not get a reply in time"). On other pages they show that page's generic sentence, and a non-JSON 5xx shows `API request failed: N` in the wrapper's error message, which the vault upload never displays. Reload the list before repeating a create, upload, export, or complete.
 - If the same action fails twice at the same route, escalate with the route, time, status, and whether the state changed.
 
 ### 8.8 A 404 on something the citizen owns
@@ -313,7 +336,7 @@ These are not HTTP errors. They appear inside a normal 200 response and must not
 | `rejected` | The status exists in the model, but no current code path sets it. | Do not promise this status; escalate if it appears. |
 | `content_unavailable` | The record outlived its stored bytes. | Re-upload the document. |
 | `ocr_not_configured` | The upload is an image and OCR is not configured. | Use a text PDF or TXT; an image will not yield fields. |
-| `no_text_layer` | The file yielded no extractable text (a PDF scan, or an empty TXT). | Use a text-based PDF or a non-empty TXT. |
+| `no_text_layer` | The file yielded no extractable text (a PDF scan, or a TXT with only whitespace). A zero-byte file never reaches this point: it is refused at upload with 422 `File is empty` (`VAULT-05`). | Use a text-based PDF or a TXT that has text. |
 | `no_fields_detected` | Text was read, but no supported labelled fields were found. | Use the expected `Label: value` lines, or enter fields manually where the pack allows. |
 | `extraction_failed: <Class>` | The parser raised, or its child process died (`ParserCrashed`, for example after hitting the memory cap); the class is stored, not the raw message. | Try another file; if it repeats with the same class, escalate to engineering. |
 | `page_limit_exceeded` | More than 100 PDF pages. | Split the PDF. |
@@ -326,9 +349,9 @@ These are observations from the current code, not changes in this PR. They are l
 
 1. **No stable machine-readable error code.** `detail` is sometimes a code (`unknown_group`) and sometimes prose (`Draft not found`). The IDs in this document are internal handles. Recommendation: add a stable `code` field to the error envelope and keep `detail` for humans.
 2. **Passkey verification detail can echo the library's raw message.** The web sign-in page currently hides it behind a generic sentence, but the API response still carries it. Recommendation: replace it at the boundary with a generic passkey message; log the class only.
-3. **429 and 503 handling is inconsistent across pages.** Account shows the raw detail; vault and draft fall back to generic messages. Recommendation: one shared status-to-sentence mapper.
+3. **429 and 503 handling is inconsistent across pages.** Account shows the raw detail; draft and the other pages fall back to generic messages. The vault upload now maps 401, 413, 415, 422, 429, 5xx, no connection and timeout itself (`uploadMessages.ts`, PR #288), but vault delete is still one generic sentence and no shared mapper exists. Recommendation: one shared status-to-sentence mapper.
 4. **No request/correlation id.** Support cannot tie a citizen report to a log line. Recommendation: return a random request id in the error envelope and include it in logs; never include PII.
-5. **Upload retries can duplicate a document.** A timeout can hide a successful save, and a retry creates a second record. Recommendation: an idempotency key or a short duplicate window; until then, support tells the citizen to refresh the vault before retrying.
+5. **Upload retries can duplicate a document.** A timeout can hide a successful save, and a retry creates a second record. Since PR #288 the citizen is told in the page itself that the outcome is unknown and to check the document list before trying again, and the page refreshes the list, which reduces the risk but does not remove it: nothing on the server recognises a repeated upload. Recommendation, still open: an idempotency key or a short duplicate window; until then, support tells the citizen to check the vault before retrying.
 6. **A production 500 is plain text, not JSON.** The web wrapper handles it by status, but other clients cannot parse a detail. Recommendation: a JSON 500 envelope with a request id and no internal detail.
 7. **No pilot support contact in the repo.** The role-based escalation is complete, but the owner must publish the channel before pilot.
 
@@ -342,9 +365,9 @@ These are observations from the current code, not changes in this PR. They are l
 | Catalogue | 404 |
 | Applications/drafts | 404, 409, 422 |
 | Locker | 404, 422 |
-| Vault/uploads | 404, 413, 415, 503 |
+| Vault/uploads | 401, 404, 413, 415, 422 (`File is empty`), 429, 503; 5xx on upload as an unknown outcome |
 | Framework/global | 400, 404, 405, 413, 422, 429, 500 |
-| Browser-only | network failure, timeout, non-JSON response, empty `detail` |
+| Browser-only | network failure, timeout (30 s; 120 s for an upload), non-JSON response, empty `detail` |
 
 When adding an error:
 
@@ -371,6 +394,15 @@ Read on 2026-12-01 at `main` `be19232`:
 - `apps/web/src/lib/api.ts` — `ApiError` and the `detail` fallback.
 - `apps/web/src/features/**` — the current page-level messages in section 7.
 - `docs/planning/v1-checklist.md` item 88 — the work-package scope.
+
+Read on 2026-12-27 at PR #288 head `f35e326` (branch `fix/g8-citizen-error-recovery-ux`, not on `main` at the time of writing), for the vault upload rows only:
+
+- `backend/app/modules/vault/routes.py` — upload order: 413, then `File is empty` 422, then 415, then storage and processing; a stored file is discarded if processing raises.
+- `backend/app/modules/vault/validation.py` — `EMPTY_FILE_DETAIL`, `sniff_content_type` (an empty body has no type).
+- `backend/app/modules/documents/pipeline.py` — a whitespace-only text body ends as `no_text_layer`.
+- `apps/web/src/features/vault/uploadMessages.ts`, `VaultPage.tsx` — the citizen sentences, the 403 gate, the list refresh after an unknown outcome and the delete confirmation.
+- `apps/web/src/lib/api.ts`, `apps/web/src/lib/vault.ts` — the 30 s and 120 s limits, the unwrapped network and timeout errors, the matching `EMPTY_FILE_DETAIL`.
+- `apps/web/e2e/upload-recovery.spec.ts`, `upload-recovery.mobile.spec.ts`, `offline-recovery.spec.ts` — read to check what each browser test really does (recorded in `docs/evaluation/accessibility-audit.md`).
 
 ## 14. Acceptance for this playbook
 
