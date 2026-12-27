@@ -1,4 +1,8 @@
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+# Returned with a 422 for a zero-byte upload; apps/web/src/lib/vault.ts has the
+# same string (EMPTY_FILE_DETAIL); tests/unit/test_empty_file_detail_pinned.py
+# fails if the two differ.
+EMPTY_FILE_DETAIL = "File is empty"
 
 _PDF_MAGIC = b"%PDF-"
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"

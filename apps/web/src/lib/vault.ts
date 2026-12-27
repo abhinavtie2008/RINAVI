@@ -32,6 +32,10 @@ export type ConsentRecord = {
 
 export const DOCUMENTS_PURPOSE = "documents.processing";
 
+// The detail the API sends with a 422 for a zero-byte upload. It is the same
+// string as EMPTY_FILE_DETAIL in backend/app/modules/vault/validation.py.
+export const EMPTY_FILE_DETAIL = "File is empty";
+
 export function listDocuments(): Promise<DocumentRecord[]> {
   return apiFetch<DocumentRecord[]>("/api/v1/vault/documents");
 }

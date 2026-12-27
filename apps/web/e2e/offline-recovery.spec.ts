@@ -80,10 +80,12 @@ test("a failed upload shows an alert and can be retried without a reload", async
   await uploadForOfflineTest(page, "income.pdf");
 
   const error = page.getByTestId("vault-error");
-  await expect(error).toContainText("Upload failed.");
+  await expect(error).toContainText("could not complete or confirm this upload");
+  await expect(error).toContainText("Check your document list before trying again");
   await expect(error).toHaveAttribute("role", "alert");
-  // No false success and nothing stored: the row and notice are the states a
-  // citizen would read as "it worked".
+  // No false success: the row and notice are the states a citizen would read as
+  // "it worked". (Here the request is aborted before it leaves the browser, so
+  // the list really is empty; upload-recovery.spec.ts covers a lost reply.)
   await expect(page.getByTestId("vault-notice")).toHaveCount(0);
   await expect(page.getByTestId("document-row")).toHaveCount(0);
 
