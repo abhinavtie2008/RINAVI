@@ -1,7 +1,10 @@
 # Accessibility audit (WP11)
 
 Date: 4 December 2026; print, text-spacing, long-string and offline/error-recovery
-checks added 6 December 2026, plus the NVDA manual pass on the same day.
+checks added 6 December 2026, plus the NVDA manual pass on the same day. A dated
+follow-up on the upload-recovery messages (G8, PR #288) was added on 27 December 2026
+after the 6 December manual pass; the 4 and 6 December records are kept as they stood,
+with dated notes where a statement has since been superseded or was read too broadly.
 Scope: `apps/web` on `main` at `81a37c6` plus the changes in this branch, against the
 API on `http://localhost:8000`. The print and text-spacing checks use a mocked packet
 response and a production build, so they need no API process; the offline-recovery check
@@ -68,6 +71,13 @@ manual pass below.
 
 ## 6 December 2026 addendum — offline, timeout and error recovery
 
+> **Superseded in part on 27 December 2026.** The table below is the record of 6 December.
+> Its failed-upload row quotes the message "Upload failed." and says nothing was stored;
+> that was true of the code then. PR #288 replaces that message, and the follow-up section
+> "27 December 2026 follow-up — upload validation and recovery (G8)" records what the
+> citizen reads now. The Timeout row below was also read too broadly: see the note under
+> the table. Until #288 is merged to `main`, `main` still shows the 6 December behaviour.
+
 `apps/web/e2e/offline-recovery.spec.ts` runs against the compose demo stack and covers
 the recovery half of 1B. All four tests pass (53.0 s):
 
@@ -77,6 +87,13 @@ the recovery half of 1B. All four tests pass (53.0 s):
 | Packet cannot load | Aborting `GET /api/v1/locker/cases/<id>` renders `packet-error` ("Could not load the packet.", `role="alert"`) with no partial packet and no print button. Once the API returns, a reload renders the frozen copy, the declaration and the "RINAVI does not submit applications" notice. |
 | Draft cannot load | Aborting `GET /api/v1/applications/drafts/<id>` renders `draft-error` ("Could not load the draft.", `role="alert"`) instead of an empty form. A value saved before the drop is still there after the retry. |
 | Timeout | A request that is never answered ends in the client's 30 s abort and then the same plain-language `vault-error`: no spinner stays and no raw `AbortError` reaches the page. The 30 s and 120 s bounds themselves are unit-tested in `src/lib/api.test.ts`. |
+
+*Note added 27 December 2026 (a correction of what the Timeout row proves).* In
+`offline-recovery.spec.ts` the request that is never answered is the vault **list** load
+(`GET /api/v1/vault/documents`, started by a page reload), so the 30 s abort it proves
+ends in "Could not load your vault. Sign in and try again.". It does not wait out an
+upload. The 120 s upload limit and the upload timeout message are covered by unit tests
+only (see the follow-up below).
 
 **Scope.** Recovery is proven for a drop while the app shell is already loaded. A cold
 load with no network at all would need an offline shell (a service worker), which this
@@ -112,6 +129,87 @@ Two further checks were made in the same session.
 That closes the picker row below. VoiceOver is the one remaining gap: there is no macOS
 hardware available to the owner, so it is recorded as a dated exception rather than left
 silently missing.
+
+## 27 December 2026 follow-up — upload validation and recovery (G8)
+
+This section is dated and additive. It records the accessibility-relevant evidence for the
+upload messages changed by PR #288 (branch `fix/g8-citizen-error-recovery-ux`, head
+`f35e326`), found by the G8 incident-support tabletop (PR #287, findings F1 and F6).
+**Status:** PR #288 is not merged. These messages exist on that branch, not on `main`,
+until it is merged. The results below are the ones recorded in that PR on 27 December
+(both Playwright projects; the new and updated specs passed, 15 tests) and were read back
+against the spec source for this note. The specs were **not re-run** for this
+documentation change.
+
+### What the citizen reads now
+
+All upload failures are shown through `StatusMessage` as an error, which renders
+`role="alert"` (assertive). A successful upload is still a `role="status"` notice. None of
+the messages shows an API `detail`, an exception message or a response body. Sources:
+`apps/web/src/features/vault/uploadMessages.ts` and `VaultPage.tsx`.
+
+| Situation | Message | Kind |
+|---|---|---|
+| Empty file (422 `File is empty`) | "That file is empty, so there is nothing to read. Choose a document that is not empty: a PDF, PNG, JPEG or TXT file." | Definitive refusal |
+| Unsupported file (415) | "Supported types: PDF, PNG, JPEG, TXT." (unchanged) | Definitive refusal |
+| Over 10 MB (413) | "That file is larger than 10 MB." (unchanged) | Definitive refusal |
+| Sign-in ended (401) | "RINAVI did not accept the upload because your sign-in has ended. Sign in again, then upload the file." | Definitive refusal |
+| Rate limit (429) | "RINAVI did not accept the upload because there were too many in a short time. Wait a while, then try again." | Definitive refusal |
+| Any other 4xx | "RINAVI did not accept this upload. Check the file, then try again." | Definitive refusal |
+| No connection | "RINAVI could not reach the server, so it could not complete or confirm this upload. The file may or may not have been saved. Check your document list before trying again, so the same document is not added twice." | Outcome unknown |
+| No reply in time | "RINAVI did not get a reply in time, so it could not complete or confirm this upload." plus the same two sentences | Outcome unknown |
+| Server error (5xx) | "RINAVI ran into a problem and could not complete or confirm this upload." plus the same two sentences | Outcome unknown |
+| Consent no longer active (403) | No message: the page returns to the consent gate | n/a |
+
+Before this change, every case other than 413 and 415 read "Upload failed.", which gave no
+next step and, after a lost reply, could be read as "nothing was saved". The unknown-outcome
+messages deliberately never say that. When the outcome is unknown, the page also re-reads the
+document list (an error in that read is ignored), so a file that did arrive is visible.
+
+### What the browser tests do, and whether the failure was real
+
+Playwright on Chromium (`^1.65.2` in `apps/web/package.json` on the PR branch). `upload-recovery.spec.ts` runs in the `desktop` project;
+`upload-recovery.mobile.spec.ts` in the `mobile` project (390x844, touch). "Mocked" means a
+request was intercepted with `page.route`; no backend process was stopped in any of them.
+
+| Spec and case | Failure | What it asserts |
+|---|---|---|
+| `upload-recovery.spec.ts`: empty file, then a real file | **Real** backend 422 | Empty-file message, not the supported-types text; `role="alert"`; no document row; the next real upload shows Ready and clears the alert |
+| same: unsupported file | **Real** backend 415 | Supported-types message; the word "empty" is absent |
+| same: reply lost | **Mocked**: the request reaches the real backend and is stored (`route.fetch()`), then the response is dropped (`connectionreset`) | Unknown-outcome message with both instruction sentences; no "not saved" wording; `role="alert"`; no success notice; the re-read list shows exactly one `income.pdf` row |
+| same: request never reaches the server | **Mocked**: aborted before it leaves the browser | "Could not reach the server" message; list stays empty; a retry adds exactly one document |
+| same: server error | **Mocked**: a synthetic 503 response | Unconfirmed-outcome message; none of the response's internal text appears |
+| same: keyboard retry | **Mocked**: aborted POST, then allowed | After choosing the file, focus the file input, Tab reaches "Upload document", Enter sends it; the alert is visible and not `aria-hidden`; a second keyboard attempt succeeds and clears the alert |
+| same: delete confirmation | **Real** backend and profile | The confirmation text (document and what RINAVI read deleted; saved profile values stay; separate correction; cannot be undone); dismissing keeps the row; accepting leaves every profile value "Needs re-check — the source document was deleted" with Correct and Remove, and one can be removed on its own |
+| same: axe scan | Empty file **real**; unconfirmed message **mocked** abort | `AxeBuilder` with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22a`, `wcag22aa` on `/vault` with each message showing: no violations |
+| `upload-recovery.mobile.spec.ts`: empty file | **Real** backend 422 | At 390 px the message fits inside the viewport, the page does not scroll sideways, the Upload button is at least 24 px, and the next upload works |
+| same: reply lost | **Mocked**, as above | The long unknown-outcome message fits inside the viewport beside the refreshed list at 390 px, with the Delete button at least 24 px |
+| same: delete confirmation | **Real** backend | Delete is at least 24 px; the confirmation is accepted by tap and its text includes the "Needs re-check" sentence; the empty-vault state fits at 390 px |
+| `offline-recovery.spec.ts`: failed upload (updated) | **Mocked** abort before the request leaves the browser | New unknown-outcome text, `role="alert"`, no notice, empty list (true here because nothing was sent); a retry stores the file and clears the alert |
+
+Limits of this evidence, stated plainly:
+
+- **No test in PR #288 stops or kills the real backend.** Every outage, reply-loss and 5xx
+  case above is an intercepted request. The G8 tabletop (PR #287) did run a real
+  killed-process outage, but against the old "Upload failed." message, and its temporary
+  spec was not committed; the new messages have not been exercised against a stopped API
+  process.
+- **The 120 s upload timeout and its message have no browser test.** The no-reply message is
+  covered by unit tests (`uploadMessages.test.ts`, `VaultPage.test.tsx`) and the 120 s bound by
+  `src/lib/api.test.ts`. The 30 s test in `offline-recovery.spec.ts` is about the list load
+  (see the note above).
+- **The keyboard check sets the file with `setInputFiles`.** It proves Tab order and Enter on
+  the Upload button and that the alert is exposed in the DOM; the native file dialog is the
+  6 December manual pass and was not repeated.
+- **axe checks the DOM, not what is heard.** It covers the two messages named above, not every
+  message in the table. It is automated and is not a conformance claim.
+- **The NVDA listen on 6 December predates these messages.** It heard the vault load error;
+  it did not hear any of the messages in the table. It has not been repeated.
+- **VoiceOver was not tested.** The exception in the table below stands unchanged.
+- The mobile spec uses Chromium touch emulation at 390 px, not a physical phone.
+
+This follow-up does not change the verdict below. It is not a claim of full WCAG 2.2 AA
+conformance, and it does not close the VoiceOver exception.
 
 ## Findings
 
@@ -199,7 +297,10 @@ tested routes:
   not included in the mobile journey.
 - Recovery: a failed upload, packet load and draft load each surface a plain-language
   `role="alert"` message and recover without a reload or lost work; a request that never
-  answers ends in the same plain-language alert after the 30 s timeout.
+  answers ends in the same plain-language alert after the 30 s timeout. (As of 27 December
+  2026 on the PR #288 branch, the upload message differs from the one recorded on
+  6 December and says the outcome may be unknown; see the follow-up above. The 30 s case
+  was the vault list load.)
 - Screen reader: NVDA 2026.3.2 announced the primary journey and the vault error alert
   correctly on 6 December 2026, and the native picker was driven with the keyboard alone.
   VoiceOver is unreviewed (no macOS hardware) and is recorded as a dated exception.
@@ -227,4 +328,12 @@ The recovery spec needs the API, so start the demo stack instead of only the web
 ```powershell
 docker compose -f infra/compose/compose.yaml up -d --wait
 npx playwright test e2e/offline-recovery.spec.ts
+```
+
+The 27 December upload-recovery specs also need the API, and exist only on the PR #288
+branch until it is merged:
+
+```powershell
+npx playwright test --project=desktop e2e/upload-recovery.spec.ts
+npx playwright test --project=mobile e2e/upload-recovery.mobile.spec.ts
 ```
