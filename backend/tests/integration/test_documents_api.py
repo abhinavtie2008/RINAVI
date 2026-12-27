@@ -1,6 +1,10 @@
+from pathlib import Path
+
+import pytest
 from httpx import ASGITransport, AsyncClient, Cookies
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.core.db import async_session_factory
 from app.main import app
 from app.modules.audit.models import AuditEvent
@@ -134,6 +138,59 @@ async def test_unsupported_content_is_rejected() -> None:
         )
 
         assert response.status_code == 415
+
+
+@pytest.mark.parametrize(
+    ("name", "content_type"),
+    [
+        ("empty.txt", "text/plain"),
+        ("empty.pdf", "application/pdf"),
+        ("empty.png", "image/png"),
+    ],
+)
+async def test_empty_upload_is_refused_as_empty_not_as_unsupported(
+    name: str, content_type: str
+) -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        user_id = (await client.get(f"{API}/auth/me")).json()["id"]
+        await allow_documents(client)
+
+        response = await upload(client, name=name, content=b"", content_type=content_type)
+
+        assert response.status_code == 422
+        assert response.json() == {"detail": "File is empty"}
+        # Nothing was stored for the refused file.
+        assert (await client.get(f"{API}/vault/documents")).json() == []
+        assert not (Path(get_settings().storage_dir) / user_id).exists()
+
+
+async def test_unsupported_content_keeps_its_own_answer_next_to_the_empty_one() -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        await allow_documents(client)
+
+        unsupported = await upload(
+            client,
+            name="a.zip",
+            content=b"PK\x03\x04\x00\xff",
+            content_type="application/zip",
+        )
+        one_byte = await upload(client, name="x.txt", content=b"x")
+
+        assert unsupported.status_code == 415
+        assert unsupported.json() == {"detail": "Supported types: PDF, PNG, JPEG, TXT"}
+        # The accepted formats did not move: the smallest text file still works.
+        assert one_byte.status_code == 201
+
+
+async def test_empty_upload_still_needs_consent_first() -> None:
+    async with make_client() as client:
+        await sign_in(client)
+
+        response = await upload(client, content=b"")
+
+        assert response.status_code == 403
 
 
 async def test_oversized_upload_is_rejected() -> None:

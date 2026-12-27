@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DocumentRecord } from "@/lib/vault";
 
-import { VaultPage } from "./VaultPage";
+import { DELETE_DOCUMENT_CONFIRMATION, VaultPage } from "./VaultPage";
+import { UPLOAD_MESSAGES } from "./uploadMessages";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -149,7 +150,9 @@ describe("VaultPage", () => {
     expect(button).toBeEnabled();
     fireEvent.click(button);
 
-    expect(await screen.findByText("Upload failed.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "could not complete or confirm this upload",
+    );
     expect(screen.getByRole("button", { name: "Upload document" })).toBeDisabled();
   });
 
@@ -207,9 +210,19 @@ describe("VaultPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
     expect(await screen.findByTestId("vault-empty")).toBeInTheDocument();
-    expect(confirmSpy).toHaveBeenCalledWith(
-      "Delete this document? This cannot be undone."
-    );
+    expect(confirmSpy).toHaveBeenCalledWith(DELETE_DOCUMENT_CONFIRMATION);
+  });
+
+  it("says in the delete confirmation what is deleted and what stays", () => {
+    const text = DELETE_DOCUMENT_CONFIRMATION;
+
+    expect(text).toMatch(/document and the information RINAVI read from it will be deleted/);
+    expect(text).toMatch(/Profile values already saved from it.*will stay/);
+    expect(text).toContain('marked "Needs re-check"');
+    expect(text).toMatch(/correct or remove them separately on your profile page/);
+    expect(text).toMatch(/cannot be undone/);
+    // Deleting the document must not be described as deleting profile values.
+    expect(text).not.toMatch(/profile values (will be|are) deleted/i);
   });
 
   it("keeps the document when the delete confirmation is declined", async () => {
@@ -227,5 +240,203 @@ describe("VaultPage", () => {
 
     expect(deleteHandler).not.toHaveBeenCalled();
     expect(screen.getByTestId("document-row")).toBeInTheDocument();
+  });
+  describe("when an upload does not succeed", () => {
+    function chooseFile(name = "certificate.txt", content = "x") {
+      fireEvent.change(screen.getByLabelText("Document file"), {
+        target: { files: [new File([content], name, { type: "text/plain" })] },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Upload document" }));
+    }
+
+    const isUpload = (init?: RequestInit) => init?.method === "POST";
+
+    it("explains an empty file instead of listing the supported types", async () => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          (init) =>
+            isUpload(init) ? jsonResponse({ detail: "File is empty" }, 422) : jsonResponse([]),
+        ],
+      ]);
+      render(<VaultPage />);
+      await screen.findByLabelText("Document file");
+
+      chooseFile("empty.txt", "");
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(UPLOAD_MESSAGES.empty);
+      expect(alert).not.toHaveTextContent("Supported types");
+      expect(screen.queryByTestId("document-row")).toBeNull();
+    });
+
+    it("still lists the supported types for an unsupported file", async () => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          (init) =>
+            isUpload(init)
+              ? jsonResponse({ detail: "Supported types: PDF, PNG, JPEG, TXT" }, 415)
+              : jsonResponse([]),
+        ],
+      ]);
+      render(<VaultPage />);
+      await screen.findByLabelText("Document file");
+
+      chooseFile("notes.docx");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Supported types: PDF, PNG, JPEG, TXT.",
+      );
+    });
+
+    it("reports a lost connection as unconfirmed and shows what the server holds", async () => {
+      // The request failed from the browser's side, but the server had in fact
+      // stored the file: the refreshed list must show it, and the message must
+      // not have said it was not saved.
+      let uploadAttempted = false;
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          (init) => {
+            if (isUpload(init)) {
+              uploadAttempted = true;
+              throw new TypeError("Failed to fetch");
+            }
+            return jsonResponse(uploadAttempted ? [documentRecord()] : []);
+          },
+        ],
+      ]);
+      render(<VaultPage />);
+      await screen.findByLabelText("Document file");
+      expect(screen.getByTestId("vault-empty")).toBeInTheDocument();
+
+      chooseFile();
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(UPLOAD_MESSAGES.noConnection);
+      expect(alert).toHaveTextContent("Check your document list before trying again");
+      expect(alert).not.toHaveTextContent(/not saved|nothing was saved/i);
+      expect(await screen.findByTestId("document-row")).toHaveTextContent("certificate.txt");
+      expect(screen.queryByTestId("vault-notice")).toBeNull();
+    });
+
+    it("keeps the list as it was when the refresh cannot reach the server either", async () => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          (init) => {
+            if (isUpload(init)) throw new TypeError("Failed to fetch");
+            if (screen.queryByRole("alert")) throw new TypeError("Failed to fetch");
+            return jsonResponse([documentRecord({ id: "d9", original_filename: "kept.txt" })]);
+          },
+        ],
+      ]);
+      render(<VaultPage />);
+      await screen.findByTestId("document-row");
+
+      chooseFile();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(UPLOAD_MESSAGES.noConnection);
+      expect(screen.getByTestId("document-row")).toHaveTextContent("kept.txt");
+    });
+
+    it("tells a timeout from a refused connection", async () => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          (init) => {
+            if (isUpload(init)) throw new DOMException("timed out", "AbortError");
+            return jsonResponse([]);
+          },
+        ],
+      ]);
+      render(<VaultPage />);
+      await screen.findByLabelText("Document file");
+
+      chooseFile();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(UPLOAD_MESSAGES.noReply);
+    });
+
+    it.each([
+      [500, UPLOAD_MESSAGES.serverProblem, true],
+      [503, UPLOAD_MESSAGES.serverProblem, true],
+      [401, UPLOAD_MESSAGES.signedOut, false],
+      [429, UPLOAD_MESSAGES.tooMany, false],
+      [413, UPLOAD_MESSAGES.tooLarge, false],
+    ])("answers HTTP %i with the right guidance", async (status, expected, unconfirmed) => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          (init) =>
+            isUpload(init)
+              ? jsonResponse({ detail: "internal detail that must stay hidden" }, status)
+              : jsonResponse([]),
+        ],
+      ]);
+      render(<VaultPage />);
+      await screen.findByLabelText("Document file");
+
+      chooseFile();
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(expected);
+      expect(alert).not.toHaveTextContent("internal detail");
+      expect(alert.textContent?.includes("may or may not have been saved")).toBe(unconfirmed);
+    });
+
+    it("returns to the consent gate on 403 and keeps the consent boundary", async () => {
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          (init) =>
+            isUpload(init)
+              ? jsonResponse({ detail: "Active consent required for documents.processing" }, 403)
+              : jsonResponse([]),
+        ],
+      ]);
+      render(<VaultPage />);
+      await screen.findByLabelText("Document file");
+
+      chooseFile();
+
+      expect(await screen.findByTestId("consent-gate")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("clears the message and shows the document when a retry succeeds", async () => {
+      let attempt = 0;
+      mockApi([
+        ["/api/v1/consent/grants", () => jsonResponse([ACTIVE_GRANT])],
+        [
+          "/api/v1/vault/documents",
+          (init) => {
+            if (!isUpload(init)) return jsonResponse([]);
+            attempt += 1;
+            if (attempt === 1) throw new TypeError("Failed to fetch");
+            return jsonResponse(documentRecord(), 201);
+          },
+        ],
+      ]);
+      render(<VaultPage />);
+      await screen.findByLabelText("Document file");
+
+      chooseFile();
+      expect(await screen.findByRole("alert")).toHaveTextContent(UPLOAD_MESSAGES.noConnection);
+
+      chooseFile();
+
+      expect(await screen.findByTestId("document-row")).toHaveTextContent("certificate.txt");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(await screen.findByTestId("vault-notice")).toHaveTextContent("Ready to use");
+    });
   });
 });

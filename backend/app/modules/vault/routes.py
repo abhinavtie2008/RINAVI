@@ -82,6 +82,14 @@ async def upload_document(
     if len(data) > validation.MAX_UPLOAD_BYTES:
         # Numeric 413: the Starlette constant name changed across versions.
         raise HTTPException(status_code=413, detail="File exceeds the 10 MB limit")
+    if not data:
+        # An empty file is a different problem from an unsupported one: the type
+        # is fine, there is just nothing in it. The web app maps this exact
+        # detail to its own message, so the two must change together.
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=validation.EMPTY_FILE_DETAIL,
+        )
     content_type = validation.sniff_content_type(data)
     if content_type is None:
         raise HTTPException(

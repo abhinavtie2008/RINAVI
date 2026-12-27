@@ -21,6 +21,20 @@ import {
   type DocumentRecord,
 } from "@/lib/vault";
 
+import { describeUploadFailure } from "./uploadMessages";
+
+// What deleting a document really does (backend vault/routes.py delete_document
+// and profile/service.py mark_values_stale): the file and its extracted fields
+// go; profile values already saved from it are kept, and any the citizen has
+// not corrected themselves are marked "Needs re-check". The profile page is
+// where they are corrected or removed.
+export const DELETE_DOCUMENT_CONFIRMATION = [
+  "Delete this document?",
+  "The document and the information RINAVI read from it will be deleted.",
+  'Profile values already saved from it, if there are any, will stay. Any you have not corrected yourself will be marked "Needs re-check". You can correct or remove them separately on your profile page.',
+  "This cannot be undone.",
+].join("\n\n");
+
 const STATUS_LABELS: Record<string, string> = {
   quarantined: "Queued",
   processing: "Processing",
@@ -115,12 +129,19 @@ export function VaultPage() {
     } catch (uploadError) {
       if (uploadError instanceof ApiError && uploadError.status === 403) {
         setConsentGranted(false);
-      } else if (uploadError instanceof ApiError && uploadError.status === 413) {
-        setError("That file is larger than 10 MB.");
-      } else if (uploadError instanceof ApiError && uploadError.status === 415) {
-        setError("Supported types: PDF, PNG, JPEG, TXT.");
       } else {
-        setError("Upload failed.");
+        const failure = describeUploadFailure(uploadError);
+        setError(failure.message);
+        if (failure.outcomeUnknown) {
+          // The file may have been stored even though no answer arrived. Show
+          // the citizen the list as the server now has it, if it can be
+          // reached; if not, the message already tells them to check it.
+          try {
+            setDocuments(await listDocuments());
+          } catch {
+            // Still unreachable: keep the list as it was.
+          }
+        }
       }
     } finally {
       // Reset the picker so the same file can be chosen again after a retry,
@@ -135,7 +156,7 @@ export function VaultPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!window.confirm("Delete this document? This cannot be undone.")) {
+    if (!window.confirm(DELETE_DOCUMENT_CONFIRMATION)) {
       return;
     }
     setBusy(true);
