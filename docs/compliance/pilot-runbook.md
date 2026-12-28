@@ -308,8 +308,8 @@ it implements that paragraph.
 
 | # | Step | Expect | If it fails |
 |---|---|---|---|
-| 1 | Account screen → delete account | Redirect to sign-in, and `DELETE /auth/account` returns 204 | 503 means the storage purge failed and the account was kept. Retry once. A second failure stops the pilot: do not start the next participant |
-| 2 | Verify the participant's storage directory is gone | `$env:RINAVI_STORAGE_DIR` contains only the directories of accounts that should still exist — none for this participant | If it is still there, the purge did not run; stop and escalate. Do not "delete it in Explorer" and move on: the row and the blob would then disagree |
+| 1 | Account screen → delete account | Redirect to sign-in, and `DELETE /auth/account` returns 204 | 503 means the storage purge failed and the account was kept. Retry once. If the second attempt also fails, stop the session and all pilot operations and follow **Failed deletion** below |
+| 2 | Verify the participant's storage directory is gone | `$env:RINAVI_STORAGE_DIR` contains only the directories of accounts that should still exist — none for this participant | If it is still there, the purge did not complete; stop and follow **Failed deletion** below. Do not "delete it in Explorer" and move on: the row and the blob would then disagree |
 | 3 | Delete the exported JSON from the downloads folder | The file is gone. It contains the account export the participant saw | — |
 | 4 | Close the browser: every tab on the pilot origin, then the window | No live session left on the machine, and the profile directory is no longer open. The 204 already cleared the cookie | If a tab still shows the app after closing it, note it in the wipe line — a stuck tab is a fact to record, not a reason to skip the rest |
 | 5 | Delete the browser profile, or clear storage for the origin | Next sign-in starts clean, from a profile with no session left in it | Use a dedicated profile per session, never the facilitator's main one. Chrome and Edge hold the directory open while the browser runs, so quit it rather than forcing the delete |
@@ -337,7 +337,37 @@ someone who did not run it. It prints every count it checked, and exits
 non-zero naming the surviving rows or files. Paste that whole output — not a
 verdict — into the wipe line for step 6. If the verifier exits non-zero, the
 session's account did not fully go: stop, do not admit the next participant,
-and treat it as the step 2 failure above.
+and follow **Failed deletion** below.
+
+### Failed deletion (OPS-05, OPS-06)
+
+A deletion attempt has failed when `DELETE /auth/account` returns 503 or
+`wipe_session.py` exits non-zero.
+
+1. After the first failed attempt, one retry is allowed.
+2. If the second attempt fails, stop the session and all pilot operations. Admit
+   no next participant. A storage directory still present after a deletion, or a
+   verifier that exits non-zero, stops them in the same way at once.
+3. Record the incident in the private incident log (§8).
+4. Do not manually delete the participant's storage directory while
+   corresponding database rows remain, whether in a file manager or from a
+   shell.
+5. Stop and investigate the storage fault. Resolve the cause before running the
+   wipe again.
+6. Run the documented wipe:
+   `python scripts/wipe_session.py --user <participant-uuid>`
+7. Run the independent verifier, whose queries are separate from the wipe's:
+   `python scripts/verify_wipe.py --user <participant-uuid> --label P07`
+8. The pilot does not resume until the verifier reports `verdict: clean` (exit
+   0) and the step 2 check shows no directory for this participant. The
+   verifier counts files, so an empty directory passes it. Paste its whole
+   output into the wipe line.
+
+If the cause cannot be resolved, or the result is not clean, the pilot stays
+stopped.
+
+*Changed 28 December 2026:* this section follows OPS-05 and OPS-06 in the
+[owner decision record](../operations/phase-a-owner-decisions.md).
 
 **G6 rehearsal (2026-12-06).** A throwaway P06 account was created through the
 real invite path, given two consents, one document, one draft and a second
@@ -362,9 +392,12 @@ directory. `retention-policy.md` §3's deletion contract is unchanged.
 
 **The key.** The blobs are ciphertext, but one key unlocks every account's files
 and it survives the per-session wipe. So a directory left behind is still
-readable, to the app and to anyone holding the key: delete the directory anyway.
-The key is destroyed only at close-out (§6, step 3). After that, ciphertext left
-on the disk has no reader.
+readable, to the app and to anyone holding the key: it must not be left there.
+Treat it as a failed deletion and follow **Failed deletion** above. The
+documented wipe command removes that participant's directory whether or not the
+account rows still exist, so no deletion by hand is needed. Never delete it by
+hand while corresponding database rows remain. The key is destroyed only at
+close-out (§6, step 3). After that, ciphertext left on the disk has no reader.
 
 What the wipe does **not** remove, and why that is acceptable here:
 
@@ -409,10 +442,13 @@ stopped: doing it while the app runs is how a blob is orphaned.
 
 ## 7. Support
 
+The confirmed support model is OPS-04 in the
+[owner decision record](../operations/phase-a-owner-decisions.md).
+
 | Field | Value |
 |---|---|
 | Support person | Abhinav Sharma (owner) |
-| Channel | A private support mailbox. The address is recorded in the private support rota and given in the briefing; it is not published in this repository. One channel only, and no document intake |
+| Channel | One owner-operated asynchronous channel: a private support mailbox. The address is recorded in the private support rota and given in the briefing. It must never appear in GitHub: not in a file, issue, pull request or commit. One channel only, and no document or photograph intake |
 | Hours | Monday–Friday, 10:00–18:00 IST |
 | First response | Next working day. Support is not monitored during a session; a mid-session email is triaged afterwards. Nothing in a 25-minute pilot session is an emergency except an incident (§8) |
 | During a session | No in-session support. The facilitator does not answer support messages until the session ends |
@@ -422,13 +458,17 @@ briefing tells the participant exactly this, so the next-working-day promise is
 not mistaken for live help.
 
 **Support may:** explain a screen, ask what the participant saw, reschedule,
-take a bug report with a screenshot of the prototype, point at the export
-caveat.
+take a bug report in words, point at the export caveat.
 
-**Support may never:** accept a document through any channel, ask for a
-password or an OTP, submit anything anywhere, promise an outcome, or remote
-into a participant's device. A document offered in support is refused in one
-sentence and deleted; the refusal is logged as an incident, not a ticket.
+**Support may never:** accept a document or a photograph through any channel,
+ask for or collect identity numbers, passwords, OTPs or CAPTCHA information,
+submit anything anywhere, promise an outcome, or remote into a participant's
+device. A document or photograph offered in support is refused in one sentence
+and deleted; the refusal is logged as an incident, not a ticket.
+
+**Screenshots:** whether support may receive a screenshot of the prototype is
+undecided (R1 in `reviewer-brief.md`). This runbook does not authorise support
+to request or accept one.
 
 Canned replies, used verbatim:
 
@@ -457,6 +497,42 @@ An incident is recorded even when nothing was exposed, and the record never
 contains the participant's data. If an S1 involves data the participant
 supplied, tell them what was deleted and when; do not describe the system's
 internals to them.
+
+For a failed account deletion or a storage fault, **Failed deletion** in §5 also
+applies: knowing the cause is not enough to resume. The cause must be resolved
+and the verifier must report a clean state. The wipe run after the cause is
+resolved is the recovery step, not another blind retry.
+
+### Private incident record (OPS-07)
+
+Keep one private incident log, outside GitHub. Each record has:
+
+- incident reference;
+- date;
+- severity;
+- actions taken;
+- resolution.
+
+It holds no participant details, identity information or document contents.
+Copy the blank
+[incident log template](../operations/incident-log-template.md) to the approved
+private operational location before recording anything. Do not write that
+location in this repository.
+
+### Public reporting (OPS-07)
+
+Actual incident records never go in `docs/evaluation/` or anywhere else in this
+repository. Where public reporting is necessary, only a strictly anonymised and
+approved summary may be published. No public record contains participant
+information.
+
+### Independent review (OPS-08)
+
+Significant incidents should receive independent review where practical. **No
+second reviewer is currently appointed.** Owner-only handling is the actual
+current arrangement, and nothing may claim that independent oversight exists.
+This is an outstanding governance limitation: the appointment and escalation
+arrangement is still to be made.
 
 ## 9. Rule updates — keeping the pack true
 
