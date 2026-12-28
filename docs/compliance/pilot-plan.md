@@ -1,6 +1,6 @@
 # Pilot plan — phase A (synthetic, controlled)
 
-**Status:** draft for the WP2 legal/privacy review. **Date:** 2026-11-18, against `main` @ `fee4e9f`. **Amended:** 2026-11-25 — blob encryption (item 101, PR #110) changes §2 and the §11 gate, against `main` @ `f541019`. **Amended:** 2026-12-06 — G8 support model, G9 no-recording decision, account deletion and G7 key/backup custody recorded in §12.
+**Status:** draft for the WP2 legal/privacy review. **Date:** 2026-11-18, against `main` @ `fee4e9f`. **Amended:** 2026-11-25 — blob encryption (item 101, PR #110) changes §2 and the §11 gate, against `main` @ `f541019`. **Amended:** 2026-12-06 — G8 support model, G9 no-recording decision, account deletion and G7 key/backup custody recorded in §12. **Amended:** 2026-12-28 — §8 incident records follow owner decisions OPS-07 and OPS-08.
 **Authority:** `docs/compliance/wp8-pilot-readiness.md` stays authoritative for compliance decisions; this file records *how the first pilot runs*. Neither is legal advice.
 
 ## 1. What this pilot is
@@ -117,11 +117,22 @@ through a step to make a measure look better; record the stall.
 
 - **A real document is offered:** stop, do not upload, delete anything already
   uploaded for that participant at their request, and record it as an incident
-  in `docs/evaluation/` (no personal data in the record).
+  in the private incident log kept outside GitHub (no participant details or
+  personal data in the record).
 - **Portal credentials, OTP or CAPTCHA are mentioned:** refuse, explain the
   Assist-only boundary, and record the request as product feedback.
 - **The participant withdraws consent:** stop writing, delete their notes on
   request, and end the session.
+
+**Incident records (OPS-07 and OPS-08).** Actual incident records go in the one
+private incident log, never in `docs/evaluation/` or anywhere else in this
+repository. No public record holds participant details or personal data. Where
+public reporting is necessary, only a strictly anonymised and approved summary
+may be published; who approves it is not yet specified. Significant incidents
+should receive independent review where practical. No second reviewer is
+currently appointed, so handling is owner-only. The procedure is in
+`pilot-runbook.md` §8 and the decisions are in the
+[owner decision record](../operations/phase-a-owner-decisions.md).
 
 ## 9. Roles
 

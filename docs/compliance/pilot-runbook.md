@@ -288,6 +288,12 @@ first, before anything else about the attempt.
 | T+5 days | Nothing is due; do not re-open the note. Corrections are appended, dated | Note |
 | Weekly | Gate re-check (§3); storage directory count reconciled against the session log; notes labelled | Runbook check |
 
+**Incidents during a pilot session:** `04-facilitator-script.md` predates OPS-07.
+Its instruction, under *Stop conditions*, to record an incident in
+`docs/evaluation/` does not override OPS-07 or §8 of this runbook: record it in
+the private incident log. This note covers pilot sessions only and changes
+nothing else in the script.
+
 **Recording decision (G9):** no audio, video or screen recording. Notes are typed
 or handwritten; the consent form (`recording-consent.md`) offers notes, quotes
 and screenshots only. If this changes, choose a tool, private storage and
