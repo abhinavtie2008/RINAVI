@@ -3,6 +3,8 @@
 **Status:** draft for the WP2 legal/privacy review. **Date:** 2026-11-19;
 revised 2026-12-12 to match decision G9 (2026-12-06): **no audio, video or
 screen recording**. The filename is historical — this is the notes consent.
+Amended 2026-12-28: §7 now names the private incident log (owner decision
+OPS-07).
 Separate from the product consent purposes: this covers the **research notes**,
 not the app's use of data. Not legal advice.
 
@@ -108,8 +110,9 @@ Do not persuade and do not re-ask.
 
 Stop the session. If a real document, a real Aadhaar number or a portal screen
 was captured in a screenshot, delete it in front of the participant and record
-the incident in `docs/evaluation/` **without personal data**, and tell them what
-was deleted. This mirrors the stop conditions in `pilot-plan.md` §8.
+the incident in the private incident log kept outside GitHub
+(`pilot-runbook.md` §8) **without personal data**, and tell them what was
+deleted. This mirrors the stop conditions in `pilot-plan.md` §8.
 
 ## 8. Open decisions for the review
 

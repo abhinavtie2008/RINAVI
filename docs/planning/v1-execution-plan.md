@@ -302,7 +302,11 @@ and a documented failure/recovery path.
   without optional recording where the study design permits.
 - Prepare a session log and incident-response runbook for wrong-file upload,
   consent withdrawal, suspected exposure, failed deletion, unavailable service,
-  and support escalation. Record incidents without participant data in GitHub.
+  and support escalation. Record incidents in the private incident log outside
+  GitHub (OPS-07), without participant details or personal data. Only a strictly
+  anonymised and approved summary may be reported publicly; the approver is not
+  yet specified. Significant incidents should receive independent review where
+  practical (OPS-08); no second reviewer is currently appointed.
 - Verify the adults-only screen and stop procedure; no minor sessions in this
   plan.
 
