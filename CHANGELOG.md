@@ -29,6 +29,8 @@ they change something a user, an operator or a reviewer would notice
 
 ### Fixed
 
+- The optional low-bandwidth measurement finishes again: it allows application
+  tracking before completing the draft, as completion has required since #211.
 - Concurrent requests to the same draft, profile, case, consent or session are
   serialised, so acknowledged writes are no longer lost (#243).
 - Income extraction keeps other minus signs, currencies, periods and wrapped

@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import {
   IDENTITY_LINES,
   INCOME_LINES,
+  allowTracking,
   attachEvidence,
   makeTextPdf,
   openNewDraft,
@@ -22,6 +23,19 @@ type StepResult = {
   durationMs: number;
   bytes: number;
   requests: number;
+  // Request bodies sent, from the Content-Length header. `bytes` above is
+  // download only.
+  uploadBytes: number;
+  // HTTP responses with status 400 or higher, and requests that failed.
+  errors: string[];
+};
+
+type UploadResult = {
+  step: string;
+  payloadBytes: number;
+  responseBytes: number;
+  durationMs: number;
+  status: number;
 };
 
 test.skip(!ENABLED, "set RINAVI_LOW_BANDWIDTH=1 to run the slow-network measurement");
@@ -59,9 +73,86 @@ test("measure the citizen journey at 500 kbps / 400 ms RTT", async ({
   client.on("Network.loadingFinished", countFinished);
   client.on("Network.requestWillBeSent", countRequest);
 
+  // Observation only: nothing here changes what the journey does or asserts.
+  let activeStep = "";
+  let activeUploadBytes = 0;
+  let activeErrors: string[] = [];
+  const uploads: UploadResult[] = [];
+  const sent = new Map<
+    string,
+    {
+      method: string;
+      path: string;
+      startedAt: number;
+      payloadBytes: number;
+      status: number;
+      multipart: boolean;
+    }
+  >();
+  const requestFor = (requestId: string) => {
+    let entry = sent.get(requestId);
+    if (!entry) {
+      entry = {
+        method: "",
+        path: "",
+        startedAt: 0,
+        payloadBytes: 0,
+        status: 0,
+        multipart: false,
+      };
+      sent.set(requestId, entry);
+    }
+    return entry;
+  };
+  client.on("Network.requestWillBeSent", (event) => {
+    const entry = requestFor(event.requestId);
+    entry.method = event.request.method;
+    entry.path = new URL(event.request.url).pathname;
+    entry.startedAt = event.timestamp;
+  });
+  client.on("Network.requestWillBeSentExtraInfo", (event) => {
+    const headers = Object.fromEntries(
+      Object.entries(event.headers).map(([k, v]) => [k.toLowerCase(), v]),
+    );
+    const entry = requestFor(event.requestId);
+    entry.payloadBytes = Number(headers["content-length"] ?? 0);
+    entry.multipart = String(headers["content-type"] ?? "").startsWith(
+      "multipart/form-data",
+    );
+    activeUploadBytes += entry.payloadBytes;
+  });
+  client.on("Network.responseReceived", (event) => {
+    const entry = requestFor(event.requestId);
+    entry.status = event.response.status;
+    if (event.response.status >= 400) {
+      activeErrors.push(
+        `${event.response.status} ${entry.method} ${entry.path}`,
+      );
+    }
+  });
+  client.on("Network.loadingFailed", (event) => {
+    const entry = requestFor(event.requestId);
+    activeErrors.push(`${event.errorText} ${entry.method} ${entry.path}`);
+  });
+  client.on("Network.loadingFinished", (event) => {
+    const entry = sent.get(event.requestId);
+    if (entry?.multipart) {
+      uploads.push({
+        step: activeStep,
+        payloadBytes: entry.payloadBytes,
+        responseBytes: event.encodedDataLength,
+        durationMs: Math.round((event.timestamp - entry.startedAt) * 1000),
+        status: entry.status,
+      });
+    }
+  });
+
   async function measure(step: string, action: () => Promise<void>) {
+    activeStep = step;
     activeBytes = 0;
     activeRequests = 0;
+    activeUploadBytes = 0;
+    activeErrors = [];
     const started = Date.now();
     await action();
     await page.waitForLoadState("networkidle");
@@ -70,6 +161,8 @@ test("measure the citizen journey at 500 kbps / 400 ms RTT", async ({
       durationMs: Date.now() - started,
       bytes: activeBytes,
       requests: activeRequests,
+      uploadBytes: activeUploadBytes,
+      errors: activeErrors,
     });
   }
 
@@ -134,6 +227,13 @@ test("measure the citizen journey at 500 kbps / 400 ms RTT", async ({
     await promoteAndConfirmProfile(page);
   });
 
+  // Completion requires `locker.tracking` as well as preparation (since #211),
+  // so tracking is allowed before the draft is finished, not on the case page
+  // after it. Measured as its own step so its cost stays visible.
+  await measure("4b application tracking consent", async () => {
+    await allowTracking(page);
+  });
+
   await measure("5 applications consent and create draft", async () => {
     await openNewDraft(page);
   });
@@ -157,10 +257,7 @@ test("measure the citizen journey at 500 kbps / 400 ms RTT", async ({
     await expect(page).toHaveURL(/\/locker\/[^/]+$/);
   });
 
-  await measure("7 case consent and packet", async () => {
-    await page
-      .getByRole("button", { name: "Allow application tracking" })
-      .click();
+  await measure("7 case and packet", async () => {
     await expect(page.getByTestId("packet-link")).toBeVisible();
     await page.getByTestId("packet-link").click();
     await expect(page.getByTestId("packet-print")).toBeVisible();
@@ -180,8 +277,11 @@ test("measure the citizen journey at 500 kbps / 400 ms RTT", async ({
       uploadThroughputBps: 62_500,
     },
     steps: results,
+    uploads,
     totalMs: results.reduce((sum, row) => sum + row.durationMs, 0),
     totalBytes: results.reduce((sum, row) => sum + row.bytes, 0),
+    totalRequests: results.reduce((sum, row) => sum + row.requests, 0),
+    totalUploadBytes: results.reduce((sum, row) => sum + row.uploadBytes, 0),
     packetReflow: reflow,
   };
 
