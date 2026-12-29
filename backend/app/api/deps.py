@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from functools import partial
 from typing import Annotated, Any
 
@@ -6,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.db import get_session
+from app.core.locks import mutation_locks
 from app.modules.consent import service as consent_service
 from app.modules.consent.purposes import ConsentPurpose
 from app.modules.identity import service as identity_service
@@ -44,3 +46,34 @@ async def require_active_consent(
 
 def ConsentRequired(purpose: ConsentPurpose) -> Any:
     return Depends(partial(require_active_consent, purpose=purpose))
+
+
+async def _serialize_profile_writes(user: CurrentUser) -> AsyncIterator[None]:
+    """Hold one lock per citizen while a profile write reads, edits and commits.
+
+    Promoting a document, correcting a value and rejecting one all read a profile row,
+    decide from its status, and write it back. Overlapping requests for the same citizen
+    would each decide from the same old status; a document value could then replace a
+    correction the citizen had just confirmed, or one correction could drop the other
+    from the history. The handler reads its rows after this dependency has run.
+    """
+    async with mutation_locks.hold(("profile", user.id)):
+        yield
+
+
+ProfileWrite = Depends(_serialize_profile_writes)
+
+
+async def _serialize_account_writes(user: CurrentUser) -> AsyncIterator[None]:
+    """Hold one lock per citizen while a consent change reads, edits and commits.
+
+    A withdrawal reads the grant, sets `withdrawn_at` if it is empty and audits the
+    change. Two at once would both see it empty, the second would move the timestamp the
+    first returned, and both would write an audit row. After this lock the second one
+    reads the committed withdrawal and does nothing.
+    """
+    async with mutation_locks.hold(("account", user.id)):
+        yield
+
+
+AccountWrite = Depends(_serialize_account_writes)

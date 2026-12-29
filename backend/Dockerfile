@@ -13,9 +13,12 @@ WORKDIR /app/backend
 COPY backend/ /app/backend/
 COPY catalog/ /app/catalog/
 # Dependencies come from the hashed lock; the project itself has no hash to
-# verify, so the editable install runs separately with --no-deps.
+# verify, so the editable install runs separately with --no-deps. What builds
+# it is hashed too (build-requirements.lock) and used without pip's build
+# isolation, which would fetch an unpinned, unhashed setuptools.
 RUN pip install --require-hashes --no-cache-dir -r requirements.lock \
-    && pip install --no-deps -e .
+    && pip install --require-hashes --no-cache-dir -r build-requirements.lock \
+    && pip install --no-deps --no-build-isolation -e .
 
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin rinavi \
     && mkdir -p /data/vault \

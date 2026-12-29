@@ -60,14 +60,56 @@ _SCALE_WORD = re.compile(r"\b(?:lakhs?|lacs?|crores?|million|billion)\b", re.IGN
 # "12,000 per month" is not an annual figure; multiplying it by hand is safer
 # than guessing, exactly like a scale word. Kept as three short patterns so the
 # demo's sync check can read each one.
-_PER_PERIOD = re.compile(r"\bper\s+(?:month|week|day|quarter)\b", re.IGNORECASE)
-_PERIOD_ADVERB = re.compile(r"\b(?:monthly|weekly|daily|quarterly)\b", re.IGNORECASE)
-_PERIOD_SHORT = re.compile(r"\bp\.?\s?m\b|[/]\s*(?:month|mo)\b", re.IGNORECASE)
+_PER_PERIOD = re.compile(
+    r"\b(?:per|a|each|every)\s+(?:month|week|day|quarter|fortnight|hour)\b",
+    re.IGNORECASE,
+)
+_PERIOD_ADVERB = re.compile(
+    r"\b(?:monthly|weekly|daily|quarterly|fortnightly|fortnight|hourly"
+    r"|bi-?weekly|bi-?monthly|half-?yearly|semi-?annual(?:ly)?)\b",
+    re.IGNORECASE,
+)
+_PERIOD_SHORT = re.compile(
+    r"\bp\.?\s?m\b|[/]\s*(?:month|mo|week|wk|day|fortnight|hour|hr|quarter|qtr)\b",
+    re.IGNORECASE,
+)
 _PERIOD_PATTERNS = (_PER_PERIOD, _PERIOD_ADVERB, _PERIOD_SHORT)
+# A figure that wrapped: "Income: Rs 12,000" then "per month" on the next line.
+_PERIOD_UNIT_LINE = re.compile(
+    r"^[/]?\s*(?:month|mo|week|wk|day|fortnight|hour|hr|quarter|qtr)\b", re.IGNORECASE
+)
+# Another currency is not rupees: "$5,000" or "USD 5000" must not pass as INR.
+_FOREIGN_CURRENCY = re.compile(
+    r"[$\u20ac\u00a3\u00a5]|\b(?:usd|eur|gbp|aed|sgd|cad|aud|jpy|dollars?|euros?|pounds?)\b",
+    re.IGNORECASE,
+)
+# A minus sign in any of the shapes documents use: hyphen-minus, U+2212, the
+# dashes U+2012 to U+2014, the small and full-width minus signs.
+_LEADING_MINUS = re.compile(r"^[-\u2212\u2012\u2013\u2014\ufe63\uff0d]")
+# The whole supported expression: an optional rupee marker, one amount, an
+# optional "/-" and an optional "only" or "per annum" style ending. Anything
+# else on the line is not something to accept silently.
+_INR_EXPRESSION = re.compile(
+    r"(?:(?:rs\.?|inr|\u20b9)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:[/][-=])?\s*"
+    r"(?:only|per\s+annum|p\.?\s?a\.?|annually|yearly|per\s+year|a\s+year)?\s*\.?",
+    re.IGNORECASE,
+)
 # Currency prefixes precede the figure itself; strip them to inspect it.
 _CURRENCY_PREFIX = re.compile(r"^\s*(?:rs\.?|inr|₹)\s*", re.IGNORECASE)
 # A parenthesised amount is a loss ("(5,000)"), possibly with trailing text.
 _PAREN_AMOUNT = re.compile(r"\([\d,]+(?:\.\d+)?\)")
+# A twelve-digit run, contiguous or in the groups of four printed on the card,
+# is shaped like an Aadhaar number, which RINAVI never stores (it is entered
+# only at the portal). It is removed from every extracted value, not just the
+# Aadhaar field: an address that wrapped onto the identifier line used to carry
+# the whole number into the profile and the export.
+_TWELVE_DIGITS = re.compile(r"(?<!\d)(?:\d{4}[ -]\d{4}[ -]\d{4}|\d{12})(?!\d)")
+# A line that starts like an identifier label ends an address, with or without
+# the colon that the field pattern needs.
+_IDENTIFIER_LINE = re.compile(r"^(?:aadhaa?r|uid)\b", re.IGNORECASE)
+# Same text as app.core.redaction.REDACTED; this module is loaded on its own by
+# scripts/check_demo_sync.mjs, so it cannot import it. A test keeps them equal.
+RESTRICTED_MARKER = "[REDACTED]"
 _ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _DAY_FIRST_DATE = re.compile(r"(\d{2})[/-](\d{2})[/-](\d{4})")
 
@@ -113,12 +155,16 @@ def _normalize_gender(raw: str) -> tuple[str, str]:
 
 def _normalize_income(raw: str) -> tuple[str, str]:
     value = raw.strip()
-    if _SCALE_WORD.search(value) or any(p.search(value) for p in _PERIOD_PATTERNS):
+    if (
+        _SCALE_WORD.search(value)
+        or _FOREIGN_CURRENCY.search(value)
+        or any(p.search(value) for p in _PERIOD_PATTERNS)
+    ):
         return value, CONFIDENCE_LOW
     rest = _CURRENCY_PREFIX.sub("", value, count=1).strip()
     if (
         (value.startswith("(") and value.endswith(")"))
-        or rest.startswith("-")
+        or _LEADING_MINUS.match(rest) is not None
         or _PAREN_AMOUNT.match(rest) is not None
     ):
         # Accounting negatives are losses, never income; keep them for review.
@@ -130,6 +176,10 @@ def _normalize_income(raw: str) -> tuple[str, str]:
     if len(amounts) > 1:
         # "Rs 5,000-7,000" or "1,20,000 or 80,000": the line names more than one
         # figure, so taking the first as the income would be a guess.
+        return value, CONFIDENCE_LOW
+    if _INR_EXPRESSION.fullmatch(value) is None:
+        # One figure, but with other words around it ("about 5000 per year"):
+        # only the plain rupee shapes are accepted without a human look.
         return value, CONFIDENCE_LOW
     amount = amounts[0]
     # Keep rupees and drop paise: deleting every non-digit instead merged the
@@ -172,6 +222,7 @@ _NORMALIZERS = {
 # stops at the first blank line, so a following paragraph is not swallowed.
 _MAX_ADDRESS_CONTINUATIONS = 2
 _MAX_CONTINUATION_CHARS = 100
+_MAX_QUALIFIER_CHARS = 40
 
 
 def _join_address_continuation(first: str, following: list[tuple[int, str]]) -> str:
@@ -182,12 +233,36 @@ def _join_address_continuation(first: str, following: list[tuple[int, str]]) -> 
             or ":" in line
             or len(line) > _MAX_CONTINUATION_CHARS
             or not (any("0" <= ch <= "9" for ch in line) or "," in line)
+            or _IDENTIFIER_LINE.match(line) is not None
+            or _TWELVE_DIGITS.search(line) is not None
         ):
             break
         parts.append(line)
         if len(parts) > _MAX_ADDRESS_CONTINUATIONS:
             break
     return " ".join(parts)
+
+
+def _income_with_wrapped_qualifier(raw: str, following: list[tuple[int, str]]) -> str:
+    """Append a period or currency qualifier that wrapped onto the next line.
+
+    Only the very next line, only when it is short, unlabelled and clearly a
+    qualifier: an ordinary line after the income (a sentence, another field)
+    must not turn a plain figure into a low-confidence one.
+    """
+    if not following:
+        return raw
+    line = following[0][1]
+    if not line or ":" in line or len(line) > _MAX_QUALIFIER_CHARS:
+        return raw
+    if (
+        _PERIOD_UNIT_LINE.match(line) is not None
+        or _SCALE_WORD.search(line) is not None
+        or _FOREIGN_CURRENCY.search(line) is not None
+        or any(p.search(line) for p in _PERIOD_PATTERNS)
+    ):
+        return f"{raw} {line}"
+    return raw
 
 
 def extract_candidates(text: str) -> list[Candidate]:
@@ -213,7 +288,15 @@ def extract_candidates(text: str) -> list[Candidate]:
             raw = match.group("value")
             if field_key == "address":
                 raw = _join_address_continuation(raw, lines[index + 1 :])
+            elif field_key == "annual_income":
+                raw = _income_with_wrapped_qualifier(raw, lines[index + 1 :])
             value, confidence = _NORMALIZERS[field_key](raw)
+            if field_key != "aadhaar_number":
+                cleaned = _TWELVE_DIGITS.sub(RESTRICTED_MARKER, value)
+                if cleaned != value:
+                    # Something number-shaped was removed, so a person should
+                    # look at what is left before it is trusted.
+                    value, confidence = cleaned, CONFIDENCE_LOW
             candidates.append(
                 Candidate(field_key, value, confidence, f"line {line_number}")
             )

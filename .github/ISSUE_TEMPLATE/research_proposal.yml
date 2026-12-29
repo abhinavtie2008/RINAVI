@@ -1,0 +1,53 @@
+name: Research or technical investigation
+description: A question to investigate before deciding what to build
+labels: ["type:research"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this for a question that needs evidence before it becomes work: a feasibility check, a technology choice, a legal or portal question.
+        RINAVI works with **synthetic data only** — never attach real documents, credentials or personal data.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question to investigate
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: What decision does the answer unblock?
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options considered
+  - type: textarea
+    id: feasibility
+    attributes:
+      label: Technical feasibility
+      description: What is known, and what would have to be tried?
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Legal or external dependencies
+      description: Legal review, portal permission, partner approval, a person's time. Say "none" if none.
+    validations:
+      required: true
+  - type: dropdown
+    id: boundary
+    attributes:
+      label: Does this touch a product boundary?
+      description: Assist-only, no portal login/CAPTCHA/OTP handling, no scraping, no automated submission, synthetic data only.
+      options:
+        - "No"
+        - "Yes: it asks whether a boundary should move (a decision record is needed first)"
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation and evidence
+      description: Fill in when the investigation is done, with links to what you found. Leave empty when opening the issue.

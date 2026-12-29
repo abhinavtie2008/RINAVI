@@ -23,6 +23,31 @@ export function CasesPage() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [casesDeleted, setCasesDeleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Loading the list is separate from every other action: a failed request
+  // must not read as an empty locker, and a failure after consent was
+  // recorded must not be reported as a consent failure.
+  const [casesLoaded, setCasesLoaded] = useState(false);
+  const [casesError, setCasesError] = useState<string | null>(null);
+
+  async function loadCases() {
+    setCasesError(null);
+    try {
+      setCases(await listCases());
+      setCasesLoaded(true);
+    } catch {
+      setCasesLoaded(false);
+      setCasesError("Could not load your cases.");
+    }
+  }
+
+  async function handleRetry() {
+    setBusy(true);
+    try {
+      await loadCases();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     async function load() {
@@ -31,7 +56,7 @@ export function CasesPage() {
         const granted = hasActiveGrant(grants, LOCKER_PURPOSE);
         setConsentGranted(granted);
         if (granted) {
-          setCases(await listCases());
+          await loadCases();
         }
       } catch {
         setError("Could not load your locker. Sign in and try again.");
@@ -48,7 +73,7 @@ export function CasesPage() {
     try {
       await grantConsent(LOCKER_PURPOSE);
       setConsentGranted(true);
-      setCases(await listCases());
+      await loadCases();
     } catch {
       setError("Could not record consent.");
     } finally {
@@ -175,11 +200,26 @@ export function CasesPage() {
     >
       <SiteNav />
       <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Case locker</h1>
+      {casesError !== null ? (
+        <>
+          <StatusMessage testId="locker-load-error">{casesError}</StatusMessage>
+          <button
+            type="button"
+            onClick={() => void handleRetry()}
+            disabled={busy}
+            className="self-start rounded border border-neutral-300 px-3 py-1"
+          >
+            Try again
+          </button>
+        </>
+      ) : null}
       {cases.length === 0 ? (
-        <p data-testid="locker-empty" className="text-sm text-neutral-600">
-          No applications in your locker yet. Finish a draft from Applications
-          to start tracking it here.
-        </p>
+        casesLoaded ? (
+          <p data-testid="locker-empty" className="text-sm text-neutral-600">
+            No applications in your locker yet. Finish a draft from Applications
+            to start tracking it here.
+          </p>
+        ) : null
       ) : (
         <ul className="flex flex-col gap-2">
           {cases.map((caseRecord) => (

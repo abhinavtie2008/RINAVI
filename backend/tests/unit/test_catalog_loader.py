@@ -245,3 +245,86 @@ def test_malformed_knowledge_key_is_rejected(
 
     with pytest.raises(CatalogError, match=match):
         loader.get_pack("own-service", "1.0.0")
+
+
+_GOOD_FIELD = {
+    "id": "purpose",
+    "label": "Purpose",
+    "binding": None,
+    "required": True,
+    "format": "text",
+}
+
+
+def _load_with_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fields: list[object]
+) -> loader.ServicePack | None:
+    # A fresh root per call, so one test can load several packs in turn.
+    root = tmp_path / f"catalog-{len(list(tmp_path.iterdir()))}"
+    service_dir = _write_service(root, "own-service")
+    pack_path = service_dir / "versions" / "1.0.0" / "service_pack.json"
+    data = json.loads(pack_path.read_text(encoding="utf-8"))
+    data["form_template"]["fields"] = fields
+    pack_path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(loader, "CATALOG_ROOT", root)
+    loader.list_services.cache_clear()
+    loader.get_pack.cache_clear()
+    return loader.get_pack("own-service", "1.0.0")
+
+
+def test_a_well_formed_field_loads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pack = _load_with_fields(
+        tmp_path,
+        monkeypatch,
+        [_GOOD_FIELD, {**_GOOD_FIELD, "id": "dob", "binding": "date_of_birth", "format": "date"}],
+    )
+
+    assert pack is not None
+    assert [(f.id, f.binding, f.required, f.format) for f in pack.fields] == [
+        ("purpose", None, True, "text"),
+        ("dob", "date_of_birth", True, "date"),
+    ]
+
+
+@pytest.mark.parametrize("required", ["false", "true", 0, 1, None, []])
+def test_a_required_flag_that_is_not_a_boolean_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, required: object
+) -> None:
+    # `"false"` is truthy; accepted, it silently made an optional field required.
+    with pytest.raises(CatalogError, match=r"fields\[0\]\.required must be true or false"):
+        _load_with_fields(tmp_path, monkeypatch, [{**_GOOD_FIELD, "required": required}])
+
+
+@pytest.mark.parametrize("field_format", ["unknown-format", "", "TEXT", None, 5])
+def test_a_format_the_validator_cannot_check_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, field_format: object
+) -> None:
+    with pytest.raises(CatalogError, match=r"fields\[0\]\.format must be one of"):
+        _load_with_fields(tmp_path, monkeypatch, [{**_GOOD_FIELD, "format": field_format}])
+
+
+def test_a_field_with_a_missing_or_unknown_key_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    missing = {k: v for k, v in _GOOD_FIELD.items() if k != "format"}
+    with pytest.raises(CatalogError, match="missing key"):
+        _load_with_fields(tmp_path, monkeypatch, [missing])
+    with pytest.raises(CatalogError, match="unknown key"):
+        _load_with_fields(tmp_path, monkeypatch, [{**_GOOD_FIELD, "placeholder": "x"}])
+
+
+def test_a_field_that_is_not_an_object_or_has_blank_text_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(CatalogError, match="must be an object"):
+        _load_with_fields(tmp_path, monkeypatch, ["purpose"])
+    with pytest.raises(CatalogError, match=r"fields\[0\]\.label must be a non-empty string"):
+        _load_with_fields(tmp_path, monkeypatch, [{**_GOOD_FIELD, "label": " "}])
+    with pytest.raises(CatalogError, match=r"fields\[0\]\.binding must be a non-empty string"):
+        _load_with_fields(tmp_path, monkeypatch, [{**_GOOD_FIELD, "binding": ""}])
+
+
+def test_field_formats_match_the_validator() -> None:
+    from app.modules.applications import validator
+
+    assert loader.FIELD_FORMATS == set(validator._FORMAT_PATTERNS)  # noqa: SLF001

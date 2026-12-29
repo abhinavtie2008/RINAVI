@@ -53,7 +53,7 @@ affiliation, and must state that the session uses fake documents.
 1. **Interview first (10 min), demo second.** Ask about the participant's last
    income-certificate attempt before showing the product, so answers are not
    anchored by the demo.
-2. **Consent** (see `recording-consent.md`): notes, optional recording, support
+2. **Consent** (see `recording-consent.md`): notes, optional screenshots, support
    messages.
 3. **Walkthrough (10–15 min)** with the participant driving, not the facilitator:
    home → sign-in (invite-only pilot mode, D10: the facilitator issues one
@@ -89,7 +89,7 @@ number. If a participant brings a real document, the session stops (see §8).
 | Consent records | Proof of purpose-scoped consent | Application database |
 | Audit events | Security and support | Application database |
 | Support messages/screenshots | Reproduce a blocker | Outside the system, pilot folder |
-| Interview notes; optional audio | Findings and quotes | Outside the system, pilot folder |
+| Interview notes; optional screenshots | Findings and quotes | Outside the system, pilot folder |
 
 **Not collected:** real documents, real Aadhaar numbers, portal credentials,
 OTP codes, CAPTCHA solutions, location, contact lists, analytics or advertising
@@ -120,7 +120,7 @@ through a step to make a measure look better; record the stall.
   in `docs/evaluation/` (no personal data in the record).
 - **Portal credentials, OTP or CAPTCHA are mentioned:** refuse, explain the
   Assist-only boundary, and record the request as product feedback.
-- **The participant withdraws consent:** stop recording, delete their media on
+- **The participant withdraws consent:** stop writing, delete their notes on
   request, and end the session.
 
 ## 9. Roles

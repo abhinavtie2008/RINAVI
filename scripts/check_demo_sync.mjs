@@ -6,6 +6,7 @@
 //   3. extraction behaviour  -> both implementations run the same fixtures; results must match
 //   4. docs/assets/js/core.js -> the five promises the trust page makes (D8), asserted below
 //   5. docs/assets/js/pages.js, ui.js -> visitor-supplied text is escaped in the HTML (check_demo_escaping.mjs)
+//   6. docs/assets/js/core.js -> blocked storage is reported, impossible dates are refused (check_demo_storage.mjs)
 //
 // Usage (from anywhere): node scripts/check_demo_sync.mjs
 // Needs Python 3.10+ for step 3 (PYTHON=... to choose one). It stubs pypdf, so no install is needed.
@@ -20,6 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { runEscapingChecks } from "./check_demo_escaping.mjs";
+import { runStorageChecks } from "./check_demo_storage.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXTRACTION_PY = path.join(root, "backend/app/modules/documents/extraction.py");
@@ -41,7 +43,13 @@ const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // Load the demo scripts the way the browser does: plain scripts that fill globalThis.RINAVI.
-const sandbox = vm.createContext({});
+// An in-memory localStorage stands in for the browser's: the data layer reports blocked storage
+// as an error, so it needs one to run (check_demo_storage.mjs covers the blocked case itself).
+const memoryStorage = (() => {
+  const items = {};
+  return { getItem: (k) => items[k] ?? null, setItem: (k, v) => { items[k] = String(v); }, removeItem: (k) => { delete items[k]; } };
+})();
+const sandbox = vm.createContext({ localStorage: memoryStorage });
 for (const file of ["pack.js", "extract.js", "core.js"]) {
   const full = path.join(root, "docs/assets/js", file);
   vm.runInContext(readFileSync(full, "utf8"), sandbox, { filename: full });
@@ -115,13 +123,23 @@ check("extraction helper patterns match extraction.py", () => {
     _PER_PERIOD: ["PER_PERIOD", false, false],
     _PERIOD_ADVERB: ["PERIOD_ADVERB", false, false],
     _PERIOD_SHORT: ["PERIOD_SHORT", false, false],
+    _PERIOD_UNIT_LINE: ["PERIOD_UNIT_LINE", false, false],
+    _FOREIGN_CURRENCY: ["FOREIGN_CURRENCY", false, false],
+    _LEADING_MINUS: ["LEADING_MINUS", false, false],
+    _INR_EXPRESSION: ["INR_EXPRESSION", true, true],
     _CURRENCY_PREFIX: ["CURRENCY_PREFIX", false, false],
     _PAREN_AMOUNT: ["PAREN_AMOUNT", true, false],
+    _TWELVE_DIGITS: ["TWELVE_DIGITS", false, false],
+    _IDENTIFIER_LINE: ["IDENTIFIER_LINE", false, false],
     _ISO_DATE: ["ISO_DATE", true, true],
     _DAY_FIRST_DATE: ["DAY_FIRST_DATE", true, true],
   };
-  const re = new RegExp(String.raw`^(_[A-Z_]+)\s*=\s*re\.compile\(${QUOTED}(?:,\s*re\.IGNORECASE)?\)`, "gm");
-  const fromPython = Object.fromEntries([...python.matchAll(re)].map((m) => [m[1], m[2]]));
+  // A pattern may be split over adjacent raw string literals to stay inside the line length; join them.
+  const re = new RegExp(String.raw`^(_[A-Z_]+)\s*=\s*re\.compile\(\s*((?:${QUOTED}\s*)+)(?:,\s*re\.IGNORECASE\s*,?\s*)?\)`, "gm");
+  const pieces = new RegExp(QUOTED, "g");
+  const fromPython = Object.fromEntries(
+    [...python.matchAll(re)].map((m) => [m[1], [...m[2].matchAll(pieces)].map((p) => p[1]).join("")]),
+  );
   for (const [pyName, [jsName, anchoredStart, anchoredEnd]] of Object.entries(table)) {
     assert.ok(pyName in fromPython, `${pyName} not found in extraction.py; update this script`);
     let source = unescapeU(rules[jsName].source);
@@ -164,6 +182,24 @@ const fixtures = [
     "0", "Rs 0", "0.00", "Rs 0.50", "000", "007", "abc", "12,34,567", "Rs 1000.50", "about 5000 per year", "", "Rs",
   ].map((v) => `Annual income: ${v}`),
   "Income: 240000",
+  // Income edge cases: other minus signs, other currencies, other periods, a wrapped qualifier, extra words.
+  ...[
+    "\u22125,000", "Rs \u22125,000", "\u20135000", "Rs \u20145,000", "\uff0d5000", "\ufe635000", "Rs 5,000\u20137,000",
+    "$5,000", "USD 5000", "Rs 5,000 USD", "\u20ac5000", "\u00a35000", "5000 dollars", "EUR 120000",
+    "Rs 6,000 fortnightly", "Rs 6,000 per fortnight", "Rs 6,000 biweekly", "Rs 6,000 bi-weekly", "Rs 100 hourly", "Rs 100 per hour",
+    "Rs 6,000 / week", "Rs 6,000/hr", "Rs 6,000 a month", "Rs 6,000 every month", "Rs 6,000 half-yearly",
+    "Rs 1,20,000/-", "Rs. 1,20,000 only", "Rs 1,20,000 annually", "INR 120000 p.a.", "120000 per year", "Rs 1,20,000.",
+    "about 5000 per year", "approx 120000", "Rs 120000 (approx)", "Rs 120000 net", "5000 rupees",
+  ].map((v) => `Annual income: ${v}`),
+  "Income: Rs 12,000\nper month",
+  "Income: Rs 12,000 /\nmonth",
+  "Income: Rs 12,000\nfortnightly",
+  "Income: Rs 1,20,000\nlakh",
+  "Income: 5000\nUSD",
+  "Income: Rs 1,20,000\nIssued by the Tehsildar",
+  "Income: Rs 1,20,000\nAddress: 5 Lane",
+  "Income: Rs 1,20,000\n\nper month",
+  "Income: Rs 1,20,000\n" + "per month ".repeat(8),
   // Decimal digits of other scripts: Python's \d and int() read them, so the demo must too.
   ...[
     "\u20b9 \u0967,\u0968\u0966,\u0966\u0966\u0966", "\u0967\u0968\u0966\u0966\u0966\u0966", "\u0966", "\u0967,\u0968\u0966,\u0966\u0966\u0966 or \u096e\u0966,\u0966\u0966\u0966",
@@ -184,6 +220,22 @@ const fixtures = [
   "Address: Main Street\nplain words only\n12 Next Street",
   "Address: x\n" + "9 ".repeat(60),
   "Address: 3 Lane\nAnnual Income: 5",
+  // A restricted number must not survive inside any other field (QA report, Aadhaar in an address).
+  "Address: 14 Synthetic Colony\nAadhaar 1234 5678 9012\n",
+  "Address: 14 Synthetic Colony\nAadhaar: 1234 5678 9012\n",
+  "Address: 14 Synthetic Colony\nAadhar no 1234 5678 9012",
+  "Address: 14 Synthetic Colony\nUID 1234 5678 9012",
+  "Address: 14 Synthetic Colony\n123456789012",
+  "Address: 14 Synthetic Colony\n1234-5678-9012",
+  "Address: 14 Synthetic Colony 1234 5678 9012",
+  "Address: 14 Synthetic Colony\n\u0967\u0968\u0969\u096a \u096b\u096c\u096d\u096e \u096f\u0966\u0967\u0968",
+  "Address: 14 Synthetic Colony\n123456789012345",
+  "Address: 14 Synthetic Colony\nAadhaar on file, Block 4",
+  "Address: 14 Synthetic Colony\nBlock 4, 110085 Delhi",
+  "Name: 123456789012\nGender: 123456789012",
+  "Annual Income: 123456789012",
+  "Annual Income: 1234 5678 9012",
+  "Address: 12 Lane\nAadhaar 1234 5678 9012\nAnnual Income: Rs 1,20,000",
 ];
 
 function runPython(texts) {
@@ -233,8 +285,8 @@ check(`extraction.py and extract.js agree on ${fixtures.length} fixtures`, () =>
 
 // ------------------------------------------------- 4. the five trust-page promises
 // D8: the static demo is an illustration, not a twin, and this guard covers exactly the five
-// promises printed on the trust page. core.js falls back to in-memory state without
-// localStorage, so the whole data layer runs here in the same sandbox as pack.js.
+// promises printed on the trust page. the whole data layer runs here in the same sandbox as
+// pack.js, on the in-memory localStorage above.
 const store = demo.store;
 const ALL_PURPOSES = Object.values(store.PURPOSE);
 const SLUG = "delhi-income-certificate";
@@ -472,9 +524,35 @@ check("trust page 5: an Aadhaar line never reaches profile, draft, packet or aud
   }
 });
 
+check("trust page 5: an Aadhaar number without a colon, or inside an address, is not kept either", () => {
+  store.eraseAll();
+  for (const purpose of ALL_PURPOSES) store.grant(purpose);
+  const digits = "123456789012";
+  const variants = [
+    `Address: 14 Synthetic Colony\nAadhaar 1234 5678 9012\n`,
+    `Address: 14 Synthetic Colony\nAadhar No 1234 5678 9012\n`,
+    `Address: 14 Synthetic Colony\n${digits}\n`,
+    `Address: 14 Synthetic Colony 1234-5678-9012\n`,
+    `Aadhaar No: 1234 5678 9012\nAddress: 14 Synthetic Colony\n`,
+  ];
+  for (const text of variants) {
+    const document = store.addDocument({ name: "variant.txt", size: text.length }, text);
+    store.promote(document.id);
+    const stored = store.getDocumentText(document.id);
+    const surfaces = { stored, documents: store.listDocuments(), profile: store.listProfile(), audit: store.listAudit() };
+    for (const [name, value] of Object.entries(surfaces)) {
+      const flat = (typeof value === "string" ? value : JSON.stringify(value)).replace(/[ -]/g, "");
+      assert.ok(!flat.includes(digits), `${name} keeps the number for ${JSON.stringify(text)}`);
+    }
+  }
+});
+
 // ------------------------------------------------- 5. escaping in the demo's HTML
 // The pages are built as HTML strings, so anything a visitor types must be escaped on the way in.
 runEscapingChecks(check, root);
+
+// ------------------------------------------------- 6. blocked storage and impossible dates in the demo
+runStorageChecks(check, root);
 
 if (failures.length) {
   console.error(`\n${failures.length} check(s) failed. The demo under docs/ has drifted from the code it copies.`);

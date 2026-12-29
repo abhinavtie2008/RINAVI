@@ -110,7 +110,12 @@
     if (form) {
       form.addEventListener("submit", (e) => {
         e.preventDefault();
-        S.signIn(U.$("#name", view).value);
+        try {
+          S.signIn(U.$("#name", view).value);
+        } catch (err) {
+          U.toast(U.errMsg(err, "Could not start the demo."), "error");
+          return;
+        }
         U.go(next || "dashboard.html");
       });
     }

@@ -22,8 +22,9 @@ gone, which the API reports as `content_unavailable`.
 
 This is deliberately the simplest thing that is honest. The consequence is that
 there is also **no automatic expiry** for anything the citizen does not
-explicitly delete, and no sweep that catches leftovers. Those gaps are listed in
-§5 with their owners.
+explicitly delete, and no scheduled sweep: `scripts/run_retention.py` clears dead
+sessions, unused invites and orphaned blobs, but a person has to run it. Those
+gaps are listed in §5 with their owners.
 
 ## 2. Retention by store
 
@@ -44,7 +45,7 @@ explicitly delete, and no sweep that catches leftovers. Those gaps are listed in
 | `audit_events` | Action, resource id, redacted details | Kept as the security record; no expiry | Survives account deletion; `actor_user_id` becomes NULL |
 | rate-limit counters | IP and session keys | Minutes (sliding window) | In-process memory; lost on restart |
 | logs | Request lines and errors | Host-dependent, undefined | Decided with hosting |
-| pilot folder (notes, recordings) | Interview material | 90 days after the session, or at pilot close if sooner | Manual deletion by the facilitator, recorded in the folder index |
+| pilot folder (notes, screenshots) | Interview material | 90 days after the session, or at pilot close if sooner | Manual deletion by the facilitator, recorded in the folder index |
 | pilot backup set (G7, once drilled) | Database dump, vault archive and key copy; no live participant account, audit rows only | One verified set plus the previous set only until the new restore passes; all destroyed at close-out | Encrypted removable drive, owner-only, disconnected when not in use; `pilot-runbook.md` §11 |
 
 ## 3. Deletion mechanics
@@ -143,6 +144,11 @@ script is built against them:
   without deleting. Each row is a SHA-256 hash and two timestamps, so the
   volume is small; the privacy exposure is minimal, but the rows are still
   personal data linked to a user id.
+- `scripts/scan_restricted_values.py` is a read-only check, not a deletion: it
+  counts stored values shaped like an Aadhaar number (twelve digits) per table
+  and column, prints no value, and exits 1 if it flags any. Run it before a
+  pilot, once, on a database that existed before #240; it changes nothing, and
+  what to do with a hit is the owner's decision (`data-map.md` §3.3).
 - `scripts/run_retention.py` is the one command for the whole pass: the same
   session sweep, plus pilot invites that were never used and are expired or
   revoked, plus orphaned blobs (a file under the storage directory with no
@@ -193,7 +199,7 @@ At the end of phase A:
 5. Record the completion date in the pilot log.
 
 Step 3 is the only way to remove audit rows and the backup copy, and step 4 is
-outside the system entirely — which is why the recording-and-notes consent form
+outside the system entirely — which is why the notes consent form
 states the same date.
 
 ## 7. Review

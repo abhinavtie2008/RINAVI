@@ -133,6 +133,7 @@ async def test_register_finish_emits_audit_event(monkeypatch) -> None:
     from app.core.db import async_session_factory
     from app.modules.audit.models import AuditEvent
     from app.modules.identity import webauthn
+    from app.modules.identity.models import Credential
 
     monkeypatch.setattr(
         webauthn,
@@ -165,7 +166,16 @@ async def test_register_finish_emits_audit_event(monkeypatch) -> None:
         assert len(registered) == 1
         assert str(registered[0].actor_user_id) == user_id
         assert registered[0].resource_type == "credential"
-        assert registered[0].resource_id == b64url(b"registered-credential")
+        # The audit row names the stored record by its own id, never the
+        # authenticator's (possibly very long) credential id.
+        stored = (
+            await db.execute(
+                select(Credential).where(
+                    Credential.credential_id == b64url(b"registered-credential")
+                )
+            )
+        ).scalar_one()
+        assert registered[0].resource_id == str(stored.id)
 
 
 async def test_login_finish_emits_audit_event(monkeypatch) -> None:
@@ -304,3 +314,55 @@ async def test_login_finish_rejects_oversized_credential() -> None:
             json={"challenge_id": "x", "credential": "x" * (16 * 1024 + 1)},
         )
         assert response.status_code == 422
+
+
+async def test_a_long_credential_id_and_a_large_counter_register_and_are_audited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 91 raw bytes encode to 122 characters: valid for the credentials table
+    # (512) but longer than the audit resource_id column (120). PostgreSQL
+    # enforces both limits, so the whole suite running there is the proof; the
+    # counter is past a 32-bit signed INTEGER for the same reason.
+    from types import SimpleNamespace
+
+    from sqlalchemy import select
+
+    from app.core.db import async_session_factory
+    from app.modules.audit.models import AuditEvent
+    from app.modules.identity import webauthn
+    from app.modules.identity.models import Credential
+
+    raw_id = bytes(range(91))
+    assert len(b64url(raw_id)) == 122
+    monkeypatch.setattr(
+        webauthn,
+        "verify_registration",
+        lambda challenge_id, credential: SimpleNamespace(
+            credential_id=raw_id,
+            credential_public_key=b"registered-public-key",
+            sign_count=3_000_000_000,
+        ),
+    )
+
+    async with make_client() as client:
+        await sign_in(client, "citizen@example.com")
+        begin = await client.post("/api/v1/auth/passkey/register/begin")
+        response = await client.post(
+            "/api/v1/auth/passkey/register/finish",
+            json={"challenge_id": begin.json()["challenge_id"], "credential": "{}"},
+        )
+        assert response.status_code == 201
+
+    async with async_session_factory() as db:
+        stored = (await db.execute(select(Credential))).scalar_one()
+        assert stored.credential_id == b64url(raw_id)
+        assert stored.sign_count == 3_000_000_000
+        audit = (
+            await db.execute(
+                select(AuditEvent).where(
+                    AuditEvent.action == "identity.passkey_registered"
+                )
+            )
+        ).scalar_one()
+        assert audit.resource_id == str(stored.id)
+        assert len(audit.resource_id) <= 120

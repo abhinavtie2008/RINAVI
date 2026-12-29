@@ -110,6 +110,29 @@ async def test_txt_document_is_processed_with_fields() -> None:
         assert "123456789012" not in aadhaar[0].value
 
 
+async def test_an_identifier_line_after_the_address_is_never_stored() -> None:
+    text = (
+        "Applicant Name: Asha Devi\n"
+        "Address: 14 Synthetic Colony\n"
+        "Aadhaar 1234 5678 9012\n"
+        "Annual Income: Rs. 1,20,000\n"
+    )
+    async with make_client() as client:
+        await sign_in(client)
+        await allow_documents(client)
+
+        response = await upload(
+            client, name="income.txt", content=text.encode(), content_type="text/plain"
+        )
+
+        assert response.status_code == 201
+        fields = await client.get(f"{API}/vault/documents/{response.json()['id']}/fields")
+        by_key = {f["field_key"]: f for f in fields.json()}
+        assert by_key["address"]["value"] == "14 Synthetic Colony"
+        for field in fields.json():
+            assert "1234" not in field["value"] and "9012" not in field["value"]
+
+
 async def test_pdf_with_text_layer_is_processed() -> None:
     async with make_client() as client:
         await sign_in(client)
@@ -435,3 +458,45 @@ async def test_unreadable_blob_gives_503_on_download_and_needs_attention_on_retr
         assert retried.status_code == 200
         assert retried.json()["status"] == "needs_attention"
         assert retried.json()["note"] == "content_unavailable"
+
+
+async def test_a_failed_retry_hides_the_earlier_fields_until_a_retry_succeeds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with make_client() as client:
+        await sign_in(client)
+        await allow_documents(client)
+        uploaded = await upload(
+            client, name="income.txt", content=INCOME_TEXT.encode(), content_type="text/plain"
+        )
+        document_id = uploaded.json()["id"]
+        url = f"{API}/vault/documents/{document_id}/fields"
+        owner_document = uuid.UUID(document_id)
+        assert len((await client.get(url)).json()) == 6
+
+        async def stored_rows() -> int:
+            # Counts every stored row, including the restricted-key row the API never lists.
+            async with async_session_factory() as db:
+                rows = (
+                    await db.execute(
+                        select(ExtractedField).where(ExtractedField.document_id == owner_document)
+                    )
+                ).scalars()
+                return len(list(rows))
+
+        stored_before = await stored_rows()
+        assert stored_before >= 6
+
+        real_storage = vault_routes.get_storage
+        monkeypatch.setattr(vault_routes, "get_storage", lambda: _SealedStorage())
+        retried = await client.post(f"{API}/vault/documents/{document_id}/retry")
+        assert retried.json()["status"] == "needs_attention"
+
+        # Nothing is offered while the document needs attention, and nothing is deleted.
+        assert (await client.get(url)).json() == []
+        assert await stored_rows() == stored_before
+
+        monkeypatch.setattr(vault_routes, "get_storage", real_storage)
+        recovered = await client.post(f"{API}/vault/documents/{document_id}/retry")
+        assert recovered.json()["status"] == "processed"
+        assert len((await client.get(url)).json()) == 6

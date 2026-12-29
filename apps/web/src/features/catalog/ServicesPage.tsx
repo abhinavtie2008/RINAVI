@@ -14,7 +14,8 @@ import {
 
 export function ServicesPage() {
   const router = useRouter();
-  const [services, setServices] = useState<ServiceSummary[]>([]);
+  // null until the first answer: an empty list is a result, not "still loading".
+  const [services, setServices] = useState<ServiceSummary[] | null>(null);
   const [selected, setSelected] = useState<ServiceDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,11 +63,15 @@ export function ServicesPage() {
       className="flex w-full max-w-2xl flex-col gap-6"
     >
       <h1 id="main-content" tabIndex={-1} className="text-xl font-semibold">Services</h1>
-      {services.length === 0 && error === null ? (
+      {services === null && error === null ? (
         <LoadingMessage testId="catalog-loading" />
+      ) : services !== null && services.length === 0 ? (
+        <p data-testid="catalog-empty" className="text-sm text-neutral-600">
+          No services are available yet.
+        </p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {services.map((service) => (
+          {(services ?? []).map((service) => (
             <li
               key={service.slug}
               className="rounded border border-neutral-200 p-4"

@@ -38,6 +38,28 @@
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const short = (id) => String(id).slice(-6);
 
+  // State saved by an older version could hold a twelve-digit, Aadhaar-shaped number inside
+  // another value (an address that wrapped onto the identifier line). New writes drop it; this
+  // removes what an earlier version left in this browser, once, when the state is loaded. It
+  // mirrors scripts/scan_restricted_values.py for the real backend. Identifier and timestamp
+  // keys are skipped so a generated id is never rewritten.
+  const NOT_TEXT_KEY = /(^|_)id$|(^|_)at$/;
+  function scrubSaved(s) {
+    let changed = false;
+    const visit = (parent, key) => {
+      const v = parent[key];
+      if (typeof v === "string") {
+        if (NOT_TEXT_KEY.test(key)) return;
+        const clean = R.scrubStoredText(v);
+        if (clean !== v) { parent[key] = clean; changed = true; }
+      } else if (v && typeof v === "object") {
+        Object.keys(v).forEach((k) => visit(v, k));
+      }
+    };
+    ["documents", "profile", "drafts", "cases"].forEach((part) => visit(s, part));
+    return changed;
+  }
+
   function state() {
     if (mem) return mem;
     try {
@@ -46,14 +68,23 @@
     } catch (e) {
       mem = blank();
     }
+    if (scrubSaved(mem)) save(false);
     return mem;
   }
-  function save() {
+  // Every change is written straight away. If the browser refuses (storage blocked, private
+  // window, quota full), the change is discarded and the caller gets an error instead of a
+  // success the next page would not remember. Signing out and erasing pass strict=false:
+  // those must still work when storage is unavailable.
+  function save(strict = true) {
     try {
       globalThis.localStorage.setItem(KEY, JSON.stringify(mem));
       storageFailed = false;
     } catch (e) {
       storageFailed = true;
+      if (strict) {
+        mem = null;
+        throw new ApiError(507, "Your browser blocked saving, so this change was not kept. Allow site data for this page (or leave private browsing) and try again.", "storage_unavailable");
+      }
     }
   }
   if (globalThis.addEventListener) {
@@ -91,7 +122,7 @@
     const s = state();
     audit("auth.sign_out");
     s.user = null;
-    save();
+    save(false);
   };
 
   /* ---------- consent ---------- */
@@ -162,9 +193,7 @@
     const doc = { id: uid("doc"), original_filename: name, size: meta.size || 0, mime, created_at: now(), text: null };
     // Aadhaar stays on the portal: the number is dropped before anything is stored or shown.
     if (ext === "txt") {
-      doc.text = String(text || "")
-        .slice(0, MAX_TEXT_STORED)
-        .replace(/^(\s*aadhaar(?:\s+number)?\s*:\s*).*$/gim, "$1[not kept by RINAVI]");
+      doc.text = R.scrubStoredText(String(text || "").slice(0, MAX_TEXT_STORED));
     }
     process(doc, ext === "txt" ? doc.text : null);
     const s = state();
@@ -295,6 +324,11 @@
     return { pack, service };
   };
   function seedFromProfile(draft) {
+    // Drafts read the stored profile only while profile storage is allowed (the backend's
+    // rule). Without it nothing is added and nothing already in the draft is removed; stored
+    // values stay until the visitor deletes them, and allowing profile storage again restores
+    // pre-filling.
+    if (!S.hasConsent(PURPOSE.profile)) return;
     const s = state();
     draft.template_snapshot.fields.forEach((f) => {
       if (!f.binding) return;
@@ -339,6 +373,20 @@
     save();
     return withValidation(draft);
   };
+  // The shape YYYY-MM-DD and a date that exists: 2026-02-30 and 9999-99-99 are refused, as the
+  // backend does (its validator uses date.fromisoformat).
+  function isRealDate(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!m) return false;
+    const year = Number(m[1]);
+    const month = Number(m[2]);
+    const day = Number(m[3]);
+    if (year < 1) return false;
+    const dt = new Date(0);
+    dt.setUTCFullYear(year, month - 1, day);
+    return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+  }
+  S._isRealDate = isRealDate;
   function validate(draft) {
     const s = state();
     const issues = [];
@@ -352,8 +400,8 @@
       if (f.format === "numeric" && !/^\d+$/.test(value)) {
         issues.push({ code: "bad_format", field_id: f.id, group_id: null, message: `${f.label} must be a whole number, like 240000.` });
       }
-      if (f.format === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-        issues.push({ code: "bad_format", field_id: f.id, group_id: null, message: `${f.label} must look like 1994-03-12.` });
+      if (f.format === "date" && !isRealDate(value)) {
+        issues.push({ code: "bad_format", field_id: f.id, group_id: null, message: `${f.label} must be a real date that looks like 1994-03-12.` });
       }
     });
     draft.template_snapshot.checklist_groups.forEach((g) => {

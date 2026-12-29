@@ -89,6 +89,30 @@ in the document the line was — and the number itself still sits in the documen
 bytes (§3.2, asset A1) until the document is deleted. Real documents still need
 the encryption-at-rest decision; the extracted-value half of that gap is closed.
 
+**Fields after a failed retry.** A retry that fails (the file cannot be read, no
+text layer, a parser error) leaves the document in `needs_attention` and does not
+delete the `extracted_fields` rows from the earlier successful read; the next
+successful read replaces them. `GET /vault/documents/{id}/fields` returns a list
+only while the document is `processed` and an empty list otherwise, so a value
+from an earlier read is never shown beside a warning as if it were current.
+Promotion already refused a document that is not processed. Deleting the document
+still removes the rows.
+
+**Values stored before #240.** Until #240, an address that wrapped onto the
+identifier line could carry a twelve-digit, Aadhaar-shaped number into
+`extracted_fields.value`, and from there into `profile_values`, a draft or a
+prepared packet. New writes no longer do that, and nothing rewrites rows that
+were already stored. `scripts/scan_restricted_values.py` finds out whether any
+exist: it reads `extracted_fields.value`, `profile_values.value` and
+`correction_history`, `application_drafts.values`, and
+`application_cases.packet_text` and `packet_snapshot`, prints a count per table
+and column (never a value, a row id or a user), writes nothing, and exits 1 if
+it flags a row. Twelve digits is the shape of a phone number with a country code
+too, so a count is a reason to look. **Run it before any pilot.** If it flags
+rows, what to do with them (scrub in place, or re-extract the source document)
+is a separate decision for the owner; the script does not choose. The static
+demo scrubs its own saved state in the browser when it loads.
+
 ### 3.4 Profile
 
 | Table | Holds | Personal data | Retention |
@@ -147,6 +171,13 @@ Actions recorded: `identity.signed_in`, `identity.signed_out`,
 `application.declaration_updated`, `application.case_created`,
 `locker.event_recorded`, `locker.apply_again`, `account.deleted`.
 
+Which keys an action may carry is fixed in
+`backend/app/modules/audit/details.py`. `emit_audit` drops any key not listed for
+its action (and every key of an action that is not listed), still records the
+event, and logs only the dropped key names. A test reads every `emit_audit` call
+in the source and fails if one writes an unlisted action or key, so a new call
+site cannot start recording something unreviewed.
+
 Document content, field values and PII never reach `details`; the redaction
 tests (`tests/security/test_redaction.py`) cover email addresses and 12-digit
 runs. Audit rows are deliberately kept after erasure — they are the security
@@ -162,7 +193,7 @@ data — a table can be touched under more than one purpose.
 |---|---|---|
 | `documents.processing` | `/vault`: upload, list, get, content, fields, retry | `documents`, `extracted_fields`, blob store |
 | `profile.storage` | Every `/profile` route except reject: read, promote, confirm, correct. Reject is deliberately ungated so erasure survives withdrawal. Promote also requires `documents.processing` | `profile_values`, reads `documents` to promote |
-| `applications.preparation` | Every `/applications` route except the two draft-erasure routes (`DELETE /drafts/{id}` and `DELETE /drafts`): drafts, values, links, validation, export, packet. Completion also requires `locker.tracking` | `application_drafts`, reads `profile_values` and `documents` |
+| `applications.preparation` | Every `/applications` route except the two draft-erasure routes (`DELETE /drafts/{id}` and `DELETE /drafts`): drafts, values, links, validation, export, packet. Completion also requires `locker.tracking` | `application_drafts`, reads `profile_values` only while `profile.storage` is also active, and `documents` |
 | `locker.tracking` | `/locker` routes: cases, events | `application_cases`, `case_events` |
 
 Two consent-scope questions remain open for the reviewer; the third point below
@@ -251,8 +282,10 @@ portal, by the citizen.
   passes, the encrypted removable drive; nothing is hosted yet (readiness
   decision 7). The
   one hosted artifact is the static demo site in §10, which holds no pilot data.
-- **Cross-border transfer:** none today. Host selection is unrecorded, so this
-  section must be rewritten before any host is chosen.
+- **Cross-border transfer:** none today. Host selection is recorded — rung 2, the
+  operator's machine plus a Cloudflare Tunnel
+  (ADR-0004) — but nothing is provisioned, so this
+  section must be rewritten before the tunnel carries a session.
 - **Retention:** per-table above; the policy and its gaps are in
   `retention-policy.md`.
 - **Deletion:** immediate and hard — no soft delete, no tombstone. Blobs are
@@ -296,7 +329,7 @@ URL is a surface a reviewer will ask about.
 | What data is meant to go in? | Synthetic only. The landing page, footer, trust page and vault say so, and the vault offers three made-up sample documents. |
 | Third-party requests? | None. The two typefaces are bundled in `docs/assets/fonts/` under the SIL OFL 1.1, and there are no analytics, cookies or external scripts. |
 | What does the host see? | GitHub, as the host, receives ordinary request metadata (IP address, user agent, path) for each visit, as any web host does. RINAVI has no say in those logs and has not treated this as a processor relationship because no pilot data is involved; the reviewer may see it differently. |
-| Aadhaar? | An Aadhaar line in an uploaded text file is replaced with `[not kept by RINAVI]` before anything is stored or shown. |
+| Aadhaar? | An Aadhaar line in an uploaded text file is replaced with `[not kept by RINAVI]` before anything is stored or shown, whether or not the label has a colon. Any other twelve-digit run (grouped or not) is removed too, and a line that starts like an Aadhaar or UID label never joins an address. |
 | Where does it differ from the backend? | It reads `.txt` only; sign-in is a display name, not a passkey. Completing a draft now needs both `applications.preparation` and `locker.tracking`, as the API does (§4, question 1); the case itself is then behind `locker.tracking`. |
 | What else does the published site serve? | GitHub Pages publishes the whole `docs/` folder, not only the demo: the handbook and the documents in `docs/compliance/` and `docs/planning/` are public at the same origin. None of them contains pilot data, but publication of anything under `docs/` is publication to the internet, and dated snapshots should say so on their face. |
 | What is it? | **An illustration, not a twin.** It shows the citizen journey and must keep the promises the trust page makes; everything else about it may differ from the app. The contract is five promises, quoted from that page: consent is off until granted and withdrawable at any time; a value you corrected yourself is kept when its source document is deleted (an untouched one is marked for a re-check); erasure works after withdrawal; the activity log is redacted; Aadhaar never enters profile, draft, packet or log. A behaviour outside those five is not promised and is not guarded. |

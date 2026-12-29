@@ -296,7 +296,7 @@
     <li><span class="n">4</span><span class="t">The citizen journey</span><span class="d">seven steps, end to end</span><span class="pg">6</span></li>
     <li><span class="n">5</span><span class="t">The boundary</span><span class="d">what RINAVI never does, and why that is structural</span><span class="pg">8</span></li>
     <li><span class="n">6</span><span class="t">Design principles</span><span class="d">the eight rules that decide arguments</span><span class="pg">9</span></li>
-    <li><span class="n">7</span><span class="t">Architecture</span><span class="d">one monolith, nine modules, no outbound calls</span><span class="pg">10</span></li>
+    <li><span class="n">7</span><span class="t">Architecture</span><span class="d">one monolith, ten modules, no outbound calls</span><span class="pg">10</span></li>
     <li><span class="n">8</span><span class="t">The data model</span><span class="d">what is stored, and what is absent on purpose</span><span class="pg">11</span></li>
     <li><span class="n">9</span><span class="t">Consent</span><span class="d">four purposes, and what refusing one does</span><span class="pg">13</span></li>
     <li><span class="n">10</span><span class="t">Documents and extraction</span><span class="d">from upload to a value you can verify</span><span class="pg">14</span></li>
@@ -616,7 +616,7 @@ message bus. Each module exposes a contract and is independently replaceable, so
 real without the operational cost of services. In V1 there is exactly one deployment unit, one
 database, one API entry point.</p>
 
-<h3>The nine modules</h3>
+<h3>The ten modules</h3>
 <table>
   <tr><th style="width:17%">Module</th><th>Responsibility</th></tr>
   <tr><td><code>identity</code></td><td>Accounts, sessions, WebAuthn passkeys, sign-out, account deletion, the account export.</td></tr>
@@ -628,6 +628,7 @@ database, one API entry point.</p>
   <tr><td><code>applications</code></td><td>Drafts, values and evidence links, preflight validation, the declaration, export, and completion into a case.</td></tr>
   <tr><td><code>locker</code></td><td>Frozen case packets, statuses, citizen-entered reference numbers, the event timeline, and "apply again".</td></tr>
   <tr><td><code>audit</code></td><td>Append-only-in-practice event records with redacted detail; survives account deletion with the actor link severed.</td></tr>
+  <tr><td><code>retention</code></td><td>One cleanup pass over dead sessions, unused invites and orphaned blobs, run by a command rather than a schedule; no route, no citizen-facing surface.</td></tr>
 </table>
 
 <h3>What is deliberately not a module</h3>
@@ -911,10 +912,10 @@ instead of from nothing. This is the one action that needs both preparation and 
 because it reads a case and writes a draft.</p>
 
 <div class="note">
-  <span class="tag">Known limit</span>
-  <p>A case has no per-case delete route in V1; cases leave with the account. The retention
-  direction is deliberate — a case is the record the locker exists to keep — but it is a limit,
-  and it is on the list in chapter 17 rather than a surprise.</p>
+  <span class="tag">Deleting a case</span>
+  <p>A case can be deleted on its own from the case screen, or with every other case. Both routes
+  are ungated, so a withdrawn consent never traps a record; the retention direction is deliberate
+  — a case is the record the locker exists to keep — but the citizen stays in control of it.</p>
 </div>
 </section>
 
@@ -1043,8 +1044,8 @@ enough to be true.</p>
 <p>Keep data while it serves its purpose, and delete it when the citizen says so. In V1 that is
 met by immediate, hard deletion on request rather than by a background schedule: no soft delete,
 no tombstone, no "deleted" flag. The consequence is stated openly — there is no automatic expiry
-for anything a citizen does not delete, and no sweep for leftovers. Retention automation is
-post-gate work.</p>
+for anything a citizen does not delete. A cleanup command sweeps dead sessions, unused invites
+and orphaned blobs, but nothing runs it on a schedule; scheduling it is post-gate work.</p>
 
 <h3>What survives an account deletion</h3>
 <p>Only audit events, with the actor link removed and no personal detail inside them. Everything
@@ -1065,7 +1066,7 @@ and each has a trigger that reopens it.</p>
   <tr><td>No admin barrier against the facilitator</td><td>One named facilitator who already controls the machine</td><td>Any hosted or multi-operator deployment</td></tr>
   <tr><td>Audit rows are editable and permanent</td><td>They hold no content; no incident process depends on them yet</td><td>Real documents, or an incident-response requirement</td></tr>
   <tr><td>No backup, so deletion is also loss</td><td>Fake data, re-creatable by hand</td><td>Any real document, or a promised restore</td></tr>
-  <tr><td>No retention or session sweep</td><td>Small volume, disclosed in the policy</td><td>Real documents</td></tr>
+  <tr><td>No scheduled retention sweep</td><td>Small volume, disclosed in the policy; the sweep is one command, run by hand</td><td>Real documents</td></tr>
   <tr><td>Dev sign-in creates accounts for any email</td><td>Disabled by default, refused in production</td><td>Any environment where a participant can reach it</td></tr>
   <tr><td>An Aadhaar line is still recognisable, though the value is stored as <code>[REDACTED]</code></td><td>The pilot's numbers are visibly fake, and no number is stored</td><td>Real documents</td></tr>
   <tr><td>Inline synchronous parsing, single worker</td><td>One participant at a time, supervised</td><td>Concurrent users, or an async worker</td></tr>
@@ -1112,7 +1113,7 @@ product decisions; some are gates. The difference matters, and is stated.</p>
   <tr><td>Portal integration or browser extension</td><td>Gated</td><td>Would need an approved register entry and its own security review before any code.</td></tr>
   <tr><td>OCR and real scans</td><td>Gated</td><td>Images upload but are parked; real proofs usually arrive as photographs, so this is a precondition for real documents.</td></tr>
   <tr><td>Blob encryption at rest</td><td>Shipped</td><td>AES-GCM with a key the service refuses to start without outside development. What stays gated: key custody, rotation and backup, before a real document.</td></tr>
-  <tr><td>Retention automation</td><td>Gated</td><td>Deletion is explicit and immediate; nothing expires by itself yet.</td></tr>
+  <tr><td>Retention automation</td><td>Gated</td><td>Deletion is explicit and immediate; one cleanup command exists but nothing schedules it yet.</td></tr>
   <tr><td>A complete export</td><td>Gated</td><td>Account and consent history only; documents, values and cases are readable in the app but not exportable.</td></tr>
   <tr><td>Hosting and TLS</td><td>Gated</td><td>The pilot runs on one machine at loopback; a host becomes a processor and rewrites the threat model.</td></tr>
   <tr><td>Eligibility decisions</td><td>Permanent</td><td>The portal decides; RINAVI explains and prepares.</td></tr>
@@ -1223,7 +1224,7 @@ what they see — not by how impressive the demo looks.</p>
 <h3>The session design</h3>
 <ol>
   <li><strong>Interview before demo.</strong> Ask about the participant's last attempt at the same certificate before showing the product, so their account is not anchored by what they just saw.</li>
-  <li><strong>Consent, separately.</strong> Notes, optional recording, and support messages are each their own choice; declining recording does not exclude anyone.</li>
+  <li><strong>Consent, separately.</strong> Notes, optional screenshots, and support messages are each their own choice; nothing is recorded, and declining the notes does not exclude anyone.</li>
   <li><strong>The participant drives.</strong> The facilitator does not click. If someone stalls, the stall is recorded before help is offered, because the stall is the finding.</li>
   <li><strong>Close with the hard questions.</strong> Where would this help, where would it fail, what would you not trust it with, would you use it again, would you pay.</li>
 </ol>

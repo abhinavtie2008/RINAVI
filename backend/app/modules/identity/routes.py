@@ -1,5 +1,6 @@
 import json
 import logging
+import uuid
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import select
@@ -8,6 +9,7 @@ from webauthn.helpers import bytes_to_base64url, parse_authentication_credential
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
+from app.core.locks import mutation_locks
 from app.core.rate_limit import (
     DEV_SIGNIN_LIMIT,
     EXPORT_LIMIT,
@@ -150,16 +152,19 @@ async def logout(request: Request, response: Response, db: DbSession) -> None:
     settings = get_settings()
     token = request.cookies.get(settings.cookie_name)
     if token is not None:
-        user_id = await service.revoke_session(db, token)
-        if user_id is not None:
-            await emit_audit(
-                db,
-                actor_user_id=user_id,
-                action="identity.signed_out",
-                resource_type="user",
-                resource_id=str(user_id),
-            )
-        await db.commit()
+        # Two sign-outs of the same session at once would both find it live and
+        # both audit the transition. Keyed by the token's hash, never the token.
+        async with mutation_locks.hold(("session", service.hash_token(token))):
+            user_id = await service.revoke_session(db, token)
+            if user_id is not None:
+                await emit_audit(
+                    db,
+                    actor_user_id=user_id,
+                    action="identity.signed_out",
+                    resource_type="user",
+                    resource_id=str(user_id),
+                )
+            await db.commit()
     response.delete_cookie(settings.cookie_name)
 
 
@@ -170,22 +175,37 @@ async def delete_account(
     db: DbSession,
 ) -> None:
     settings = get_settings()
-    # Erase stored files before dropping the only handle to them. If this
-    # fails, keep the account so the citizen can retry the deletion.
-    try:
-        get_storage().purge_user(user.id)
-    except OSError as exc:
-        # Without this the citizen sees a 503 and the operator sees nothing.
-        # Class only: an OSError message can carry a path.
-        logger.error(
-            "Account erase failed for user %s: %s", user.id, exc.__class__.__name__
-        )
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Account data could not be erased; try again",
-        ) from exc
-    await service.delete_user(db, user)
-    await db.commit()
+    user_id = user.id
+    # Two deletions of the same account can both pass authentication before either
+    # has run. The second must find the account gone and report success (the
+    # account is erased), not fail on the audit row that points at the missing user.
+    async with mutation_locks.hold(("account", user_id)):
+        current = (
+            await db.execute(
+                select(User)
+                .where(User.id == user_id)
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if current is None:
+            response.delete_cookie(settings.cookie_name)
+            return
+        # Erase stored files before dropping the only handle to them. If this
+        # fails, keep the account so the citizen can retry the deletion.
+        try:
+            get_storage().purge_user(user_id)
+        except OSError as exc:
+            # Without this the citizen sees a 503 and the operator sees nothing.
+            # Class only: an OSError message can carry a path.
+            logger.error(
+                "Account erase failed for user %s: %s", user_id, exc.__class__.__name__
+            )
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Account data could not be erased; try again",
+            ) from exc
+        await service.delete_user(db, current)
+        await db.commit()
     response.delete_cookie(settings.cookie_name)
 
 
@@ -238,6 +258,11 @@ async def passkey_register_finish(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     credential = Credential(
+        # Assigned here, not at flush, so the audit row below can name this
+        # record. The audit `resource_id` is 120 characters; the authenticator's
+        # credential id may be 512, and cutting a security identifier short
+        # would make two credentials look alike.
+        id=uuid.uuid4(),
         user_id=user.id,
         credential_id=bytes_to_base64url(verification.credential_id),
         public_key=bytes_to_base64url(verification.credential_public_key),
@@ -252,7 +277,7 @@ async def passkey_register_finish(
             actor_user_id=user.id,
             action="identity.passkey_registered",
             resource_type="credential",
-            resource_id=credential.credential_id,
+            resource_id=str(credential.id),
         )
         await db.commit()
     except IntegrityError as exc:

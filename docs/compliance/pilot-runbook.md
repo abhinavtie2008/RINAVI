@@ -286,12 +286,12 @@ first, before anything else about the attempt.
 | T+0 | **Wipe (§5) before anything else.** The next participant's identity is created after the wipe, never before | Wipe log |
 | T+2 h | Note written and coded (`../discovery/05-note-template-and-coding.md`), measures entered | Note |
 | T+5 days | Nothing is due; do not re-open the note. Corrections are appended, dated | Note |
-| Weekly | Gate re-check (§3); storage directory count reconciled against the session log; recordings labelled | Runbook check |
+| Weekly | Gate re-check (§3); storage directory count reconciled against the session log; notes labelled | Runbook check |
 
 **Recording decision (G9):** no audio, video or screen recording. Notes are typed
-or handwritten, and the audio/video boxes on the consent form stay unticked. If
-this changes, choose a tool, private storage and retention before the session and
-reopen G9.
+or handwritten; the consent form (`recording-consent.md`) offers notes, quotes
+and screenshots only. If this changes, choose a tool, private storage and
+retention before the session and reopen G9.
 
 ## 5. The wipe — between participants
 
@@ -319,9 +319,13 @@ it implements that paragraph.
 form, and that is the one the wipe log records:
 
 ```
-scripts/wipe_session.py --user <participant-uuid>
-scripts/verify_wipe.py --user <participant-uuid> --label P07
+python scripts/wipe_session.py --user <participant-uuid>
+python scripts/verify_wipe.py --user <participant-uuid> --label P07
 ```
+
+Run them with `python` as shown: it works the same on Windows, macOS and Linux,
+and does not depend on the file's executable bit (a checkout that lost it
+answers "permission denied", exit 126, before the wipe has started).
 
 `wipe_session.py` takes `--user` (or `--all` at close-out) and an optional
 `--storage-dir`; both default their storage root to `RINAVI_STORAGE_DIR`, and
@@ -394,7 +398,7 @@ browser profile deleted | facilitator initials | note
    the disk unreadable, and the database drop is the only way to clear audit rows.
    Then destroy the G7 backup set and the second key copy on the removable drive
    (§11), and record both destructions.
-4. Delete the pilot folder (notes, recordings, screenshots) and record the
+4. Delete the pilot folder (notes, screenshots) and record the
    deletion in `../evaluation/` with no personal data.
 5. Write the completion date into the session log and the wipe log.
 

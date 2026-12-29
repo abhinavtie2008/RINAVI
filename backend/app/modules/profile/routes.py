@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.api.deps import ConsentRequired, CurrentUser, DbSession
+from app.api.deps import ConsentRequired, CurrentUser, DbSession, ProfileWrite
 from app.modules.audit.service import emit_audit
 from app.modules.profile import schemas, service
 from app.modules.vault import service as vault_service
@@ -22,7 +22,11 @@ async def list_values(
     return [schemas.ProfileValueOut.model_validate(v) for v in values]
 
 
-@router.delete("/values", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/values",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[ProfileWrite],
+)
 async def delete_all_values(user: CurrentUser, db: DbSession) -> None:
     # Reachable from the profile consent gate, which cannot list values after
     # profile-storage consent is withdrawn.
@@ -39,7 +43,11 @@ async def delete_all_values(user: CurrentUser, db: DbSession) -> None:
     await db.commit()
 
 
-@router.delete("/values/{value_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/values/{value_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[ProfileWrite],
+)
 async def delete_value(
     value_id: uuid.UUID, user: CurrentUser, db: DbSession
 ) -> None:
@@ -67,6 +75,7 @@ async def delete_value(
     dependencies=[
         ConsentRequired("profile.storage"),
         ConsentRequired("documents.processing"),
+        ProfileWrite,
     ],
 )
 async def promote(
@@ -100,7 +109,7 @@ async def promote(
 @router.post(
     "/values/{value_id}/confirm",
     response_model=schemas.ProfileValueOut,
-    dependencies=[ConsentRequired("profile.storage")],
+    dependencies=[ConsentRequired("profile.storage"), ProfileWrite],
 )
 async def confirm(
     value_id: uuid.UUID, user: CurrentUser, db: DbSession
@@ -129,7 +138,7 @@ async def confirm(
 @router.post(
     "/values/{value_id}/correct",
     response_model=schemas.ProfileValueOut,
-    dependencies=[ConsentRequired("profile.storage")],
+    dependencies=[ConsentRequired("profile.storage"), ProfileWrite],
 )
 async def correct(
     value_id: uuid.UUID,
@@ -153,7 +162,11 @@ async def correct(
     return schemas.ProfileValueOut.model_validate(value)
 
 
-@router.post("/values/{value_id}/reject", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/values/{value_id}/reject",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[ProfileWrite],
+)
 async def reject(
     value_id: uuid.UUID, user: CurrentUser, db: DbSession
 ) -> None:

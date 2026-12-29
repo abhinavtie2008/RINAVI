@@ -296,4 +296,179 @@ describe("DraftDetail", () => {
       window.sessionStorage.getItem("rinavi:suggested-links:draft-1"),
     ).toBeNull();
   });
+
+  describe("typed text that has not been saved yet", () => {
+    const savedWithPurpose = () =>
+      draftRecord({
+        values: {
+          applicant_name: { value: "Asha Devi", origin: "profile" },
+          purpose: { value: "Rent", origin: "citizen" },
+        },
+      });
+
+    function calls(): string[] {
+      return vi
+        .mocked(fetch)
+        .mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${String(url)}`)
+        .map((line) => line.replace(/^(\w+) https?:\/\/[^/]+/, "$1 "));
+    }
+
+    it("saves it before previewing, so the preview shows what is on screen", async () => {
+      mockApi([
+        ["/api/v1/applications/drafts/draft-1", () => jsonResponse(draftRecord())],
+        ["/api/v1/vault/documents", () => jsonResponse([])],
+        [
+          "/api/v1/applications/drafts/draft-1/fields/purpose",
+          () => jsonResponse(savedWithPurpose()),
+        ],
+        [
+          "/api/v1/applications/drafts/draft-1/export",
+          () => jsonResponse({ text: "Purpose: Rent" }),
+        ],
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+      fireEvent.change(await screen.findByLabelText("Purpose of certificate *"), {
+        target: { value: "Rent" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Preview final draft" }));
+
+      expect(await screen.findByTestId("export-text")).toHaveTextContent("Rent");
+      const log = calls();
+      const put = log.indexOf("PUT /api/v1/applications/drafts/draft-1/fields/purpose");
+      const exported = log.findIndex((line) => line.endsWith("/draft-1/export"));
+      expect(put).toBeGreaterThan(-1);
+      expect(exported).toBeGreaterThan(put);
+      const putCall = vi
+        .mocked(fetch)
+        .mock.calls.find(([, init]) => init?.method === "PUT");
+      expect(putCall?.[1]?.body).toBe(JSON.stringify({ value: "Rent" }));
+    });
+
+    it("does not preview when the edit cannot be saved", async () => {
+      mockApi([
+        ["/api/v1/applications/drafts/draft-1", () => jsonResponse(draftRecord())],
+        ["/api/v1/vault/documents", () => jsonResponse([])],
+        [
+          "/api/v1/applications/drafts/draft-1/fields/purpose",
+          () => jsonResponse({ detail: "boom" }, 500),
+        ],
+        [
+          "/api/v1/applications/drafts/draft-1/export",
+          () => jsonResponse({ text: "stale preview" }),
+        ],
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+      const input = await screen.findByLabelText("Purpose of certificate *");
+      fireEvent.change(input, { target: { value: "Rent" } });
+      fireEvent.click(screen.getByRole("button", { name: "Preview final draft" }));
+
+      expect(await screen.findByTestId("draft-error")).toHaveTextContent(
+        "Could not save your change to Purpose of certificate",
+      );
+      expect(calls().some((line) => line.endsWith("/draft-1/export"))).toBe(false);
+      expect(screen.queryByTestId("export-text")).not.toBeInTheDocument();
+      expect(input).toHaveValue("Rent");
+    });
+
+    it("saves it before finishing the draft", async () => {
+      mockApi([
+        ["/api/v1/applications/drafts/draft-1", () => jsonResponse(draftRecord())],
+        ["/api/v1/vault/documents", () => jsonResponse([])],
+        [
+          "/api/v1/applications/drafts/draft-1/fields/purpose",
+          () => jsonResponse(savedWithPurpose()),
+        ],
+        [
+          "/api/v1/applications/drafts/draft-1/complete",
+          () => jsonResponse(caseRecord()),
+        ],
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+      fireEvent.change(await screen.findByLabelText("Purpose of certificate *"), {
+        target: { value: "Rent" },
+      });
+      fireEvent.click(screen.getByTestId("complete-draft"));
+
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/locker/case-1"));
+      const log = calls();
+      const put = log.indexOf("PUT /api/v1/applications/drafts/draft-1/fields/purpose");
+      const completed = log.findIndex((line) => line.endsWith("/draft-1/complete"));
+      expect(put).toBeGreaterThan(-1);
+      expect(completed).toBeGreaterThan(put);
+    });
+
+    it("does not finish when the edit cannot be saved", async () => {
+      mockApi([
+        ["/api/v1/applications/drafts/draft-1", () => jsonResponse(draftRecord())],
+        ["/api/v1/vault/documents", () => jsonResponse([])],
+        [
+          "/api/v1/applications/drafts/draft-1/fields/purpose",
+          () => jsonResponse({ detail: "boom" }, 500),
+        ],
+        [
+          "/api/v1/applications/drafts/draft-1/complete",
+          () => jsonResponse(caseRecord()),
+        ],
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+      fireEvent.change(await screen.findByLabelText("Purpose of certificate *"), {
+        target: { value: "Rent" },
+      });
+      fireEvent.click(screen.getByTestId("complete-draft"));
+
+      expect(await screen.findByTestId("draft-error")).toHaveTextContent(
+        "Could not save your change",
+      );
+      expect(calls().some((line) => line.endsWith("/draft-1/complete"))).toBe(false);
+      expect(push).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.getByTestId("complete-draft")).toBeEnabled());
+    });
+
+    it("saves nothing extra when nothing was typed", async () => {
+      mockApi([
+        ["/api/v1/applications/drafts/draft-1", () => jsonResponse(draftRecord())],
+        ["/api/v1/vault/documents", () => jsonResponse([])],
+        [
+          "/api/v1/applications/drafts/draft-1/export",
+          () => jsonResponse({ text: "Preview" }),
+        ],
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Preview final draft" }),
+      );
+
+      await screen.findByTestId("export-text");
+      expect(calls().some((line) => line.startsWith("PUT "))).toBe(false);
+    });
+
+    it("keeps text typed into other fields when profile values are refreshed", async () => {
+      mockApi([
+        ["/api/v1/applications/drafts/draft-1", () => jsonResponse(draftRecord())],
+        ["/api/v1/vault/documents", () => jsonResponse([])],
+        [
+          "/api/v1/applications/drafts/draft-1/refresh",
+          () => jsonResponse(draftRecord()),
+        ],
+      ]);
+
+      render(<DraftDetail draftId="draft-1" />);
+      const input = await screen.findByLabelText("Purpose of certificate *");
+      fireEvent.change(input, { target: { value: "Rent" } });
+      fireEvent.click(screen.getByRole("button", { name: "Refresh from profile" }));
+
+      await waitFor(() =>
+        expect(calls().some((line) => line.endsWith("/refresh"))).toBe(true),
+      );
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Refresh from profile" })).toBeEnabled(),
+      );
+      expect(screen.getByLabelText("Purpose of certificate *")).toHaveValue("Rent");
+    });
+  });
 });

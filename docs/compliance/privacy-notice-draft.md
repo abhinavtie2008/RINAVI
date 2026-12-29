@@ -133,8 +133,8 @@ at **[link]**.
 ### 10. About this pilot
 
 This is a test of a prototype, not a service. You are one of 10–20 volunteers.
-Sessions are 25–30 minutes and we may take notes, and record audio or video if
-you separately agree — that agreement is a different form
+Sessions are 25–30 minutes and we may take notes if you separately agree. No
+audio, video or screen recording is made. That agreement is a different form
 (`recording-consent.md`), and saying no to it does not stop you taking part.
 
 If you accidentally bring a real document, we will stop, not upload it, and

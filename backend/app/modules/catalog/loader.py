@@ -332,6 +332,38 @@ def _knowledge(data: dict[str, Any]) -> ServiceKnowledge | None:
     return knowledge
 
 
+# The formats `applications.validator` can check. A pack that names another
+# one would be accepted into a draft and then report "cannot be checked
+# automatically" on every use, so it is refused when the pack is read.
+# `test_field_formats_match_the_validator` keeps the two lists in step.
+FIELD_FORMATS = frozenset({"text", "numeric", "date", "aadhaar"})
+
+
+def _form_field(value: Any, where: str) -> FormField:
+    item = _object(
+        value, where, required={"id", "label", "binding", "required", "format"}
+    )
+    # `bool` only: the string "false" is truthy and would turn an optional
+    # field into a required one, and 0/1 are not what a pack author means.
+    if not isinstance(item["required"], bool):
+        raise CatalogError(
+            f"{where}.required must be true or false, got {item['required']!r}"
+        )
+    if item["format"] not in FIELD_FORMATS:
+        raise CatalogError(
+            f"{where}.format must be one of {', '.join(sorted(FIELD_FORMATS))}, "
+            f"got {item['format']!r}"
+        )
+    binding = item["binding"]
+    return FormField(
+        id=_text(item["id"], f"{where}.id"),
+        label=_text(item["label"], f"{where}.label"),
+        binding=None if binding is None else _text(binding, f"{where}.binding"),
+        required=item["required"],
+        format=item["format"],
+    )
+
+
 def _pack(data: dict[str, Any]) -> ServicePack:
     try:
         template = data["form_template"]
@@ -343,14 +375,8 @@ def _pack(data: dict[str, Any]) -> ServicePack:
                 _checklist_group(group) for group in data["checklist_groups"]
             ],
             fields=[
-                FormField(
-                    id=field["id"],
-                    label=field["label"],
-                    binding=field["binding"],
-                    required=field["required"],
-                    format=field["format"],
-                )
-                for field in template["fields"]
+                _form_field(field, f"form_template.fields[{index}]")
+                for index, field in enumerate(template["fields"])
             ],
             declaration=template["declaration"],
             knowledge=_knowledge(data),

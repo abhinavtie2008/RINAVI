@@ -84,17 +84,21 @@ unowned gaps.
    results without a schema change, and its output must stay advisory. This
    reopens if a resolver is scheduled; the portal remains authoritative.
 2. **Module coverage is 9 of 11 by design.**
-   `backend/app/modules` contains applications, audit, catalog, consent,
-   documents, identity, locker, profile and vault. The spec names `execution`
-   and `integrations` as well; ADR-0003 records both as post-pilot and neither
-   is stubbed in V1. This reopens when submission automation or external portal
-   integrations enter scope.
-3. **The app images exist; the host does not.** PR #65 added backend and web
+   `backend/app/modules` contains the nine domain packages — applications,
+   audit, catalog, consent, documents, identity, locker, profile and vault — plus
+   `retention`, the cleanup runner, which has no route. The spec names
+   `execution` and `integrations` as well; ADR-0003 records both as post-pilot
+   and neither is stubbed in V1. This reopens when submission automation or
+   external portal integrations enter scope.
+3. **The app images exist; the host is decided but not provisioned.** PR #65
+   added backend and web
    Dockerfiles (non-root, migrations-before-uvicorn, Next standalone) and
    turned `infra/compose` into a working app stack with a 14-step smoke of the
-   citizen flow. No host has been chosen, `scripts/dev.sh` is
-   Git-Bash/Windows-only, and the pilot **cannot launch** until a host is
-   chosen and the app is deployed there. This reopens at launch, not at
+   citizen flow. The host is rung 2 of the ladder — the operator's machine plus
+   a Cloudflare Tunnel (ADR-0004) — and nothing is
+   provisioned yet; `scripts/dev.sh` is
+   Git-Bash/Windows-only, and the pilot **cannot launch** until the tunnel, TLS
+   and the deployment smoke are in place. This reopens at launch, not at
    code-complete.
 4. **Rate-limit storage is per-process.** `rate_limit_storage_uri` defaults to
    `memory://`, so with more than one worker each process keeps its own counters
@@ -139,21 +143,21 @@ unowned gaps.
 | 4 | Compliance resolver | Assist-only in V1; resolver is post-pilot and additive; portal decides eligibility. | A resolver is scheduled; it must stay advisory and needs a new ADR or an ADR-0003 update. |
 | 5 | Export completeness | Accept user + consent records as the pilot export (D7, 2026-11-24: no portability promise is made). The control is reachable from the account screen before the pilot — item 102, measured by `pilot-plan.md` §7. | RINAVI promises "take your data with you" or accepts real documents; then document metadata and profile values must be included. |
 | 6 | Aadhaar handling | Portal-only. A1 cleared profile, draft, packet and UI propagation; legacy profile rows are deleted; extraction still recognises the line but stores `[REDACTED]`, never the digits; checksum is moot. | Aadhaar becomes a pack input, extracted rows carry the number again, or they are exposed beyond `/fields`. |
-| 7 | Deployment topology | App images and a working compose demo stack exist (PR #65); host selection stays deferred; single worker with `memory://` rate limits. The rung-3 reverse proxy is written and checked in CI (`infra/proxy/`, timeouts at least as long as the web client's 30 s and 120 s, body caps, `X-Forwarded-For` overwritten) but not deployed. | Pilot launch; a host must be chosen and the app deployed before launch. |
+| 7 | Deployment topology | App images and a working compose demo stack exist (PR #65); the host is rung 2 (operator's machine plus Cloudflare Tunnel) but not provisioned; single worker with `memory://` rate limits. The rung-3 reverse proxy is written and checked in CI (`infra/proxy/`, timeouts at least as long as the web client's 30 s and 120 s, body caps, `X-Forwarded-For` overwritten) but not deployed. | Pilot launch; the tunnel and TLS must be up and the app deployed before launch. |
 | 8 | OCR scope | Accept PDF/TXT only; the pilot script must say image uploads are unsupported. | Image evidence is required; OCR then enters scope. |
 | 9 | Concurrent workers | Accept a single worker with `memory://` rate-limit storage. | Multi-worker or autoscaling; a shared rate-limit backend is required. |
 | 10 | Dependency advisory | Cleared by the eslint 10.15 + scoped `minimatch` 11 override; no fallback was needed. | The override is removed or a new advisory affects shipped code. |
 
-**Dependency lock — drafted, not in effect.** `backend/requirements.lock`
-(draft PR #94) pins every runtime and dev requirement with hashes for Python
-3.12+, resolved from `backend/pyproject.toml` with `uv pip compile
-pyproject.toml --extra dev --python-version 3.12 --universal --generate-hashes`.
-Nothing installs from it and no job refreshes it, so it is parked deliberately:
-landing an unread pin set would look authoritative while drifting. D4 chose
-option (b) — CI and the images install with `pip install --require-hashes -r
-requirements.lock`, and a weekly job regenerates the lock and fails on drift;
-the draft is closed as superseded once that wiring lands. Until then
-`pyproject.toml` is the only install source.
+**Dependency lock — in effect.** `backend/requirements.lock` pins every runtime
+requirement with hashes, autogenerated by `pip-compile --generate-hashes` with
+Python 3.14; `backend/requirements-dev.lock` is the same for the dev and test
+tools, and `backend/build-requirements.lock` pins the build backend for
+`--no-build-isolation` (#252). The backend image installs
+`--require-hashes -r requirements.lock`, CI and `scripts/bootstrap.sh` install
+`--require-hashes -r requirements-dev.lock`, and `.github/workflows/deps-lock.yml`
+recompiles the two requirement locks weekly and fails the job when the result
+differs from what is committed. This is D4's option (b) landed; PR #94 was
+closed unmerged as superseded.
 
 ## Pilot phase A artefacts
 
@@ -171,7 +175,7 @@ conditional on that review, so real documents and any hosted pilot stay blocked.
 | `privacy-notice-draft.md` | Citizen-facing notice in plain English, including the export limitation, the encrypted-blob / plaintext-database split and the no-backup limitation | Draft |
 | `terms-draft.md` | Pilot participation terms: prototype, synthetic documents only, no government affiliation, liability, jurisdiction | Draft |
 | `retention-policy.md` | Per-store retention, deletion mechanics, what survives an account deletion and why, close-out steps | Draft |
-| `recording-consent.md` | Separate consent for notes and recordings, the retention period and the facilitator script | Draft |
+| `recording-consent.md` | Session notes consent (no recording, G9), the retention period and the facilitator script | Draft |
 | `portal-permission-register.md` | Which portals exist in scope, the access level allowed to each (all A0 today), the prohibitions that are structural rather than promises, the citizen-authorisation model and the six open items for the reviewer | Draft, not signed off |
 | `threat-model.md` | Assets, actors, trust boundaries, 31 threats with the control that covers each, and eight risks accepted for synthetic data with their reopen triggers | Draft |
 | `reviewer-brief.md` | One page for the qualified reviewer: what is in scope, Q1–Q5, the six portal items, and the eight accepted risks with their reopen triggers | Draft, for the reviewer |
@@ -253,7 +257,7 @@ owns it where no reopen condition applies.
    web app's 30-second request and 120-second upload timeouts
    (`apps/web/src/lib/api.ts`). A host with a proxy must set read/send
    timeouts at least as long as those, and the threat model must be redone
-   (review trigger 1). Reopens at host selection.
+   (review trigger 1). Reopens when the tunnel is switched on.
 8. **GitHub Pages publishes the whole `docs/` tree, not just the demo.**
    `docs/index.html` and `docs/assets/` are the static demo, but the same site
    also serves this readiness document, the pilot plan, the handbook and the
