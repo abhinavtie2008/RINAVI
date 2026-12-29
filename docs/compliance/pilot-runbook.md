@@ -238,7 +238,7 @@ reopen trigger. Status is re-checked the day before, not copied from here.
 
 | # | Gate | State | Owner |
 |---|---|---|---|
-| G1 | Item 82 evidence exists — the problem is understood before the product is tested | BLOCKED, no sessions run | Owner (`../discovery/`) |
+| G1 | Item 82 evidence exists — the problem is understood before the product is tested | CLEARED BY OWNER DECISION (2026-12-08) — seven AI-drafted group summaries of real interviews; E1/E2/E6/E7 not evidenced | Owner (`../discovery/`) |
 | G2 | Item 83 qualified review has signed off | BLOCKED, external | Owner → reviewer |
 | G3 | Host chosen and deployed, TLS terminating at the edge, one worker | **HOST DECIDED** — operator machine + Cloudflare Tunnel at rung 2 (ADR-0004); deployment and config smoke PENDING until item 83 clears | Owner + YooExE |
 | G4 | Pilot sign-in mode live (§2, D10): production posture, `dev_signin_enabled=false`, `pilot_invites_enabled=true`, and a single-use invite signs a fresh participant in from a device that is not the facilitator's, off the network | **BUILT (#103), VERIFICATION PENDING** — local production-config smoke passed 2026-12-05 (health 200, mode closed, docs and OpenAPI 404, dev-sign-in 404); operator command review done 2026-12-06 (§2); host smoke and the non-facilitator/off-network browser check outstanding | YooExE + Owner |
