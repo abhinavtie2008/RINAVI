@@ -38,3 +38,4 @@ Thumbs.db
 .env.pilot
 infra/compose/.env.pilot
 infra/compose/secrets/
+apps/bot/dist/

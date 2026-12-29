@@ -51,6 +51,7 @@ and not built.
 
 - `apps/web` — Next.js web app (TypeScript); responsive and tested on a slow connection, but not yet an installable PWA (no web manifest or service worker, so it needs a connection to load)
 - `backend` — FastAPI modular monolith (Python)
+- `apps/bot` — RINAVI Bot, a repository-maintenance tool (TypeScript), separate from the product; foundation only, with no live GitHub access ([architecture](docs/architecture/rinavi-bot.md))
 - `catalog` — versioned, source-linked service definitions and form templates
 - `infra/compose/compose.pilot.yaml` — the pilot host's production-posture stack (fixed settings, required secrets, loopback-only ports); see the pilot runbook §2. Nothing starts it: `scripts/check_pilot_compose.py` fails if CI or the demo compose refers to it, and `scripts/pilot_closed_shape.py` probes a running stack
 - `infra/compose` — one-command local demo (PostgreSQL, backend, web) with a Redis service for the shared rate-limit store (opt-in: export `RINAVI_RATE_LIMIT_STORAGE_URI=redis://redis:6379/0` before `up`; the default is per-process `memory://`) (object storage is not wired yet)
@@ -64,7 +65,7 @@ the check (without a daemon, that section is skipped with a message).
 
 ```bash
 scripts/bootstrap.sh   # create venv, install Python and Node dependencies
-scripts/check.sh       # the steps of CI's backend, backend-postgres and web jobs
+scripts/check.sh       # the steps of CI's backend, backend-postgres, web and bot jobs
 scripts/dev.sh         # run backend on :8000 and web on :3000
 ```
 
@@ -116,7 +117,7 @@ This stack is a demo, not the pilot:
 ## Quality gate
 
 `scripts/check.sh` — `scripts/check.ps1` on Windows — runs the steps of CI's
-`backend`, `backend-postgres` and `web` jobs in the same order: the two
+`backend`, `backend-postgres`, `web` and `bot` jobs in the same order: the two
 dependency audits (`pip-audit`, `npm audit`), `ruff`, `pyright`, the suite on
 SQLite and again against a throwaway PostgreSQL with `alembic upgrade head` and
 `alembic check`, then `eslint`, `tsc`, `vitest` and the production build. Both
@@ -125,7 +126,7 @@ silently.
 
 It deliberately does not run CI's `docker` and `e2e` jobs: those need image
 builds, a compose stack and minutes rather than seconds. A green local run is
-evidence about those three jobs and nothing else — the PR is green when the PR
+evidence about those four jobs and nothing else — the PR is green when the PR
 is green.
 
 Without a Docker daemon the PostgreSQL half prints a `SKIP` and the run still

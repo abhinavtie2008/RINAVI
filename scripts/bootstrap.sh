@@ -30,4 +30,9 @@ cd apps/web
 npm install
 cd ..
 
+echo "== bot =="
+cd bot
+npm ci
+cd ..
+
 echo "Bootstrap complete. Run scripts/check.sh to verify."

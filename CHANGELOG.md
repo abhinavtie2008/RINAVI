@@ -11,6 +11,12 @@ they change something a user, an operator or a reviewer would notice
 
 ## Unreleased
 
+### Tooling
+
+- RINAVI Bot foundation in `apps/bot`: strict fail-closed config, finding and
+  CI models, redacting audit logger, read-only mock adapter and an offline
+  fixture report. It has no live GitHub access and writes nothing.
+
 ### Privacy and safety
 
 - New and refreshed drafts pre-fill from the profile only while profile storage

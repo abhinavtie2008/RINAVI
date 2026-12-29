@@ -1,0 +1,34 @@
+import { createAuditLogger } from "./audit/audit.ts";
+import { loadConfigFile } from "./config/config.ts";
+import { buildFixtureReport } from "./findings/fixture.ts";
+import { validateReport } from "./findings/report.ts";
+
+export interface CliResult {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+const USAGE = "usage: status --fixture\n";
+
+export async function runCli(argv: readonly string[], configPath: string): Promise<CliResult> {
+  if (argv.length !== 2 || argv[0] !== "status" || argv[1] !== "--fixture") {
+    return { code: 1, stdout: "", stderr: USAGE };
+  }
+  const config = loadConfigFile(configPath);
+  if (!config.ok) {
+    return { code: 2, stdout: "", stderr: `config rejected: ${config.errors.join("; ")}\n` };
+  }
+  const report = await buildFixtureReport();
+  const errors = validateReport(report);
+  if (errors.length > 0) return { code: 3, stdout: "", stderr: `invalid report: ${errors.join("; ")}\n` };
+
+  let stderr = "";
+  createAuditLogger((line) => (stderr += `${line}\n`))({
+    action: "status.fixture",
+    actor: "local",
+    outcome: "allowed",
+    details: { findings: report.findings.length },
+  });
+  return { code: 0, stdout: `${JSON.stringify(report, null, 2)}\n`, stderr };
+}

@@ -1,0 +1,123 @@
+// Strict loader for .github/rinavi-bot.yml. Anything unexpected is a rejection,
+// and a rejection carries no config, so a caller cannot act on a half-read one.
+import { readFileSync, statSync } from "node:fs";
+import { parseDocument } from "yaml";
+
+export const BASELINE_PROTECTED_PATHS: readonly string[] = [
+  ".github/**",
+  "docs/compliance/**",
+  "docs/architecture/decisions/**",
+  "docs/operations/**",
+  "backend/**",
+  "infra/**",
+  "apps/bot/**",
+  "SECURITY.md",
+  "CONTRIBUTING.md",
+  "LICENSE",
+  "NOTICE",
+  "**/.env*",
+];
+
+export interface BotConfig {
+  version: 1;
+  ai: { enabled: false };
+  writeCommands: { enabled: false };
+  codacy: { enabled: false };
+  remediation: { enabled: false };
+  allowedUsers: string[];
+  protectedPaths: string[];
+}
+
+export type ConfigResult = { ok: true; config: BotConfig } | { ok: false; errors: string[] };
+
+const MAX_BYTES = 64 * 1024;
+const FEATURES = ["ai", "write_commands", "codacy", "remediation"] as const;
+const TOP_LEVEL = new Set<string>(["version", "allowed_users", "protected_paths", ...FEATURES]);
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const PATTERN = /^[A-Za-z0-9._*/-]{1,200}$/;
+
+const isMapping = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function stringList(
+  value: unknown,
+  key: string,
+  valid: (item: string) => boolean,
+  errors: string[],
+): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    errors.push(`${key} must be a list`);
+    return [];
+  }
+  const items: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string" && valid(item)) items.push(item);
+    else errors.push(`${key} has an invalid entry`);
+  }
+  return items;
+}
+
+const validPattern = (item: string): boolean =>
+  PATTERN.test(item) && !item.startsWith("/") && !item.split("/").includes("..");
+
+export function parseConfig(text: string): ConfigResult {
+  let raw: unknown;
+  try {
+    const document = parseDocument(text, { uniqueKeys: true });
+    if (document.errors.length > 0 || document.warnings.length > 0) {
+      return { ok: false, errors: ["config is not valid YAML"] };
+    }
+    raw = document.toJS({ maxAliasCount: 0 });
+  } catch {
+    return { ok: false, errors: ["config is not valid YAML"] };
+  }
+  if (!isMapping(raw)) return { ok: false, errors: ["config must be a mapping"] };
+
+  const errors: string[] = [];
+  for (const key of Object.keys(raw)) {
+    if (!TOP_LEVEL.has(key)) errors.push(`unknown key: ${key}`);
+  }
+  if (raw["version"] !== 1) errors.push("version must be 1");
+
+  for (const feature of FEATURES) {
+    const section = raw[feature];
+    if (section === undefined) continue;
+    if (!isMapping(section)) {
+      errors.push(`${feature} must be a mapping`);
+      continue;
+    }
+    for (const key of Object.keys(section)) {
+      if (key !== "enabled") errors.push(`unknown key: ${feature}.${key}`);
+    }
+    if (section["enabled"] !== undefined && section["enabled"] !== false) {
+      errors.push(`${feature}.enabled must be false: it is not built yet`);
+    }
+  }
+
+  const allowedUsers = stringList(raw["allowed_users"], "allowed_users", (u) => LOGIN.test(u), errors);
+  const extraPaths = stringList(raw["protected_paths"], "protected_paths", validPattern, errors);
+  if (errors.length > 0) return { ok: false, errors };
+
+  return {
+    ok: true,
+    config: {
+      version: 1,
+      ai: { enabled: false },
+      writeCommands: { enabled: false },
+      codacy: { enabled: false },
+      remediation: { enabled: false },
+      allowedUsers,
+      protectedPaths: [...new Set([...BASELINE_PROTECTED_PATHS, ...extraPaths])],
+    },
+  };
+}
+
+export function loadConfigFile(path: string): ConfigResult {
+  try {
+    if (statSync(path).size > MAX_BYTES) return { ok: false, errors: ["config file is too large"] };
+    return parseConfig(readFileSync(path, "utf8"));
+  } catch {
+    return { ok: false, errors: ["config file is missing or unreadable"] };
+  }
+}

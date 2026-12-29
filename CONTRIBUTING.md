@@ -59,8 +59,8 @@ what the gate does and does not cover.
    without it. Backend tests live in `backend/tests/`, web tests next to the
    code in `apps/web/src/`, and the browser journeys in `apps/web/e2e/`.
 4. **Run `scripts/check.sh`** (or say in the PR which step you could not run and
-   why). A green local run speaks for CI's `backend`, `backend-postgres` and
-   `web` jobs only; the `docker` and `e2e` jobs run on the PR.
+   why). A green local run speaks for CI's `backend`, `backend-postgres`,
+   `web` and `bot` jobs only; the `docker` and `e2e` jobs run on the PR.
 5. **If you add a service pack field or change extraction**, keep the static
    demo in step: `node scripts/check_demo_sync.mjs` must stay green
    ([`docs/README.md`](docs/README.md) explains the mirror).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The local gate: CI's backend, backend-postgres and web jobs, in order.
+"""The local gate: CI's backend, backend-postgres, web and bot jobs, in order.
 
 The step list lives here and nowhere else. scripts/check.sh and
 scripts/check.ps1 are thin entry points, so the two shells cannot drift from
@@ -40,6 +40,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "backend"
 WEB = ROOT / "apps" / "web"
+BOT = ROOT / "apps" / "bot"
 
 DB_IMAGE = "postgres:16"
 DB_USER = "rinavi"
@@ -262,6 +263,16 @@ def main(argv: list[str]) -> int:
     run([npx, "tsc", "--noEmit"], WEB, dry=dry)
     run([npm, "run", "test", "--", "--run", "--coverage"], WEB, dry=dry)
     run([npm, "run", "build"], WEB, dry=dry)
+
+    print()
+    print("== bot ==")
+    # CI job: bot
+    run([npm, "audit", "--omit=dev"], BOT, dry=dry)
+    run([npm, "run", "lint"], BOT, dry=dry)
+    run([npm, "run", "typecheck"], BOT, dry=dry)
+    run([npm, "test"], BOT, dry=dry)
+    run([npm, "run", "build"], BOT, dry=dry)
+    run([npm, "run", "bot", "--", "status", "--fixture"], BOT, dry=dry)
 
     print()
     print("Not run here: the docker and e2e CI jobs - see the header of scripts/check.py.")
