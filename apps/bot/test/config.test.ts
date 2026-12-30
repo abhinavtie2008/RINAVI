@@ -66,6 +66,24 @@ test("Codacy reading can be switched on, and only with a boolean", () => {
   assert.match(errorsOf("version: 1\ncodacy: {enabled: 'yes'}\n"), /codacy\.enabled/);
 });
 
+test("issue sync is off by default and validated strictly", () => {
+  const off = parseConfig("version: 1\n");
+  assert.ok(off.ok);
+  assert.equal(off.config.sync.enabled, false);
+  assert.equal(off.config.sync.publishSecurityFindings, false);
+  assert.equal(off.config.sync.resolution, "comment");
+  assert.match(errorsOf("version: 1\nsync: {enabled: true}\n"), /bot_login.*owners|owners.*bot_login/);
+  for (const bad of ["batch_size: 0", "batch_size: 51", "resolution: delete", "owners: ['*']", "bot_login: someone",
+    "max_report_age_hours: 100", "large_import_threshold: 1.5", "publish_security_findings: 'yes'", "force: true"]) {
+    assert.match(errorsOf(`version: 1\nsync: {${bad}}\n`), /sync/, bad);
+  }
+  const committedConfig = loadConfigFile(fileURLToPath(new URL("../../../.github/rinavi-bot.yml", import.meta.url)));
+  assert.ok(committedConfig.ok);
+  assert.equal(committedConfig.config.sync.enabled, false);
+  assert.equal(committedConfig.config.codacy.enabled, false);
+  assert.deepEqual(committedConfig.config.sync.owners, []);
+});
+
 test("a missing or oversized file fails closed", () => {
   const dir = mkdtempSync(join(tmpdir(), "bot-config-"));
   assert.equal(loadConfigFile(join(dir, "absent.yml")).ok, false);

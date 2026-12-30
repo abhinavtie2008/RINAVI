@@ -30,7 +30,7 @@ export function buildDryRunReport(result: SourceResult, options: { synthetic: bo
       skipped: { total: sum(result.skipped), byReason: sortKeys(result.skipped) },
       unsupported: { total: sum(result.unsupported), byReason: sortKeys(result.unsupported) },
       uncertain: complete ? 0 : unique,
-      // null, not 0: the Bot does not read GitHub issues yet.
+      // null, not 0, until the dry run has read the issue list.
       existingGitHubMatches: null as number | null,
     },
     pagination: result.pagination,
@@ -71,7 +71,7 @@ export function renderMarkdown(report: DryRunReport): string {
     ["Skipped", c.skipped.total],
     ["Unsupported", c.unsupported.total],
     ["Uncertain", c.uncertain],
-    ["Existing GitHub matches", "not available"],
+    ["Existing GitHub matches", c.existingGitHubMatches ?? "not available"],
     ["Pagination complete", report.pagination.complete ? "yes" : "no"],
     ["Pages", report.pagination.pages],
   ];

@@ -18,6 +18,19 @@ export const BASELINE_PROTECTED_PATHS: readonly string[] = [
   "**/.env*",
 ];
 
+export interface SyncConfig {
+  /** Allows an owner-approved apply to write issues. */
+  enabled: boolean;
+  /** The App's login, `name[bot]`. Only its issues are trusted. */
+  botLogin: string;
+  owners: string[];
+  batchSize: number;
+  largeImportThreshold: number;
+  maxReportAgeHours: number;
+  publishSecurityFindings: boolean;
+  resolution: "comment" | "close";
+}
+
 export interface BotConfig {
   version: 1;
   ai: { enabled: false };
@@ -25,6 +38,7 @@ export interface BotConfig {
   /** Allows live, read-only Codacy requests. */
   codacy: { enabled: boolean };
   remediation: { enabled: false };
+  sync: SyncConfig;
   allowedUsers: string[];
   protectedPaths: string[];
 }
@@ -33,8 +47,9 @@ export type ConfigResult = { ok: true; config: BotConfig } | { ok: false; errors
 
 const MAX_BYTES = 64 * 1024;
 const FEATURES = ["ai", "write_commands", "codacy", "remediation"] as const;
-const TOP_LEVEL = new Set<string>(["version", "allowed_users", "protected_paths", ...FEATURES]);
+const TOP_LEVEL = new Set<string>(["version", "allowed_users", "protected_paths", "sync", ...FEATURES]);
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const BOT_LOGIN = /^[A-Za-z0-9-]{1,39}\[bot\]$/;
 const PATTERN = /^[A-Za-z0-9._*/-]{1,200}$/;
 
 const isMapping = (value: unknown): value is Record<string, unknown> =>
@@ -61,6 +76,57 @@ function stringList(
 
 const validPattern = (item: string): boolean =>
   PATTERN.test(item) && !item.startsWith("/") && !item.split("/").includes("..");
+
+const SYNC_KEYS = new Set([
+  "enabled",
+  "bot_login",
+  "owners",
+  "batch_size",
+  "large_import_threshold",
+  "max_report_age_hours",
+  "publish_security_findings",
+  "resolution",
+]);
+
+function parseSync(value: unknown, errors: string[]): SyncConfig {
+  const section = value === undefined ? {} : value;
+  if (!isMapping(section)) errors.push("sync must be a mapping");
+  const raw = isMapping(section) ? section : {};
+  for (const key of Object.keys(raw)) {
+    if (!SYNC_KEYS.has(key)) errors.push(`unknown key: sync.${key}`);
+  }
+  const flag = (key: string): boolean => {
+    const v = raw[key] ?? false;
+    if (typeof v !== "boolean") errors.push(`sync.${key} must be true or false`);
+    return v === true;
+  };
+  const count = (key: string, fallback: number, max: number): number => {
+    const v = raw[key] ?? fallback;
+    if (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= max) return v;
+    errors.push(`sync.${key} must be a whole number from 1 to ${max}`);
+    return fallback;
+  };
+  const botLogin = raw["bot_login"] ?? "";
+  if (typeof botLogin !== "string" || (botLogin !== "" && !BOT_LOGIN.test(botLogin))) {
+    errors.push("sync.bot_login must be an App login such as name[bot]");
+  }
+  const resolution = raw["resolution"] ?? "comment";
+  if (resolution !== "comment" && resolution !== "close") errors.push("sync.resolution must be comment or close");
+  const sync: SyncConfig = {
+    enabled: flag("enabled"),
+    botLogin: typeof botLogin === "string" ? botLogin : "",
+    owners: stringList(raw["owners"], "sync.owners", (u) => LOGIN.test(u), errors),
+    batchSize: count("batch_size", 25, 50),
+    largeImportThreshold: count("large_import_threshold", 50, 1000),
+    maxReportAgeHours: count("max_report_age_hours", 24, 72),
+    publishSecurityFindings: flag("publish_security_findings"),
+    resolution: resolution === "close" ? "close" : "comment",
+  };
+  if (sync.enabled && (sync.botLogin === "" || sync.owners.length === 0)) {
+    errors.push("sync.enabled needs sync.bot_login and sync.owners");
+  }
+  return sync;
+}
 
 export function parseConfig(text: string): ConfigResult {
   let raw: unknown;
@@ -101,6 +167,7 @@ export function parseConfig(text: string): ConfigResult {
 
   const allowedUsers = stringList(raw["allowed_users"], "allowed_users", (u) => LOGIN.test(u), errors);
   const extraPaths = stringList(raw["protected_paths"], "protected_paths", validPattern, errors);
+  const sync = parseSync(raw["sync"], errors);
   if (errors.length > 0) return { ok: false, errors };
 
   return {
@@ -111,6 +178,7 @@ export function parseConfig(text: string): ConfigResult {
       writeCommands: { enabled: false },
       codacy: { enabled: isMapping(raw["codacy"]) && raw["codacy"]["enabled"] === true },
       remediation: { enabled: false },
+      sync,
       allowedUsers,
       protectedPaths: [...new Set([...BASELINE_PROTECTED_PATHS, ...extraPaths])],
     },

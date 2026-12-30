@@ -6,6 +6,22 @@ version: 1
 codacy:
   enabled: false
 
+# Creating and updating issues from an owner-approved dry run. Off.
+sync:
+  enabled: false
+  # The App's login, such as "name[bot]". Required before enabling.
+  bot_login: ""
+  # Logins allowed to start an apply. Required before enabling.
+  owners: []
+  batch_size: 25
+  large_import_threshold: 50
+  max_report_age_hours: 24
+  # The repository is public and SECURITY.md says not to open public issues for
+  # security findings, so Security findings are held back.
+  publish_security_findings: false
+  # What to do with an issue whose finding is gone: comment, or close.
+  resolution: comment
+
 # None of these are built yet, so only false is accepted.
 ai:
   enabled: false

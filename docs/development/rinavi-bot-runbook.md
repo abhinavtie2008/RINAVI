@@ -16,7 +16,8 @@ Add `--silent` after `run` to keep npm's own banner out of the JSON. Everything
 in the report is synthetic.
 
 Exit codes: `0` report printed, `1` unknown arguments, `2` config rejected,
-`3` the report failed its own validation, `4` the Codacy result is uncertain.
+`2` also means an apply was refused, `3` the report failed its own validation,
+`4` the Codacy result is uncertain, `5` an apply stopped or skipped writes.
 
 ## Check it
 
@@ -36,11 +37,12 @@ The `bot` job is not one of the required checks on `main`.
 Edit [`.github/rinavi-bot.yml`](../../.github/rinavi-bot.yml) through a reviewed
 PR. Unknown keys and bad values reject the whole file. `ai`, `write_commands`
 and `remediation` accept only `false` until they are built. `codacy.enabled`
-allows live, read-only Codacy requests and is `false`.
+allows live, read-only Codacy requests and is `false`; `sync.enabled` allows
+issue writes and is `false`.
 
 ## Codacy dry run
 
-There is no mode without `--dry-run`, and no import.
+A dry run changes nothing. Writing needs a separate `--apply`, described below.
 
 Try it offline with synthetic data:
 
@@ -71,7 +73,8 @@ npm --prefix apps/bot run bot -- codacy-sync --dry-run \
 
 Or run the **RINAVI Bot Codacy dry run** workflow from the Actions tab. GitHub
 offers it only once the workflow file is on `main`. The repository is public,
-so it publishes counts only and uploads no report; run locally to see items.
+so it publishes counts and a Report ID, and retains a manifest without finding
+details for 7 days. Run locally to see items.
 
 ### Review the result
 
@@ -86,6 +89,57 @@ so it publishes counts only and uploads no report; run locally to see items.
 
 A dry run authorises no import.
 
+## Issue sync
+
+Off until you do all of this. The workflows exist in Actions only once they are
+on `main`.
+
+### One-time setup
+
+1. **Environment first.** In **Settings, Environments**, create
+   `rinavi-bot-issue-sync`, limit its deployment branches to `main` and add
+   yourself as a required reviewer. Do this before adding any key: GitHub
+   creates a missing environment with no protection.
+2. Register a GitHub App with repository permissions **Issues: read and write**
+   and **Metadata: read**, nothing else, no webhook. Install it on this
+   repository only.
+3. In that environment, add the variable `RINAVI_BOT_CLIENT_ID` and the secret
+   `RINAVI_BOT_PRIVATE_KEY`. Do not add the key as a repository secret.
+4. Decide about security findings. The repository is public and
+   [`SECURITY.md`](../../SECURITY.md) says not to open public issues for them, so
+   `publish_security_findings` is `false`. Leave it unless you change that policy.
+5. Through a reviewed PR, set `codacy.enabled: true`, and under `sync`:
+   `enabled: true`, `bot_login: "<app-slug>[bot]"`, `owners: [<your login>]`.
+   For the first import, set `batch_size: 5`.
+
+### Each sync
+
+1. Run **RINAVI Bot Codacy dry run**. Note the Report ID and the
+   reconciliation counts.
+2. Review the items locally at the same commit. Set `GITHUB_RUN_ID` to the
+   number before the dash in the Report ID:
+
+   ```bash
+   git switch main && git pull
+   GITHUB_RUN_ID=<run id> npm --prefix apps/bot run bot -- codacy-sync --dry-run \
+     --head-sha "$(git rev-parse HEAD)"
+   ```
+
+   The Report ID it prints must equal the workflow's. If it does not, the
+   findings differ: stop and run the dry run again.
+3. Run **RINAVI Bot Codacy issue sync** with that `report_id`. For a large sync,
+   also give `confirm_large_import` the unique count the dry run shows. Approve
+   the environment deployment.
+4. Check the issues created. `remaining` above 0 means another batch: run the
+   sync again with the same ID while the report is under 24 hours old and `main`
+   has not moved.
+5. After the first batch looks right, raise `batch_size` if wanted. Any config
+   or code change needs a new dry run.
+
+If a run stops with `unknown_outcome`, check the issues, then run it again: it
+finds what was already created. `failed` above 0 means GitHub refused some
+writes; read the job log before rerunning.
+
 ## If it refuses to run
 
 `config rejected:` lists what is wrong. Fix the file; do not work around the
@@ -93,6 +147,7 @@ loader.
 
 ## Turn it off
 
-There is no server, schedule or App installation. Set `codacy.enabled: false`
-and delete the `CODACY_API_TOKEN` secret to stop live reads. To remove the CI
+There is no server or schedule. To stop writes, set `sync.enabled: false`, or
+uninstall the App at once. Set `codacy.enabled: false` and delete the
+`CODACY_API_TOKEN` secret to stop live reads. Issues already created stay. To remove the CI
 job or workflow, revert the change that added it.

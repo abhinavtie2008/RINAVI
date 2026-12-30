@@ -18,6 +18,8 @@ they change something a user, an operator or a reviewer would notice
   fixture report. It has no live GitHub access and writes nothing.
 - `codacy-sync --dry-run` in RINAVI Bot reports default-branch Codacy findings
   without importing them; live reads are off until switched on.
+- Owner-gated Codacy issue sync in RINAVI Bot, off by default; it needs a GitHub
+  App that is not registered.
 
 ### Privacy and safety
 

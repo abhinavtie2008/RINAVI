@@ -1,0 +1,82 @@
+# Creates and updates issues from a dry run the owner approves by report ID.
+# Off until config sync.enabled is true and the App exists. See the runbook.
+name: RINAVI Bot Codacy issue sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      report_id:
+        description: Report ID shown by the dry run you reviewed
+        required: true
+        type: string
+      confirm_large_import:
+        description: Only for a large sync, the report's unique finding count
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# One sync at a time, so two runs cannot create the same issue.
+concurrency:
+  group: rinavi-bot-issue-sync
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The owner restricts this environment and keeps the App key in it.
+    environment: rinavi-bot-issue-sync
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install
+        working-directory: apps/bot
+        run: npm ci --ignore-scripts
+      - name: Check the report ID
+        id: report
+        env:
+          REPORT_ID: ${{ inputs.report_id }}
+        run: |
+          if [[ ! "$REPORT_ID" =~ ^[0-9]{1,20}-[0-9a-f]{12}$ ]]; then
+            echo "Not a report ID" >&2
+            exit 1
+          fi
+          echo "run_id=${REPORT_ID%%-*}" >> "$GITHUB_OUTPUT"
+      - name: Fetch the retained report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: codacy-sync-manifest
+          path: ${{ runner.temp }}/manifest
+          run-id: ${{ steps.report.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Create a short-lived App token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RINAVI_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RINAVI_BOT_PRIVATE_KEY }}
+          # This repository only, issues only. Revoked when the job ends.
+          permission-issues: write
+      - name: Apply
+        env:
+          CODACY_API_TOKEN: ${{ secrets.CODACY_API_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RINAVI_BOT_APP_TOKEN: ${{ steps.app.outputs.token }}
+          RINAVI_BOT_LOGIN: ${{ steps.app.outputs.app-slug }}[bot]
+          REPORT_ID: ${{ inputs.report_id }}
+          CONFIRM: ${{ inputs.confirm_large_import }}
+        run: |
+          args=(codacy-sync --apply --report-id "$REPORT_ID" --manifest "$RUNNER_TEMP/manifest/manifest.json")
+          if [ -n "$CONFIRM" ]; then args+=(--confirm-large-import "$CONFIRM"); fi
+          npm --prefix apps/bot run --silent bot -- "${args[@]}"

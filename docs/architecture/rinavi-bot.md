@@ -1,9 +1,9 @@
 # RINAVI Bot architecture
 
-Status: **foundation and Codacy dry run** (phases 0.1 and 0.2). The Bot reads
-fixtures and, only if switched on, Codacy. It has no live GitHub access, no
-GitHub App registration and writes nothing to GitHub or Codacy. Everything
-marked *planned* below does not exist.
+Status: **foundation, Codacy dry run and owner-gated issue sync** (phases 0.1
+to 0.2B). Live reads and issue writes are switched off, no GitHub App is
+registered and nothing has been written to GitHub. It never writes to Codacy.
+Everything marked *planned* below does not exist.
 
 The Bot is a maintenance tool for this repository. It is not part of the product
 that citizens use.
@@ -29,6 +29,7 @@ that citizens use.
 | `ai` | An interface and a disabled implementation |
 | `remediation` | Protected paths; every proposal is refused |
 | `codacy` | Read-only Codacy client, finding source and dry-run report |
+| `sync` | Gate, plan and apply for Codacy issues |
 
 ## Threat boundaries
 
@@ -79,6 +80,45 @@ records and agree on each ID. Otherwise the result is `uncertain`, with reasons.
 every tool succeeded. Before relying on a `complete` result, the owner should
 read the commit's analysis in Codacy.
 
+## Issue sync
+
+`codacy-sync --apply` is the only path that writes, and it writes issues,
+labels and comments only. It runs in the **RINAVI Bot Codacy issue sync**
+workflow. All of these are checked before the first write:
+
+- `sync.enabled` and `codacy.enabled` are true;
+- a manual run on `main` of this repository, started (and re-run) by a login in
+  `sync.owners`;
+- the named report comes from a successful, manual dry run on `main`, at the
+  current commit, no older than `sync.max_report_age_hours`, made by the same
+  code and config;
+- a fresh complete scan reproduces the report's findings exactly;
+- a sync larger than `sync.large_import_threshold` is confirmed by count.
+
+The dry run retains only a manifest of hashes and counts, because workflow
+artifacts of a public repository are not private.
+
+| Rule | Behaviour |
+| --- | --- |
+| One finding, one issue | No grouping. The issue carries `<!-- rinavi-bot:finding=<fingerprint> -->` |
+| Trust | Only issues authored by the App's bot login count; anyone can type a marker |
+| Duplicates | The list is read again before each create; the workflow allows one sync at a time |
+| Updates | Only when rule, severity, location or title changes. Text outside the Bot's block and other labels stay |
+| Labels | `rinavi-bot`, `source:codacy`, `severity:*`, `bot-status:open` or `bot-status:resolved` |
+| Security | Only known non-security categories are published unless `publish_security_findings` is true |
+| Absent findings | Commented and labelled resolved (or closed, by config), only after a complete scan with a confirmed total |
+| Never resolved | Issues with a compliance, legal or governance label, or located in such files; issues a person closed stay closed |
+| Batches | At most `sync.batch_size` changes per run |
+| Failures | A rate limit is waited out. A write of unknown outcome stops the run and is not repeated. A refused write is skipped; five stop the run |
+
+Codacy provides no first-seen date, last-seen date or per-issue link, and the
+issue says so. No owner is ever assigned.
+
+**Limits:** each issue is read again just before it is changed, but an edit made
+in the instant between that read and the write can still be overwritten. Items
+beyond the newest 100 issues are not rechecked before a create, so the single
+concurrency group is what prevents duplicates between workflow runs.
+
 ## GitHub App permission plan
 
 Nothing is granted yet. Each stage needs the owner's decision and its own
@@ -86,16 +126,21 @@ reviewed change.
 
 | Stage | Repository permissions | Allows |
 | --- | --- | --- |
-| 0 (now) | none | Offline fixtures |
-| 1 | Metadata, Contents, Pull requests, Checks, Commit statuses: read | Status reports |
-| 2 | adds Issues and Pull requests: write | Issues and comments |
-| 3 | adds Contents: write | Proposed fixes on a branch, as a draft PR |
+| Now | none | Offline fixtures |
+| Issue sync (0.2B) | Issues: read and write; Metadata: read | The issue-sync job only |
+| Status reports (planned) | adds Contents, Pull requests, Checks, Commit statuses: read | Reading |
+| Phase 1.0 (planned) | adds Contents and Pull requests: write | Proposed fixes on a branch, as a draft PR |
+
+**Contents and Pull requests write stay disabled until Phase 1.0.** The sync
+job's token is created at run time, limited to this repository, asks for
+Issues: write alone and is revoked when the job ends. The workflow's own token
+only reads. No personal access token is accepted.
 
 Never requested: Administration, Secrets, Workflows, Environments, Deployments
 or organisation permissions. The App is installed on this repository only and
 is never added to a ruleset bypass list. A write permission for Contents or Pull
 requests can technically merge; the branch ruleset and the Bot having no merge
-operation are what prevent it, so stage 3 needs that checked before it starts.
+operation are what prevent it, so Phase 1.0 needs that checked before it starts.
 
 ## Command authorisation
 
@@ -107,7 +152,8 @@ reads comments yet.
 
 ## State model
 
-The Bot stores nothing. State is derived from GitHub on each run; a finding's
+The Bot keeps no database. State is in the issues it maintains and is read on
+each run; a finding's
 identity is a fingerprint of its source, rule, path and anchor, which does not
 change with the commit or line number.
 

@@ -25,7 +25,7 @@ export async function runCli(
   if (!config.ok) {
     return { code: 2, stdout: "", stderr: `config rejected: ${config.errors.join("; ")}\n` };
   }
-  if (argv[0] === "codacy-sync") return runCodacySync(argv.slice(1), config.config, deps);
+  if (argv[0] === "codacy-sync") return runCodacySync(argv.slice(1), config.config, deps, configPath);
   const report = await buildFixtureReport();
   const errors = validateReport(report);
   if (errors.length > 0) return { code: 3, stdout: "", stderr: `invalid report: ${errors.join("; ")}\n` };
