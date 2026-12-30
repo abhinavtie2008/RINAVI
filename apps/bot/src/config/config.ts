@@ -22,7 +22,8 @@ export interface BotConfig {
   version: 1;
   ai: { enabled: false };
   writeCommands: { enabled: false };
-  codacy: { enabled: false };
+  /** Allows live, read-only Codacy requests. */
+  codacy: { enabled: boolean };
   remediation: { enabled: false };
   allowedUsers: string[];
   protectedPaths: string[];
@@ -90,7 +91,10 @@ export function parseConfig(text: string): ConfigResult {
     for (const key of Object.keys(section)) {
       if (key !== "enabled") errors.push(`unknown key: ${feature}.${key}`);
     }
-    if (section["enabled"] !== undefined && section["enabled"] !== false) {
+    const enabled = section["enabled"];
+    if (feature === "codacy") {
+      if (enabled !== undefined && typeof enabled !== "boolean") errors.push("codacy.enabled must be true or false");
+    } else if (enabled !== undefined && enabled !== false) {
       errors.push(`${feature}.enabled must be false: it is not built yet`);
     }
   }
@@ -105,7 +109,7 @@ export function parseConfig(text: string): ConfigResult {
       version: 1,
       ai: { enabled: false },
       writeCommands: { enabled: false },
-      codacy: { enabled: false },
+      codacy: { enabled: isMapping(raw["codacy"]) && raw["codacy"]["enabled"] === true },
       remediation: { enabled: false },
       allowedUsers,
       protectedPaths: [...new Set([...BASELINE_PROTECTED_PATHS, ...extraPaths])],

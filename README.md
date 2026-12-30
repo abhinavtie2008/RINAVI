@@ -51,7 +51,7 @@ and not built.
 
 - `apps/web` — Next.js web app (TypeScript); responsive and tested on a slow connection, but not yet an installable PWA (no web manifest or service worker, so it needs a connection to load)
 - `backend` — FastAPI modular monolith (Python)
-- `apps/bot` — RINAVI Bot, a repository-maintenance tool (TypeScript), separate from the product; foundation only, with no live GitHub access ([architecture](docs/architecture/rinavi-bot.md))
+- `apps/bot` — RINAVI Bot, a repository-maintenance tool (TypeScript), separate from the product; fixtures and an off-by-default Codacy dry run; writes nothing to GitHub or Codacy ([architecture](docs/architecture/rinavi-bot.md))
 - `catalog` — versioned, source-linked service definitions and form templates
 - `infra/compose/compose.pilot.yaml` — the pilot host's production-posture stack (fixed settings, required secrets, loopback-only ports); see the pilot runbook §2. Nothing starts it: `scripts/check_pilot_compose.py` fails if CI or the demo compose refers to it, and `scripts/pilot_closed_shape.py` probes a running stack
 - `infra/compose` — one-command local demo (PostgreSQL, backend, web) with a Redis service for the shared rate-limit store (opt-in: export `RINAVI_RATE_LIMIT_STORAGE_URI=redis://redis:6379/0` before `up`; the default is per-process `memory://`) (object storage is not wired yet)

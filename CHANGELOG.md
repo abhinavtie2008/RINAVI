@@ -16,6 +16,8 @@ they change something a user, an operator or a reviewer would notice
 - RINAVI Bot foundation in `apps/bot`: strict fail-closed config, finding and
   CI models, redacting audit logger, read-only mock adapter and an offline
   fixture report. It has no live GitHub access and writes nothing.
+- `codacy-sync --dry-run` in RINAVI Bot reports default-branch Codacy findings
+  without importing them; live reads are off until switched on.
 
 ### Privacy and safety
 

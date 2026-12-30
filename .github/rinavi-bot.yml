@@ -2,12 +2,14 @@
 # Strict: an unknown key or a bad value rejects the whole file.
 version: 1
 
+# Live, read-only Codacy requests for the dry run. Off until the owner turns it on.
+codacy:
+  enabled: false
+
 # None of these are built yet, so only false is accepted.
 ai:
   enabled: false
 write_commands:
-  enabled: false
-codacy:
   enabled: false
 remediation:
   enabled: false

@@ -1,8 +1,9 @@
 # RINAVI Bot architecture
 
-Status: **foundation only** (phase 0.1). The Bot reads fixtures and prints a
-report. It has no live GitHub access, no GitHub App registration and no
-credentials. Everything marked *planned* below does not exist.
+Status: **foundation and Codacy dry run** (phases 0.1 and 0.2). The Bot reads
+fixtures and, only if switched on, Codacy. It has no live GitHub access, no
+GitHub App registration and writes nothing to GitHub or Codacy. Everything
+marked *planned* below does not exist.
 
 The Bot is a maintenance tool for this repository. It is not part of the product
 that citizens use.
@@ -27,6 +28,7 @@ that citizens use.
 | `commands` | Command parsing and authorisation |
 | `ai` | An interface and a disabled implementation |
 | `remediation` | Protected paths; every proposal is refused |
+| `codacy` | Read-only Codacy client, finding source and dry-run report |
 
 ## Threat boundaries
 
@@ -42,6 +44,40 @@ that citizens use.
   secret, so raw payloads and credentials must never be passed to it.
 - **Synthetic data only, assist-only.** The Bot touches no citizen data and no
   government portal.
+
+## Codacy source
+
+Contract checked on 2026-12-30 against
+[Codacy's API guide](https://docs.codacy.com/codacy-api/using-the-codacy-api/),
+its [OpenAPI definition](https://api.codacy.com/api/api-docs/swagger.yaml) and
+the client code Codacy publishes as `@codacy/codacy-cloud-cli` 1.19.1. No real
+request has been made yet, so none of it is confirmed against the live service.
+
+| Topic | What the Bot relies on |
+| --- | --- |
+| Requests | `GET` repository with analysis (`?branch=`), `POST issues/search`, `POST ignoredIssues/search`, all under `https://api.codacy.com/api/v3/analysis/organizations/gh/abhinavtie2008/repositories/RINAVI` |
+| Authentication | `api-token` header. The token stays in `CODACY_API_TOKEN` |
+| Pagination | `limit=100`; follow `pagination.cursor` until it is absent |
+| Rate limit | Documented as 2500 requests per 5 minutes, answered with 503 or 504; 429 is retried too. Four attempts, waits capped at 60 seconds |
+| Identity | `resultDataId`, described as the stable ID. Without it: tool, rule, path and line. Never title or message |
+| Severity | `Error` critical, `High` high, `Warning` medium, `Info` low. Anything else is unsupported |
+| Status | Issues have no status field. "Open" means returned by the search and not in the ignored list |
+| Dates | No first-seen or last-seen exists; both are `null`. `commitInfo` is the introducing commit |
+| Links | No per-issue URL is provided; the report links the file and line at the analysed commit |
+
+Pull-request issues come from separate endpoints that the Bot never calls.
+
+### When a result is complete
+
+All of these must hold, before and after the pages are read: the branch is
+Codacy's default branch, its last analysed commit is the head of `main`, the
+analysis has ended and none has started since, and nothing changed meanwhile.
+The pages must end normally, match the reported total, contain only supported
+records and agree on each ID. Otherwise the result is `uncertain`, with reasons.
+
+**Limit:** an ended analysis is the only marker found. It does not say that
+every tool succeeded. Before relying on a `complete` result, the owner should
+read the commit's analysis in Codacy.
 
 ## GitHub App permission plan
 

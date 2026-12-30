@@ -54,9 +54,16 @@ test("invalid documents are rejected", () => {
 });
 
 test("enabling a capability that is not built yet is rejected", () => {
-  for (const key of ["ai", "write_commands", "codacy", "remediation"]) {
+  for (const key of ["ai", "write_commands", "remediation"]) {
     assert.match(errorsOf(`version: 1\n${key}: {enabled: true}\n`), new RegExp(`${key}\\.enabled`));
   }
+});
+
+test("Codacy reading can be switched on, and only with a boolean", () => {
+  const result = parseConfig("version: 1\ncodacy: {enabled: true}\n");
+  assert.ok(result.ok);
+  assert.equal(result.config.codacy.enabled, true);
+  assert.match(errorsOf("version: 1\ncodacy: {enabled: 'yes'}\n"), /codacy\.enabled/);
 });
 
 test("a missing or oversized file fails closed", () => {

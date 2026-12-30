@@ -1,0 +1,38 @@
+# Manual, read-only Codacy dry run. It changes nothing in Codacy or GitHub.
+# The repository is public, so only the counts are published: no artifact.
+# Needs the CODACY_API_TOKEN secret and codacy.enabled in .github/rinavi-bot.yml.
+name: RINAVI Bot Codacy dry run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install
+        working-directory: apps/bot
+        run: npm ci --ignore-scripts
+      - name: Dry run
+        env:
+          CODACY_API_TOKEN: ${{ secrets.CODACY_API_TOKEN }}
+        run: |
+          set +e
+          npm --prefix apps/bot run --silent bot -- codacy-sync --dry-run \
+            --head-sha "$GITHUB_SHA" --out "$RUNNER_TEMP/codacy"
+          status=$?
+          if [ -f "$RUNNER_TEMP/codacy/summary.md" ]; then
+            cat "$RUNNER_TEMP/codacy/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
