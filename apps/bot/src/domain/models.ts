@@ -12,7 +12,8 @@ export const CI_STATES = [
   "skipped",
   "blocked",
   "not_run",
-  "pending",
+  "queued",
+  "in_progress",
   "unknown",
 ] as const;
 export type CIState = (typeof CI_STATES)[number];
@@ -55,7 +56,7 @@ export interface RepositoryRelation {
   evidence: EvidenceReference[];
 }
 
-export type CommandName = "status" | "help";
+export type CommandName = "status" | "help" | "pr-summary" | "pr-dependencies" | "ci-diagnose";
 
 export interface BotCommand {
   name: CommandName;

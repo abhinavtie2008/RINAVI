@@ -1,3 +1,4 @@
+import { segment } from "../intel/facts.ts";
 import type { EvidenceReference } from "../domain/models.ts";
 
 const SHA = /^[0-9a-f]{40}$/;
@@ -16,7 +17,7 @@ export function buildEvidence(input: Omit<EvidenceReference, "url">): EvidenceRe
   if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || startLine < 1 || endLine < startLine) {
     throw new Error("evidence: invalid line range");
   }
-  const encoded = segments.map(encodeURIComponent).join("/");
+  const encoded = segments.map(segment).join("/");
   const url = `https://github.com/${repository}/blob/${commitSha}/${encoded}#L${startLine}-L${endLine}`;
   return { repository, commitSha, path, startLine, endLine, url };
 }

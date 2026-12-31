@@ -21,10 +21,10 @@ const CONCLUSIONS = new Map<string, CIState>([
 ]);
 
 const OPEN_STATUSES = new Map<string, CIState>([
-  ["queued", "pending"],
-  ["in_progress", "pending"],
-  ["requested", "pending"],
-  ["pending", "pending"],
+  ["queued", "queued"],
+  ["in_progress", "in_progress"],
+  ["requested", "queued"],
+  ["pending", "queued"],
   ["waiting", "blocked"],
 ]);
 
@@ -40,10 +40,11 @@ const RANK: Record<CIState, number> = {
   skipped: 1,
   not_run: 2,
   unknown: 3,
-  pending: 4,
-  cancelled: 5,
-  blocked: 6,
-  failure: 7,
+  queued: 4,
+  in_progress: 5,
+  cancelled: 6,
+  blocked: 7,
+  failure: 8,
 };
 
 export interface CISummary {

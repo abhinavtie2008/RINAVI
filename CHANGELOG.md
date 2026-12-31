@@ -20,6 +20,8 @@ they change something a user, an operator or a reviewer would notice
   without importing them; live reads are off until switched on.
 - Owner-gated Codacy issue sync in RINAVI Bot, off by default; it needs a GitHub
   App that is not registered.
+- RINAVI Bot read-only PR summary, dependency and CI diagnosis reports, kept as
+  workflow artifacts; nothing is posted or re-run.
 
 ### Privacy and safety
 

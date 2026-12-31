@@ -56,8 +56,9 @@ test("the source imports no network, process or shell module", () => {
     if (!file.endsWith(".ts")) continue;
     const text = readFileSync(join(src, file), "utf8");
     assert.doesNotMatch(text, /node:(http2?|https|net|tls|dgram|dns|child_process)|\bfetch\s*\(/, file);
-    // The Codacy client is the one place that may reach the network.
-    if (file.replaceAll("\\", "/") !== "codacy/client.ts") assert.doesNotMatch(text, /globalThis\.fetch/, file);
+    // These two clients are the only places that may reach the network.
+    const readers = ["codacy/client.ts", "github/reader.ts"];
+    if (!readers.includes(file.replaceAll("\\", "/"))) assert.doesNotMatch(text, /globalThis\.fetch/, file);
   }
 });
 

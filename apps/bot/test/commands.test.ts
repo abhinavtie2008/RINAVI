@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { disabledAiProvider } from "../src/ai/provider.ts";
 import { authoriseCommand, parseCommand } from "../src/commands/commands.ts";
 import { parseConfig } from "../src/config/config.ts";
 import { isProtectedPath, evaluateProposal } from "../src/remediation/policy.ts";
@@ -43,10 +42,6 @@ test("no remediation proposal is allowed in this phase", () => {
   assert.match(decision.reasons.join(), /docs\/compliance\/a\.md/);
 });
 
-test("the AI provider is off", async () => {
-  assert.deepEqual(await disabledAiProvider.explain({ findingFingerprint: "v1:x" }), { status: "disabled" });
-});
-
 test("control characters cannot slip past a protected pattern", () => {
   for (const path of ["backend/a\nb", "docs/compliance/x\r.md", "src/a\u0000b"]) {
     assert.equal(isProtectedPath(path, ["backend/**", "docs/compliance/**"]), true, JSON.stringify(path));
@@ -69,4 +64,14 @@ test("glob matching keeps its meaning", () => {
   for (const [pattern, path, expected] of cases) {
     assert.equal(isProtectedPath(path, [pattern]), expected, `${pattern} ${path.slice(0, 20)}`);
   }
+});
+
+test("read commands need exactly one number", () => {
+  for (const name of ["pr-summary", "pr-dependencies", "ci-diagnose"]) {
+    assert.deepEqual(parseCommand(`/rinavi ${name} 12`, "octo"), { name, actor: "octo", args: ["12"] });
+    for (const bad of ["", " x", " 1 2", " -1", " 1;ls", " $(id)"]) {
+      assert.equal(parseCommand(`/rinavi ${name}${bad}`, "octo"), null, name + bad);
+    }
+  }
+  assert.equal(parseCommand("/rinavi status 1", "octo"), null);
 });

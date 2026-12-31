@@ -140,6 +140,29 @@ If a run stops with `unknown_outcome`, check the issues, then run it again: it
 finds what was already created. `failed` above 0 means GitHub refused some
 writes; read the job log before rerunning.
 
+## PR and CI reports
+
+In Actions, open the run of **RINAVI Bot PR intelligence** or **RINAVI Bot CI
+diagnosis** and read the job summary; the artifact holds the same report for 7
+days. A fork's pull request gets the same read-only run.
+
+Locally, from `apps/bot`, with a read-only token in `GITHUB_TOKEN`:
+
+```sh
+npm run bot -- pr-summary 123 --graph-sha "$(git rev-parse HEAD)"
+npm run bot -- pr-dependencies 123
+npm run bot -- ci-diagnose 123          # or a workflow run id
+npm run bot -- graph "$(git rev-parse HEAD)"
+```
+
+Reports are written to `bot-report/` (`--out` changes it). Exit codes: 0 done,
+1 usage, 2 refused (no token or bad repository name), 5 a needed read failed.
+`GITHUB_REPOSITORY` selects another repository. The graph reads the local
+checkout and leaves out files that differ from the named commit.
+
+An `unknown` section means the data could not be read, often a missing
+permission. Read the linked log before acting on a likely cause.
+
 ## If it refuses to run
 
 `config rejected:` lists what is wrong. Fix the file; do not work around the

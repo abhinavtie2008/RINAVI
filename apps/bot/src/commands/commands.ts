@@ -3,11 +3,14 @@
 import type { ConfigResult } from "../config/config.ts";
 import type { BotCommand, CommandName } from "../domain/models.ts";
 
-const COMMAND = /^\/rinavi (status|help)[ \t]*$/;
+// status and help take nothing; the read commands take exactly one number.
+const COMMAND = /^\/rinavi (?:(status|help)|(pr-summary|pr-dependencies|ci-diagnose) ([1-9][0-9]{0,15}))[ \t]*$/;
 
 export function parseCommand(text: string, actor: string): BotCommand | null {
   const match = COMMAND.exec(text.split(/\r?\n/, 1)[0] ?? "");
-  return match ? { name: match[1] as CommandName, actor, args: [] } : null;
+  if (!match) return null;
+  const name = (match[1] ?? match[2]) as CommandName;
+  return { name, actor, args: match[3] ? [match[3]] : [] };
 }
 
 export function authoriseCommand(command: BotCommand, config: ConfigResult): { allowed: boolean; reason: string } {

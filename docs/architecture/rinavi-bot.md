@@ -1,9 +1,10 @@
 # RINAVI Bot architecture
 
-Status: **foundation, Codacy dry run and owner-gated issue sync** (phases 0.1
-to 0.2B). Live reads and issue writes are switched off, no GitHub App is
-registered and nothing has been written to GitHub. It never writes to Codacy.
-Everything marked *planned* below does not exist.
+Status: **foundation, Codacy dry run, owner-gated issue sync and read-only PR
+and CI analysis** (phases 0.1 to 0.3). Codacy reads and issue writes are
+switched off, no GitHub App is registered and the Bot has written nothing to
+issues or pull requests. It never writes to Codacy. Everything marked *planned*
+below does not exist.
 
 The Bot is a maintenance tool for this repository. It is not part of the product
 that citizens use.
@@ -21,12 +22,13 @@ that citizens use.
 | --- | --- |
 | `domain` | Provider-neutral models |
 | `config` | The strict config loader |
-| `github` | Read-only adapter interface and its mock |
+| `github` | Read-only repository reader, the gated issue writer and a mock |
+| `intel` | PR summary, dependencies, CI diagnosis and the file graph |
 | `findings` | CI states, priority, fingerprint, report and fixture |
 | `evidence` | Links pinned to a full commit SHA |
 | `audit` | Redaction and the audit logger |
 | `commands` | Command parsing and authorisation |
-| `ai` | An interface and a disabled implementation |
+| `ai` | A reasoning interface and a mock; off |
 | `remediation` | Protected paths; every proposal is refused |
 | `codacy` | Read-only Codacy client, finding source and dry-run report |
 | `sync` | Gate, plan and apply for Codacy issues |
@@ -119,6 +121,56 @@ in the instant between that read and the write can still be overwritten. Items
 beyond the newest 100 issues are not rechecked before a create, so the single
 concurrency group is what prevents duplicates between workflow runs.
 
+## PR and CI analysis
+
+Every command here only reads. Requests are `GET`, plus one fixed GraphQL query
+for whether review threads are resolved. A report goes to standard output, to
+`report.md` and `report.json`, and in Actions to the job summary and an
+artifact. No comment is posted.
+
+| Command | Reports |
+| --- | --- |
+| `pr-summary <n>` | Purpose as the author states it, commits, changed files and modules, related tests and docs, breaking-change indicators, unresolved threads, reviews, checks |
+| `pr-dependencies <n>` | The open PR this one is stacked on, PRs based on it, and how far it is behind its base |
+| `ci-diagnose <n or run id>` | Runs, jobs, failed steps and a likely cause |
+| `graph <sha>` | The file graph at one commit |
+
+Rules the reports follow:
+
+- Every fact has a GitHub link. A read that fails makes its section `unknown`;
+  a list over 100 entries says how many are not shown.
+- Text from GitHub is redacted and shown inside a code span, so it cannot add
+  links, mentions or HTML.
+- A check that is skipped, missing or unfinished is never `success`. "Required"
+  is read from branch rulesets; classic branch protection is not read.
+- A stack is claimed when another open PR of this repository owns the base
+  branch. Long-lived bases (`main`, `develop`, `staging`, `release/*` and
+  similar) are excluded. It is still "likely": a branch name is the only
+  evidence. The Bot never retargets.
+- A cause is `test`, `application`, `runner` or `environment` only when the log
+  lines of a failed step show that one kind. Otherwise it is `inconclusive`:
+  two kinds, none, no failed step or no log. It is a pattern match, not a proof.
+- Nothing is re-run and no setting is changed.
+
+**The graph** holds files and modules, with `contains`, `imports`, `tests` and
+`documents` relations. Each comes from a static TypeScript, JavaScript or Python
+import, or a Markdown link, with the commit and line it was read from. Calls,
+symbols, aliases such as `@/…` and dynamic imports are not derived, so a missing
+relation is not proof of independence. Only files whose bytes match the commit
+are read. It is built on demand; there is no database.
+
+**Reasoning** (`ai/reasoning.ts`) can explain a finished report. There is no
+real provider and `ai.enabled: true` is rejected, so it is off. The interface
+gives a provider redacted fact text without links, and drops the whole answer
+unless every claim cites known facts and names no number, path, link or outcome
+that those facts do not. That check cannot judge meaning; an explanation would
+never replace the facts.
+
+**Workflows.** *RINAVI Bot PR intelligence* runs on pull requests with the
+base commit's code, no secrets and a read-only token. *RINAVI Bot CI diagnosis*
+runs after a `CI` run that did not succeed, from the default branch, so it
+starts only once it is on `main`.
+
 ## GitHub App permission plan
 
 Nothing is granted yet. Each stage needs the owner's decision and its own
@@ -128,7 +180,7 @@ reviewed change.
 | --- | --- | --- |
 | Now | none | Offline fixtures |
 | Issue sync (0.2B) | Issues: read and write; Metadata: read | The issue-sync job only |
-| Status reports (planned) | adds Contents, Pull requests, Checks, Commit statuses: read | Reading |
+| Analysis with the App (planned) | adds Contents, Pull requests, Checks, Commit statuses, Actions: read | Reading. Today's workflows use the workflow token with these reads |
 | Phase 1.0 (planned) | adds Contents and Pull requests: write | Proposed fixes on a branch, as a draft PR |
 
 **Contents and Pull requests write stay disabled until Phase 1.0.** The sync
@@ -144,8 +196,9 @@ operation are what prevent it, so Phase 1.0 needs that checked before it starts.
 
 ## Command authorisation
 
-A command is `/rinavi status` or `/rinavi help`, alone on the first line of a
-comment. Parsing grants nothing. The actor must be listed in `allowed_users`
+A command is `/rinavi status`, `/rinavi help`, `/rinavi pr-summary <number>`,
+`/rinavi pr-dependencies <number>` or `/rinavi ci-diagnose <number or run id>`,
+alone on the first line of a comment. Parsing grants nothing. The actor must be listed in `allowed_users`
 (logins compare case-insensitively), and an invalid config denies everyone. The
 list is empty, so every command is denied. There are no write commands. Nothing
 reads comments yet.
@@ -158,7 +211,7 @@ identity is a fingerprint of its source, rule, path and anchor, which does not
 change with the commit or line number.
 
 A CI check is one of `success`, `failure`, `cancelled`, `skipped`, `blocked`,
-`not_run`, `pending` or `unknown`. Only a completed run that reports success is
+`not_run`, `queued`, `in_progress` or `unknown`. Only a completed run that reports success is
 `success`. A required check that is absent is `not_run`. An empty required list
 does not pass. GitHub's `neutral` is reported as `unknown`.
 
