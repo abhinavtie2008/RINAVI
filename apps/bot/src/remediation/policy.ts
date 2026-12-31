@@ -4,18 +4,18 @@ import type { RemediationProposal } from "../domain/models.ts";
 // Matched without a RegExp: a config pattern cannot cause backtracking, and no
 // character in a path is special. Work is pattern length times path length.
 function matchesGlob(pattern: string, path: string): boolean {
-  const tokens = pattern.toLowerCase().match(/\*\*\/|\*\*|\*|[^*]/g) ?? [];
+  const parts = pattern.toLowerCase().match(/\*\*\/|\*\*|\*|[^*]/g) ?? [];
   const text = path.toLowerCase();
   let reach = new Set([0]);
-  for (const token of tokens) {
+  for (const part of parts) {
     const next = new Set<number>();
     const first = Math.min(...reach);
-    if (token === "**") {
+    if (part === "**") {
       for (let i = first; i <= text.length; i += 1) next.add(i);
-    } else if (token === "**/") {
+    } else if (part === "**/") {
       for (const i of reach) next.add(i);
       for (let i = first + 1; i <= text.length; i += 1) if (text[i - 1] === "/") next.add(i);
-    } else if (token === "*") {
+    } else if (part === "*") {
       for (const start of reach) {
         for (let i = start; i <= text.length && !next.has(i); i += 1) {
           next.add(i);
@@ -23,7 +23,7 @@ function matchesGlob(pattern: string, path: string): boolean {
         }
       }
     } else {
-      for (const i of reach) if (text[i] === token) next.add(i + 1);
+      for (const i of reach) if (text[i] === part) next.add(i + 1);
     }
     if (next.size === 0) return false;
     reach = next;
