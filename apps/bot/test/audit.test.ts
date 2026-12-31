@@ -84,3 +84,20 @@ test("the audit logger keeps flat scalars only and redacts them", () => {
   assert.equal(lines.length, 1);
   assert.doesNotMatch(lines[0] ?? "", /opaque-value|raw webhook|do-not-log/);
 });
+
+test("the logger redacts process secrets by default and restricted numbers", () => {
+  const lines: string[] = [];
+  process.env["PROBE_TOKEN"] = "probe-value-123456";
+  try {
+    createAuditLogger((line) => lines.push(line))({
+      action: "probe-value-123456",
+      actor: "local",
+      outcome: "allowed",
+      details: { note: 234567890123, count: 12 },
+    });
+  } finally {
+    delete process.env["PROBE_TOKEN"];
+  }
+  assert.ok(!lines[0]!.includes("probe-value") && !lines[0]!.includes("234567890123"));
+  assert.match(lines[0]!, /"count":12/);
+});

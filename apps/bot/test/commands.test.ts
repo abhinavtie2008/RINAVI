@@ -46,3 +46,27 @@ test("no remediation proposal is allowed in this phase", () => {
 test("the AI provider is off", async () => {
   assert.deepEqual(await disabledAiProvider.explain({ findingFingerprint: "v1:x" }), { status: "disabled" });
 });
+
+test("control characters cannot slip past a protected pattern", () => {
+  for (const path of ["backend/a\nb", "docs/compliance/x\r.md", "src/a\u0000b"]) {
+    assert.equal(isProtectedPath(path, ["backend/**", "docs/compliance/**"]), true, JSON.stringify(path));
+  }
+});
+
+test("glob matching keeps its meaning", () => {
+  const cases: Array<[string, string, boolean]> = [
+    ["backend/**", "backend/a/b.py", true],
+    ["backend/**", "backend", false],
+    ["backend/**", "src/backend/a", false],
+    ["**/.env*", ".env", true],
+    ["**/.env*", "a/b/.env.local", true],
+    ["**/.env*", "a/x.env", false],
+    ["*.md", "README.MD", true],
+    ["*.md", "docs/a.md", false],
+    ["a.b", "axb", false],
+    ["**".repeat(40) + "z", "a".repeat(2000), false],
+  ];
+  for (const [pattern, path, expected] of cases) {
+    assert.equal(isProtectedPath(path, [pattern]), expected, `${pattern} ${path.slice(0, 20)}`);
+  }
+});

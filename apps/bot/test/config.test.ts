@@ -55,7 +55,7 @@ test("invalid documents are rejected", () => {
 
 test("enabling a capability that is not built yet is rejected", () => {
   for (const key of ["ai", "write_commands", "remediation"]) {
-    assert.match(errorsOf(`version: 1\n${key}: {enabled: true}\n`), new RegExp(`${key}\\.enabled`));
+    assert.ok(errorsOf(`version: 1\n${key}: {enabled: true}\n`).includes(`${key}.enabled`), key);
   }
 });
 

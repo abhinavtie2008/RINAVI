@@ -11,7 +11,7 @@ export interface AuditOptions {
 }
 
 export function createAuditLogger(sink: (line: string) => void, options: AuditOptions = {}) {
-  const env = options.env ?? {};
+  const env = options.env ?? process.env;
   const now = options.now ?? (() => new Date());
   const clean = (text: string): string => redactText(text, env).slice(0, MAX_DETAIL);
 
@@ -21,7 +21,9 @@ export function createAuditLogger(sink: (line: string) => void, options: AuditOp
       let safe: AuditDetail = OMITTED;
       if (isSensitiveKey(key)) safe = REDACTED;
       else if (typeof value === "string") safe = clean(value);
-      else if (typeof value === "number" || typeof value === "boolean") safe = value;
+      else if (typeof value === "boolean") safe = value;
+      // A number can be a restricted identifier too.
+      else if (typeof value === "number") safe = clean(String(value)) === String(value) ? value : REDACTED;
       details[clean(key)] = safe;
     }
     const record: AuditRecord = {
