@@ -37,6 +37,16 @@ export function buildContext(report: Report): ReasoningContext {
 const OUTCOMES = /\b(success\w*|passe[ds]|passing|fail\w*|safe|secure|approved|merged|fixed|resolved|verified)\b/gi;
 const SPECIFICS = /https?:\/\/\S+|#\d+|\b[0-9a-f]{7,40}\b|[\w.-]+\/[\w./-]+|\b[\w-]+\.[a-z]{1,5}\b|\b\d+\b/gi;
 
+const WORD = /\w/;
+
+/** Whole words only: "#1" is not supported by "#12". */
+function hasWhole(text: string, token: string): boolean {
+  for (let at = text.indexOf(token); at >= 0; at = text.indexOf(token, at + 1)) {
+    if (!WORD.test(text[at - 1] ?? "") && !WORD.test(text[at + token.length] ?? "")) return true;
+  }
+  return false;
+}
+
 const isMapping = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const onlyKeys = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).sort().join() === keys.sort().join();
 
@@ -58,12 +68,7 @@ function validate(answer: unknown, context: ReasoningContext): Explanation {
     }
     const support = cited.map((id) => facts.get(id as string)).join(" ");
     const asserted = [...(text.match(OUTCOMES) ?? []), ...(text.match(SPECIFICS) ?? [])];
-    // Whole words only: "#1" is not supported by "#12".
-    const supported = (token: string) => {
-      const escaped = token.toLowerCase().replace(/[.]+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`(?<![\\w])${escaped}(?![\\w])`).test(support);
-    };
-    if (!asserted.every(supported)) {
+    if (!asserted.every((token) => hasWhole(support, token.toLowerCase().replace(/[.]+$/, "")))) {
       return reject("a claim states something its facts do not");
     }
     accepted.push({ text, facts: cited as string[] });

@@ -49,7 +49,7 @@ test("every REST call is a GET", async () => {
 
 test("a log redirect is followed without the token and only to GitHub's storage", async () => {
   const location = (to: string) => new Response(null, { status: 302, headers: { location: to } });
-  const good = mock((c) => (c.url.includes("api.github.com") ? location("https://x.blob.core.windows.net/log?sig=1") : new Response("line\n")));
+  const good = mock((c) => (new URL(c.url).hostname === "api.github.com" ? location("https://x.blob.core.windows.net/log?sig=1") : new Response("line\n")));
   assert.deepEqual(await good.reader.getJobLog(1), { text: "line\n", truncated: false });
   assert.deepEqual(good.calls.map((c) => c.auth), [true, false]);
   for (const to of ["http://x.blob.core.windows.net/a", "https://evil.example/a", "https://blob.core.windows.net.evil.example/a"]) {
@@ -61,7 +61,7 @@ test("a log redirect is followed without the token and only to GitHub's storage"
 
 test("a huge log keeps its end and says it was cut", async () => {
   const { reader } = mock((c) =>
-    c.url.includes("api.github.com")
+    new URL(c.url).hostname === "api.github.com"
       ? new Response(null, { status: 302, headers: { location: "https://a.actions.githubusercontent.com/l" } })
       : new Response("x".repeat(3_000_000) + "\nTHE END"),
   );
