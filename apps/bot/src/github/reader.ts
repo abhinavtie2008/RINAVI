@@ -28,6 +28,7 @@ export interface PullRequest {
   headRepository: string;
   defaultBranch: string;
   changedFiles: number | null;
+  labels?: string[];
 }
 export interface ChangedFile {
   path: string;
@@ -136,10 +137,42 @@ export interface AuditReader {
   commitExists(ref: string): Promise<boolean>;
 }
 
+export interface Issue {
+  number: number;
+  title: string;
+  body: string;
+  state: string;
+  labels: string[];
+  assignees: string[];
+  author: string;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+}
+export interface ClosedPull {
+  number: number;
+  title: string;
+  mergedAt: string | null;
+  baseRef: string;
+  updatedAt: string;
+}
+
+/** What the team commands and reports read. All GET. */
+export interface TeamReader {
+  /** Issues only, newest activity first; `since` is a date. */
+  listIssues(state: "open" | "all", since?: string): Promise<Listed<Issue>>;
+  getIssue(number: number): Promise<Issue>;
+  /** Holds every pull request closed since the date, and may hold older ones. */
+  listClosedPulls(since: string): Promise<Listed<ClosedPull>>;
+  listBranchRuns(branch: string, since: string, until: string): Promise<Listed<Run>>;
+  hasArtifact(name: string): Promise<boolean>;
+}
+
 export interface ReaderOptions {
   token: string;
   repository: string;
   fetchImpl?: (url: string, init?: RequestInit) => Promise<Response>;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 type Json = Record<string, unknown>;
@@ -151,11 +184,34 @@ const arr = (v: unknown): unknown[] => {
   return v;
 };
 
+const names = (v: unknown, key: string): string[] =>
+  (Array.isArray(v) ? v : []).map((item) => str(obj(item)[key])).filter(Boolean);
+
+const toIssue = (i: Json): Issue => ({
+  number: Number(i["number"]),
+  title: str(i["title"]),
+  body: str(i["body"]),
+  state: str(i["state"]),
+  labels: names(i["labels"], "name"),
+  assignees: names(i["assignees"], "login"),
+  author: str(obj(i["user"])["login"]),
+  createdAt: str(i["created_at"]),
+  updatedAt: str(i["updated_at"]),
+  closedAt: orNull(i["closed_at"]),
+});
+
 const API = "https://api.github.com";
 const PER_PAGE = 100;
 const MAX_PAGES = 30;
 const MAX_LOG = 1_000_000;
 // Where GitHub redirects a log download.
+// Runs that test the branch itself. Comment and pull request runs can name it
+// too, and anyone can start those.
+const BRANCH_EVENTS = new Set(["push", "schedule", "workflow_dispatch", "dynamic"]);
+// GitHub serves no more than this many filtered runs.
+const MAX_FILTERED = 1000;
+// The longest rate-limit wait worth sitting through.
+const MAX_WAIT_SECONDS = 60;
 const LOG_HOSTS = [".actions.githubusercontent.com", ".blob.core.windows.net"];
 
 const THREADS = `query($owner:String!,$repo:String!,$number:Int!,$after:String){
@@ -163,13 +219,15 @@ const THREADS = `query($owner:String!,$repo:String!,$number:Int!,$after:String){
     reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}
       nodes{isResolved isOutdated path line comments(first:1){nodes{url}}}}}}}`;
 
-const kindOf = (status: number, remaining: string | null): ReadErrorKind => {
+const kindOf = ({ status, headers }: Response): ReadErrorKind => {
   if (status === 404) return "not_found";
-  if (status === 429 || (status === 403 && remaining === "0")) return "rate_limited";
+  // A secondary limit is a 403 that says when to come back.
+  const limited = headers.get("x-ratelimit-remaining") === "0" || headers.has("retry-after");
+  if (status === 429 || (status === 403 && limited)) return "rate_limited";
   return status === 401 || status === 403 ? "forbidden" : "failed";
 };
 
-export function createRepositoryReader(options: ReaderOptions): RepositoryReader & AuditReader {
+export function createRepositoryReader(options: ReaderOptions): RepositoryReader & AuditReader & TeamReader {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const [owner = "", repo = ""] = options.repository.split("/");
   const root = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
@@ -180,7 +238,20 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
     "x-github-api-version": "2022-11-28",
   };
 
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+
+  /** Waits out one short rate limit; every request is a read, so it can be repeated. */
   async function send(url: string, init: RequestInit): Promise<Response> {
+    const response = await once(url, init);
+    const wait = Number(response.headers.get("retry-after") ?? Number.NaN);
+    if ((response.status !== 429 && response.status !== 403) || !(wait >= 0 && wait <= MAX_WAIT_SECONDS)) {
+      return response;
+    }
+    await sleep(wait * 1000);
+    return once(url, init);
+  }
+
+  async function once(url: string, init: RequestInit): Promise<Response> {
     try {
       return await fetchImpl(url, { ...init, signal: AbortSignal.timeout(30_000) });
     } catch {
@@ -190,7 +261,7 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
 
   async function json(url: string, init: RequestInit = {}): Promise<unknown> {
     const response = await send(url, { headers, redirect: "error", ...init });
-    if (!response.ok) throw new ReadError(kindOf(response.status, response.headers.get("x-ratelimit-remaining")));
+    if (!response.ok) throw new ReadError(kindOf(response));
     try {
       return await response.json();
     } catch {
@@ -215,6 +286,24 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
     throw new ReadError("too_large");
   }
 
+  /** Pages until `done` or a short page; a list cut at the limit says so. */
+  async function until<T>(
+    path: string,
+    query: Record<string, string>,
+    map: (v: Json) => T,
+    done: (last: T) => boolean,
+    key?: string,
+  ): Promise<Listed<T>> {
+    const items: T[] = [];
+    for (let page = 1; page <= MAX_PAGES; page += 1) {
+      const data = await get(path, { ...query, per_page: String(PER_PAGE), page: String(page) });
+      const batch = arr(key === undefined ? data : obj(data)[key]).map((item) => map(obj(item)));
+      items.push(...batch);
+      if (batch.length < PER_PAGE || done(batch[batch.length - 1]!)) return { items, truncated: false };
+    }
+    return { items, truncated: true };
+  }
+
   const toPull = (p: Json): PullRequest => {
     const base = obj(p["base"]);
     const head = obj(p["head"]);
@@ -232,6 +321,7 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
       headRepository: str(obj(head["repo"])["full_name"]),
       defaultBranch: str(obj(base["repo"])["default_branch"]),
       changedFiles: typeof p["changed_files"] === "number" ? p["changed_files"] : null,
+      labels: names(p["labels"], "name"),
     };
   };
   const toRun = (r: Json): Run => ({
@@ -249,7 +339,7 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
     let url: string | null = `${API}${root}${path}?${new URLSearchParams({ ...query, per_page: String(PER_PAGE) })}`;
     for (let page = 1; url !== null; page += 1) {
       const response: Response = await send(url, { headers, redirect: "error" });
-      if (!response.ok) throw new ReadError(kindOf(response.status, response.headers.get("x-ratelimit-remaining")));
+      if (!response.ok) throw new ReadError(kindOf(response));
       let data: unknown;
       try {
         data = await response.json();
@@ -291,6 +381,57 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
   }
 
   return {
+    async listIssues(state, since) {
+      const query = { state, sort: "updated", direction: "desc", ...(since ? { since: `${since}T00:00:00Z` } : {}) };
+      // The issues endpoint also returns pull requests.
+      const all = await linked("/issues", query, (i) => (i["pull_request"] === undefined ? toIssue(i) : null));
+      return { items: all.items.filter((i) => i !== null), truncated: all.truncated };
+    },
+    getIssue: async (n) => toIssue(obj(await get(`/issues/${n}`))),
+    listClosedPulls: (since) =>
+      until(
+        "/pulls",
+        { state: "closed", sort: "updated", direction: "desc" },
+        (p) => ({
+          number: Number(p["number"]),
+          title: str(p["title"]),
+          mergedAt: orNull(p["merged_at"]),
+          baseRef: str(obj(p["base"])["ref"]),
+          updatedAt: str(p["updated_at"]),
+        }),
+        (last) => last.updatedAt.slice(0, 10) < since,
+      ),
+    async listBranchRuns(branch, since, to) {
+      const items: Run[] = [];
+      let seen = 0;
+      for (let page = 1; page <= MAX_FILTERED / PER_PAGE; page += 1) {
+        const query = { branch, created: `${since}..${to}`, per_page: String(PER_PAGE), page: String(page) };
+        const data = obj(await get("/actions/runs", query));
+        const batch = arr(data["workflow_runs"]).map(obj);
+        seen += batch.length;
+        const own = batch.filter(
+          (run) =>
+            str(obj(run["head_repository"])["full_name"]) === options.repository &&
+            BRANCH_EVENTS.has(str(run["event"])) &&
+            !str(run["path"]).startsWith(".github/workflows/rinavi-bot-"),
+        );
+        items.push(...own.map(toRun));
+        if (batch.length < PER_PAGE) {
+          return { items, truncated: Number(data["total_count"] ?? seen) > seen };
+        }
+      }
+      return { items, truncated: true };
+    },
+    async hasArtifact(name) {
+      const data = obj(await get("/actions/artifacts", { name, per_page: String(PER_PAGE) }));
+      // Only a run of this repository's main counts: a fork can upload any name.
+      return arr(data["artifacts"]).some((item) => {
+        const artifact = obj(item);
+        const run = obj(artifact["workflow_run"]);
+        const here = run["repository_id"] !== undefined && run["repository_id"] === run["head_repository_id"];
+        return artifact["expired"] !== true && here && run["head_branch"] === "main";
+      });
+    },
     getPullRequest: async (n) => toPull(obj(await get(`/pulls/${n}`))),
     listOpenPullRequests: () => pages("/pulls", toPull, undefined, { state: "open" }),
     listFiles: (n) =>
@@ -373,7 +514,7 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
     async getJobLog(jobId) {
       const first = await send(`${API}${root}/actions/jobs/${jobId}/logs`, { headers, redirect: "manual" });
       if (first.status !== 302) {
-        throw new ReadError(kindOf(first.status, first.headers.get("x-ratelimit-remaining")));
+        throw new ReadError(kindOf(first));
       }
       let target: URL;
       try {
@@ -455,7 +596,7 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
       const response = await send(`${API}${root}/commits/${encodeURIComponent(ref)}`, { headers, redirect: "error" });
       if (response.ok) return true;
       if (response.status === 404 || response.status === 422) return false;
-      throw new ReadError(kindOf(response.status, response.headers.get("x-ratelimit-remaining")));
+      throw new ReadError(kindOf(response));
     },
     async listTree(sha) {
       const data = obj(await get(`/git/trees/${encodeURIComponent(sha)}`, { recursive: "1" }));

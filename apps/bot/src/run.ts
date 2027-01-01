@@ -5,6 +5,7 @@ import { INTEL_USAGE, type IntelDeps, isIntelCommand, runIntel } from "./intel/c
 import { isSignalCommand, runSignals, SIGNAL_USAGE, type SignalDeps } from "./signals/command.ts";
 import { buildFixtureReport } from "./findings/fixture.ts";
 import { validateReport } from "./findings/report.ts";
+import { isTeamCommand, runTeam, TEAM_USAGE, type TeamDeps } from "./team/command.ts";
 
 export interface CliResult {
   code: number;
@@ -12,15 +13,15 @@ export interface CliResult {
   stderr: string;
 }
 
-const USAGE = `usage: status --fixture\n${CODACY_USAGE}${INTEL_USAGE}${SIGNAL_USAGE}`;
+const USAGE = `usage: status --fixture\n${CODACY_USAGE}${INTEL_USAGE}${SIGNAL_USAGE}${TEAM_USAGE}`;
 
 export async function runCli(
   argv: readonly string[],
   configPath: string,
-  deps: CodacyDeps & IntelDeps & SignalDeps = {},
+  deps: CodacyDeps & IntelDeps & SignalDeps & TeamDeps = {},
 ): Promise<CliResult> {
   const isStatus = argv.length === 2 && argv[0] === "status" && argv[1] === "--fixture";
-  if (!isStatus && argv[0] !== "codacy-sync" && !isIntelCommand(argv[0]) && !isSignalCommand(argv[0])) {
+  if (!isStatus && argv[0] !== "codacy-sync" && !isIntelCommand(argv[0]) && !isSignalCommand(argv[0]) && !isTeamCommand(argv[0])) {
     return { code: 1, stdout: "", stderr: USAGE };
   }
   const config = loadConfigFile(configPath);
@@ -30,6 +31,7 @@ export async function runCli(
   if (argv[0] === "codacy-sync") return runCodacySync(argv.slice(1), config.config, deps, configPath);
   if (isIntelCommand(argv[0])) return runIntel(argv, deps);
   if (isSignalCommand(argv[0])) return runSignals(argv, config.config, deps);
+  if (isTeamCommand(argv[0])) return runTeam(argv, config.config, deps);
   const report = await buildFixtureReport();
   const errors = validateReport(report);
   if (errors.length > 0) return { code: 3, stdout: "", stderr: `invalid report: ${errors.join("; ")}\n` };

@@ -215,8 +215,8 @@ not read legal meaning, and finding nothing is not proof of agreement. The Bot
 edits no document and changes no gate, and refuses to write a report anywhere in
 the repository except `apps/bot/bot-report/`.
 
-These commands run locally. There is no workflow for them: the alert reads would
-need new permissions, and this repository is public.
+These commands run locally. No workflow publishes their alert data: the alert reads
+would need new permissions, and this repository is public.
 
 ## GitHub App permission plan
 
@@ -243,12 +243,46 @@ operation are what prevent it, so Phase 1.0 needs that checked before it starts.
 
 ## Command authorisation
 
-A command is `/rinavi status`, `/rinavi help`, `/rinavi pr-summary <number>`,
-`/rinavi pr-dependencies <number>` or `/rinavi ci-diagnose <number or run id>`,
-alone on the first line of a comment. Parsing grants nothing. The actor must be listed in `allowed_users`
-(logins compare case-insensitively), and an invalid config denies everyone. The
-list is empty, so every command is denied. There are no write commands. Nothing
-reads comments yet.
+Commands are `help`, `status`, `next-task`, `explain <number or path>`,
+`issue-triage`, `security-report`, `codacy-sync --dry-run`, `docs-audit`,
+`weekly-report`, `pr-summary <number>`, `pr-dependencies <number>` and
+`ci-diagnose <number or run id>`, each written `/rinavi …` alone on the first
+line of a comment. The grammar is closed: anything else is refused without being
+repeated back, and comment text is never run or passed to a model.
+
+Parsing grants nothing. The actor must be listed in `allowed_users` (logins
+compare case-insensitively), `commands.read_access` must be `allowlist`, and an
+invalid config denies everyone. The list is empty, so every command is denied.
+The Bot asks GitHub nothing about who the actor is. Bots, the Bot itself and
+comments carrying its marker are ignored. No command writes anything: the only
+write path is still the owner-gated Codacy sync, which no comment can start.
+
+`rinavi-bot-commands.yml` runs the default branch's code with read permissions
+only. The answer goes to the job summary; **no comment is posted**. An answered
+command leaves an artifact named after the comment, so a redelivery is not
+answered twice; a refusal leaves none. Anyone can still start a run by writing a
+`/rinavi` comment. The summary is public, so there `security-report` and the
+Codacy dry run are not run.
+
+## Team reports
+
+`rinavi-bot-reports.yml` builds a daily and a weekly report. A report covers the
+whole UTC days before the day it runs (one or seven) on `main`, and each count
+links to the GitHub page to check it on. Open pull requests, blocked work and
+upcoming tasks are as of the run. A read that fails is **unknown** and a cut
+list says so; neither is shown as zero. CI counts include only this
+repository's `push`, schedule, manual and CodeQL runs on `main`, not comment or
+pull request runs or the Bot's own. A report is skipped if its window already
+has an artifact from `main`. Public reports leave security alerts out.
+
+`next-task` orders open issues and pull requests by priority label, then by how
+much they unblock, then by age, and leaves out drafts and blocked work
+(`Blocked by #n`, `Depends on #n`, a `blocked` label, or a branch stacked on
+another pull request). Owners come from CODEOWNERS and `team.areas`. It is a
+suggestion: nothing is assigned, moved or closed.
+
+GitHub Projects is not integrated. It would need a further permission, so it is
+left as a possible later extension.
 
 ## State model
 

@@ -1,0 +1,62 @@
+# Answers a `/rinavi` comment in the job summary. It posts nothing and has no
+# write permission and reads no secret; it runs the Bot from the default branch.
+name: RINAVI Bot commands
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read
+  checks: read
+  statuses: read
+
+# One run per comment; a redelivery waits, then finds the first run's artifact.
+concurrency:
+  group: rinavi-bot-command-${{ github.event.comment.id }}
+  cancel-in-progress: false
+
+jobs:
+  answer:
+    if: startsWith(github.event.comment.body, '/rinavi ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is the Bot on the default branch?
+        id: bot
+        run: |
+          if [ -f apps/bot/src/team/command.ts ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The default branch has no command code yet; nothing to do." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.bot.outputs.present == 'true'
+        with:
+          node-version: 24
+      - name: Answer
+        id: answer
+        if: steps.bot.outputs.present == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          npm --prefix apps/bot ci --ignore-scripts
+          out="$RUNNER_TEMP/answer"
+          npm --prefix apps/bot run --silent bot -- handle-event "$GITHUB_EVENT_PATH" --out "$out" > /dev/null
+          if [ -f "$out/report.md" ]; then
+            cat "$out/report.md" >> "$GITHUB_STEP_SUMMARY"
+            # A refusal has no name, so nothing is kept for it.
+            if [ -f "$out/name.txt" ]; then echo "name=$(cat "$out/name.txt")" >> "$GITHUB_OUTPUT"; fi
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.answer.outputs.name != ''
+        with:
+          name: ${{ steps.answer.outputs.name }}
+          path: ${{ runner.temp }}/answer
+          retention-days: 30

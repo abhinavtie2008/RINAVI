@@ -182,6 +182,24 @@ read access to code scanning and Dependabot alerts.
 public and `SECURITY.md` asks for them not to be disclosed publicly, so do not
 paste the report into an issue, PR or public log.
 
+## Team commands and reports
+
+Nobody can use the comment commands until their login is in `allowed_users` in
+`.github/rinavi-bot.yml`. Set `commands.read_access: disabled` to switch them
+off again. The answer appears in the "RINAVI Bot commands" run summary, not as a
+reply. The workflows do nothing until this code is on `main`.
+
+Locally, with `GITHUB_TOKEN` set to read access:
+
+```sh
+npm --prefix apps/bot run bot -- ask '/rinavi next-task'
+npm --prefix apps/bot run bot -- report weekly
+```
+
+A local `report` without `--public`, and `ask '/rinavi security-report'`, read
+security alerts: treat the output like the security report above. Behind a proxy,
+set `NODE_USE_ENV_PROXY=1`.
+
 ## If it refuses to run
 
 `config rejected:` lists what is wrong. Fix the file; do not work around the
@@ -189,7 +207,8 @@ loader.
 
 ## Turn it off
 
-There is no server or schedule. To stop writes, set `sync.enabled: false`, or
+There is no server. The report workflow runs on a schedule; disable it in the
+Actions tab or revert it. To stop writes, set `sync.enabled: false`, or
 uninstall the App at once. Set `codacy.enabled: false` and delete the
 `CODACY_API_TOKEN` secret to stop live reads. Issues already created stay. To remove the CI
 job or workflow, revert the change that added it.

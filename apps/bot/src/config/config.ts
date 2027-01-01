@@ -31,6 +31,13 @@ export interface SyncConfig {
   resolution: "comment" | "close";
 }
 
+export interface TeamConfig {
+  /** Labels in order of urgency. */
+  priorityLabels: string[];
+  areas: Array<{ prefix: string; logins: string[] }>;
+  staleDays: number;
+}
+
 export interface BotConfig {
   version: 1;
   ai: { enabled: false };
@@ -39,6 +46,9 @@ export interface BotConfig {
   codacy: { enabled: boolean };
   remediation: { enabled: false };
   sync: SyncConfig;
+  /** Who may use the read-only comment commands. */
+  commands: { readAccess: "allowlist" | "disabled" };
+  team: TeamConfig;
   allowedUsers: string[];
   protectedPaths: string[];
 }
@@ -47,7 +57,7 @@ export type ConfigResult = { ok: true; config: BotConfig } | { ok: false; errors
 
 const MAX_BYTES = 64 * 1024;
 const FEATURES = ["ai", "write_commands", "codacy", "remediation"] as const;
-const TOP_LEVEL = new Set<string>(["version", "allowed_users", "protected_paths", "sync", ...FEATURES]);
+const TOP_LEVEL = new Set<string>(["version", "allowed_users", "protected_paths", "sync", "commands", "team", ...FEATURES]);
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const BOT_LOGIN = /^[A-Za-z0-9-]{1,39}\[bot\]$/;
 const PATTERN = /^[A-Za-z0-9._*/-]{1,200}$/;
@@ -128,6 +138,49 @@ function parseSync(value: unknown, errors: string[]): SyncConfig {
   return sync;
 }
 
+const LABEL = /^[A-Za-z0-9 ._:/-]{1,50}$/;
+const DEFAULT_PRIORITIES = ["P0", "P1", "P2", "P3"];
+
+function mapping(value: unknown, name: string, keys: readonly string[], errors: string[]): Record<string, unknown> {
+  if (value === undefined) return {};
+  if (!isMapping(value)) {
+    errors.push(`${name} must be a mapping`);
+    return {};
+  }
+  for (const key of Object.keys(value)) {
+    if (!keys.includes(key)) errors.push(`unknown key: ${name}.${key}`);
+  }
+  return value;
+}
+
+function parseCommands(value: unknown, errors: string[]): BotConfig["commands"] {
+  const access = mapping(value, "commands", ["read_access"], errors)["read_access"] ?? "allowlist";
+  if (access !== "allowlist" && access !== "disabled") errors.push("commands.read_access must be allowlist or disabled");
+  return { readAccess: access === "allowlist" ? "allowlist" : "disabled" };
+}
+
+function parseTeam(value: unknown, errors: string[]): TeamConfig {
+  const raw = mapping(value, "team", ["priority_labels", "areas", "stale_days"], errors);
+  const labels =
+    raw["priority_labels"] === undefined
+      ? DEFAULT_PRIORITIES
+      : stringList(raw["priority_labels"], "team.priority_labels", (l) => LABEL.test(l), errors);
+  const areas = raw["areas"] ?? {};
+  if (!isMapping(areas)) errors.push("team.areas must be a mapping");
+  const staleDays = raw["stale_days"] ?? 30;
+  if (typeof staleDays !== "number" || !Number.isInteger(staleDays) || staleDays < 1 || staleDays > 365) {
+    errors.push("team.stale_days must be a whole number from 1 to 365");
+  }
+  return {
+    priorityLabels: labels,
+    areas: Object.entries(isMapping(areas) ? areas : {}).map(([prefix, logins]) => {
+      if (!validPattern(prefix)) errors.push("team.areas has an invalid path");
+      return { prefix, logins: stringList(logins, "team.areas", (u) => LOGIN.test(u), errors) };
+    }),
+    staleDays: Number(staleDays),
+  };
+}
+
 export function parseConfig(text: string): ConfigResult {
   let raw: unknown;
   try {
@@ -168,6 +221,8 @@ export function parseConfig(text: string): ConfigResult {
   const allowedUsers = stringList(raw["allowed_users"], "allowed_users", (u) => LOGIN.test(u), errors);
   const extraPaths = stringList(raw["protected_paths"], "protected_paths", validPattern, errors);
   const sync = parseSync(raw["sync"], errors);
+  const commands = parseCommands(raw["commands"], errors);
+  const team = parseTeam(raw["team"], errors);
   if (errors.length > 0) return { ok: false, errors };
 
   return {
@@ -179,6 +234,8 @@ export function parseConfig(text: string): ConfigResult {
       codacy: { enabled: isMapping(raw["codacy"]) && raw["codacy"]["enabled"] === true },
       remediation: { enabled: false },
       sync,
+      commands,
+      team,
       allowedUsers,
       protectedPaths: [...new Set([...BASELINE_PROTECTED_PATHS, ...extraPaths])],
     },

@@ -24,6 +24,9 @@ they change something a user, an operator or a reviewer would notice
   workflow artifacts; nothing is posted or re-run.
 - RINAVI Bot local reports that gather existing security alerts, describe
   Dependabot PRs and audit documentation; compliance differences are only flagged.
+- RINAVI Bot read-only `/rinavi` commands for listed maintainers, next-task and
+  triage suggestions, and scheduled daily and weekly reports; no comment is
+  posted and nothing is written.
 
 ### Privacy and safety
 

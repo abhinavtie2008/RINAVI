@@ -56,7 +56,19 @@ export interface RepositoryRelation {
   evidence: EvidenceReference[];
 }
 
-export type CommandName = "status" | "help" | "pr-summary" | "pr-dependencies" | "ci-diagnose";
+export type CommandName =
+  | "help"
+  | "status"
+  | "next-task"
+  | "explain"
+  | "issue-triage"
+  | "security-report"
+  | "codacy-sync"
+  | "docs-audit"
+  | "weekly-report"
+  | "pr-summary"
+  | "pr-dependencies"
+  | "ci-diagnose";
 
 export interface BotCommand {
   name: CommandName;

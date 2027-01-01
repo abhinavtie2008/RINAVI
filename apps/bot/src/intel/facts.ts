@@ -20,7 +20,8 @@ export interface Section {
 }
 export interface Report {
   schemaVersion: 1;
-  kind: "pr-summary" | "pr-dependencies" | "ci-diagnosis" | "security" | "dependency-update" | "docs-audit";
+  kind: "pr-summary" | "pr-dependencies" | "ci-diagnosis" | "security" | "dependency-update" | "docs-audit" |
+    "help" | "status" | "next-tasks" | "issue-triage" | "explain" | "team-report";
   repository: string;
   subject: string;
   baseSha: string | null;
@@ -60,6 +61,13 @@ export function capped<T>(facts: T[], note?: string): { facts: T[]; note?: strin
   const cut = facts.length - LIST_LIMIT;
   const text = [cut > 0 ? `${cut} more not shown.` : "", note ?? ""].filter(Boolean).join(" ");
   return { facts: facts.slice(0, LIST_LIMIT), ...(text ? { note: text } : {}) };
+}
+
+/** A cut list with nothing in it is unknown, not empty. */
+export function listed(facts: Fact[], cut: boolean) {
+  const note = cut ? "The list was cut, so this is incomplete." : undefined;
+  const result = capped(facts, note);
+  return cut && facts.length === 0 ? { ...result, status: "unknown" as const } : result;
 }
 
 /** Builds a section from a read. A failed read is unknown, never empty. */

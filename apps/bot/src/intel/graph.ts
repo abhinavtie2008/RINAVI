@@ -22,7 +22,7 @@ export interface Graph {
 
 const MAX_FILE = 512 * 1024;
 const MAX_LINE = 1000;
-const WANTED = /\.(ts|tsx|js|mjs|py|md|ya?ml)$/;
+export const WANTED = /\.(ts|tsx|js|mjs|py|md|ya?ml)$/;
 
 const plain = (path: string): boolean => path.split("/").every((s) => s !== "" && s !== "." && s !== "..");
 

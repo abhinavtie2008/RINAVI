@@ -33,6 +33,18 @@ remediation:
 # Nobody may command the Bot until a login is listed here.
 allowed_users: []
 
+# Who may use the read-only comment commands: allowlist (the logins above) or
+# disabled. No comment command writes anything.
+commands:
+  read_access: allowlist
+
+# How next-task and issue-triage order work. Suggestions only.
+team:
+  priority_labels: [P0, P1, P2, P3]
+  # Path prefix to logins, added to CODEOWNERS when naming owners.
+  areas: {}
+  stale_days: 30
+
 # Added to the built-in list, which this file cannot shrink.
 protected_paths:
   - ".github/**"

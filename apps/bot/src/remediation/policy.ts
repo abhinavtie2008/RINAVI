@@ -3,7 +3,7 @@ import type { RemediationProposal } from "../domain/models.ts";
 
 // Matched without a RegExp: a config pattern cannot cause backtracking, and no
 // character in a path is special. Work is pattern length times path length.
-function matchesGlob(pattern: string, path: string): boolean {
+export function matchesGlob(pattern: string, path: string): boolean {
   const parts = pattern.toLowerCase().match(/\*\*\/|\*\*|\*|[^*]/g) ?? [];
   const text = path.toLowerCase();
   let reach = new Set([0]);

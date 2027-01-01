@@ -42,7 +42,7 @@ const NUMBER = /^[1-9][0-9]{0,9}$/;
 
 export const isSignalCommand = (name: string | undefined): boolean => COMMANDS.includes(name ?? "");
 
-function workflowTexts(checkout: string): string[] {
+export function workflowTexts(checkout: string): string[] {
   const dir = join(checkout, ".github", "workflows");
   try {
     // The Bot's own workflows do not count as a scanner being set up.
@@ -55,7 +55,7 @@ function workflowTexts(checkout: string): string[] {
 }
 
 /** The commit the checkout is on, read from .git without running git. */
-function headOf(checkout: string): string | null {
+export function headOf(checkout: string): string | null {
   try {
     const git = join(checkout, ".git");
     const head = readFileSync(join(git, "HEAD"), "utf8").trim();

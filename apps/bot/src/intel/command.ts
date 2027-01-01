@@ -50,7 +50,7 @@ const build = (
   return diagnoseCi(reader, repository, target);
 };
 
-async function graphAt(reader: RepositoryReader, repository: string, sha: string, checkout: string) {
+export async function graphAt(reader: RepositoryReader, repository: string, sha: string, checkout: string) {
   const { files, excluded } = readVerifiedFiles(checkout, await reader.listTree(sha));
   return { graph: buildGraph(repository, sha, files), excluded };
 }
