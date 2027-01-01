@@ -20,7 +20,7 @@ export interface Section {
 }
 export interface Report {
   schemaVersion: 1;
-  kind: "pr-summary" | "pr-dependencies" | "ci-diagnosis";
+  kind: "pr-summary" | "pr-dependencies" | "ci-diagnosis" | "security" | "dependency-update" | "docs-audit";
   repository: string;
   subject: string;
   baseSha: string | null;
@@ -87,7 +87,9 @@ export function renderReport(report: Report): string {
     if (s.status === "unknown") lines.push(`Unknown${s.note ? ` (${s.note})` : ""}.`);
     else if (s.status === "none" && s.facts.length === 0) lines.push(s.note ? `None found. ${s.note}` : "None found.");
     for (const fact of s.facts) {
-      lines.push(`- ${fact.text} (${fact.evidence.map((e) => `[${e.label}](${e.url})`).join(", ")})`);
+      // Labels can hold file names, so nothing in them may be Markdown.
+      const links = fact.evidence.map((e) => `[${e.label.replace(/[^A-Za-z0-9 #._/:-]/g, "_")}](${e.url})`);
+      lines.push(`- ${fact.text} (${links.join(", ")})`);
     }
     if (s.status === "known" && s.note) lines.push("", s.note);
     lines.push("");

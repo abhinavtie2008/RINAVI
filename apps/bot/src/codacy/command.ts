@@ -15,7 +15,7 @@ import { createFixtureCodacyApi, FIXTURE_REQUEST } from "./fixture.ts";
 import { buildDryRunReport, renderMarkdown } from "./report.ts";
 import { createCodacySource } from "./source.ts";
 
-const TARGET: CodacyTarget = { provider: "gh", organization: "abhinavtie2008", repository: "RINAVI" };
+export const TARGET: CodacyTarget = { provider: "gh", organization: "abhinavtie2008", repository: "RINAVI" };
 const BRANCH = "main";
 
 export const CODACY_USAGE =

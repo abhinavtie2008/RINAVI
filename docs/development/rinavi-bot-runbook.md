@@ -163,6 +163,25 @@ checkout and leaves out files that differ from the named commit.
 An `unknown` section means the data could not be read, often a missing
 permission. Read the linked log before acting on a likely cause.
 
+## Security, dependency and docs reports
+
+From the repository root, with Node 24:
+
+```sh
+python3 scripts/check_doc_links.py > /tmp/links.txt
+npm --prefix apps/bot run bot -- docs-audit --link-report /tmp/links.txt
+npm --prefix apps/bot run bot -- dependency-report 284
+npm --prefix apps/bot run bot -- security-report
+```
+
+`docs-audit` works offline; commit and branch references then show as unknown.
+The other two need `GITHUB_TOKEN` with read access. `security-report` also needs
+read access to code scanning and Dependabot alerts.
+
+**The security report can hold unfixed vulnerabilities.** This repository is
+public and `SECURITY.md` asks for them not to be disclosed publicly, so do not
+paste the report into an issue, PR or public log.
+
 ## If it refuses to run
 
 `config rejected:` lists what is wrong. Fix the file; do not work around the

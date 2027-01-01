@@ -22,6 +22,8 @@ they change something a user, an operator or a reviewer would notice
   App that is not registered.
 - RINAVI Bot read-only PR summary, dependency and CI diagnosis reports, kept as
   workflow artifacts; nothing is posted or re-run.
+- RINAVI Bot local reports that gather existing security alerts, describe
+  Dependabot PRs and audit documentation; compliance differences are only flagged.
 
 ### Privacy and safety
 

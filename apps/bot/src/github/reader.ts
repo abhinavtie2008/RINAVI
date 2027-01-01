@@ -20,6 +20,7 @@ export interface PullRequest {
   body: string;
   state: string;
   draft: boolean;
+  author?: string;
   baseRef: string;
   baseSha: string;
   headRef: string;
@@ -87,6 +88,54 @@ export interface RepositoryReader {
   listTree(sha: string): Promise<Array<{ path: string; sha: string }>>;
 }
 
+export interface CodeAlert {
+  number: number;
+  state: string;
+  tool: string;
+  ruleId: string;
+  severity: string;
+  securitySeverity: string;
+  title: string;
+  path: string;
+  line: number | null;
+  url: string;
+  createdAt: string | null;
+  help: string;
+}
+export interface DependencyAlert {
+  number: number;
+  state: string;
+  severity: string;
+  summary: string;
+  ghsaId: string;
+  package: string;
+  ecosystem: string;
+  manifest: string;
+  patched: string | null;
+  url: string;
+  createdAt: string | null;
+}
+export interface Analysis {
+  tool: string;
+  category: string;
+  commitSha: string;
+  error: string;
+}
+/** A list that says whether it is the whole list. */
+export interface Listed<T> {
+  items: T[];
+  truncated: boolean;
+}
+
+/** What the security and documentation audits read. All GET. */
+export interface AuditReader {
+  listAnalyses(branch: string): Promise<Listed<Analysis>>;
+  listCodeAlerts(branch: string): Promise<Listed<CodeAlert>>;
+  listDependabotAlerts(): Promise<Listed<DependencyAlert>>;
+  listBranches(): Promise<Array<{ name: string; sha: string }>>;
+  commitExists(ref: string): Promise<boolean>;
+}
+
 export interface ReaderOptions {
   token: string;
   repository: string;
@@ -120,7 +169,7 @@ const kindOf = (status: number, remaining: string | null): ReadErrorKind => {
   return status === 401 || status === 403 ? "forbidden" : "failed";
 };
 
-export function createRepositoryReader(options: ReaderOptions): RepositoryReader {
+export function createRepositoryReader(options: ReaderOptions): RepositoryReader & AuditReader {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const [owner = "", repo = ""] = options.repository.split("/");
   const root = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
@@ -175,6 +224,7 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
       body: str(p["body"]),
       state: str(p["state"]),
       draft: p["draft"] === true,
+      author: str(obj(p["user"])["login"]),
       baseRef: str(base["ref"]),
       baseSha: str(base["sha"]),
       headRef: str(head["ref"]),
@@ -192,6 +242,28 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
     headSha: str(r["head_sha"]),
     url: str(r["html_url"]),
   });
+
+  /** Follows `Link: rel="next"`, which the alert endpoints page with. */
+  async function linked<T>(path: string, query: Record<string, string>, map: (v: Json) => T): Promise<Listed<T>> {
+    const items: T[] = [];
+    let url: string | null = `${API}${root}${path}?${new URLSearchParams({ ...query, per_page: String(PER_PAGE) })}`;
+    for (let page = 1; url !== null; page += 1) {
+      const response: Response = await send(url, { headers, redirect: "error" });
+      if (!response.ok) throw new ReadError(kindOf(response.status, response.headers.get("x-ratelimit-remaining")));
+      let data: unknown;
+      try {
+        data = await response.json();
+      } catch {
+        throw new ReadError("failed");
+      }
+      items.push(...arr(data).map((item) => map(obj(item))));
+      const next: string | null = /<([^>]+)>;\s*rel="next"/.exec(response.headers.get("link") ?? "")?.[1] ?? null;
+      // The token only goes to the API, and a cut list says so.
+      if (next !== null && (!next.startsWith(`${API}/`) || page >= MAX_PAGES)) return { items, truncated: true };
+      url = next;
+    }
+    return { items, truncated: false };
+  }
 
   async function readLog(response: Response): Promise<JobLog> {
     // Keeps the end of the log, where failures are reported.
@@ -331,6 +403,59 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
       const data = obj(await get(`/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`, { per_page: "1" }));
       if (typeof data["behind_by"] !== "number" || typeof data["ahead_by"] !== "number") throw new ReadError("failed");
       return { behindBy: data["behind_by"], aheadBy: data["ahead_by"] };
+    },
+    listAnalyses: (branch) =>
+      // Newest first: one page holds the latest run of each tool.
+      linked("/code-scanning/analyses", { ref: `refs/heads/${branch}` }, (a) => ({
+        tool: str(obj(a["tool"])["name"]),
+        category: str(a["category"]),
+        commitSha: str(a["commit_sha"]),
+        error: str(a["error"]),
+      })),
+    listCodeAlerts: (branch) =>
+      linked("/code-scanning/alerts", { ref: `refs/heads/${branch}`, state: "open" }, (a) => {
+        const rule = obj(a["rule"]);
+        const location = obj(obj(a["most_recent_instance"])["location"]);
+        return {
+          number: Number(a["number"]),
+          state: str(a["state"]),
+          tool: str(obj(a["tool"])["name"]),
+          ruleId: str(rule["id"]),
+          severity: str(rule["severity"]),
+          securitySeverity: str(rule["security_severity_level"]),
+          title: str(rule["description"]),
+          path: str(location["path"]),
+          line: typeof location["start_line"] === "number" ? location["start_line"] : null,
+          url: str(a["html_url"]),
+          createdAt: orNull(a["created_at"]),
+          help: str(rule["help_uri"]),
+        };
+      }),
+    listDependabotAlerts: () =>
+      linked("/dependabot/alerts", { state: "open" }, (a) => {
+        const advisory = obj(a["security_advisory"]);
+        const dependency = obj(a["dependency"]);
+        const vulnerability = obj(a["security_vulnerability"]);
+        return {
+          number: Number(a["number"]),
+          state: str(a["state"]),
+          severity: str(advisory["severity"]),
+          summary: str(advisory["summary"]),
+          ghsaId: str(advisory["ghsa_id"]),
+          package: str(obj(dependency["package"])["name"]),
+          ecosystem: str(obj(dependency["package"])["ecosystem"]),
+          manifest: str(dependency["manifest_path"]),
+          patched: orNull(obj(vulnerability["first_patched_version"])["identifier"]),
+          url: str(a["html_url"]),
+          createdAt: orNull(a["created_at"]),
+        };
+      }),
+    listBranches: () => pages("/branches", (b) => ({ name: str(b["name"]), sha: str(obj(b["commit"])["sha"]) })),
+    async commitExists(ref) {
+      const response = await send(`${API}${root}/commits/${encodeURIComponent(ref)}`, { headers, redirect: "error" });
+      if (response.ok) return true;
+      if (response.status === 404 || response.status === 422) return false;
+      throw new ReadError(kindOf(response.status, response.headers.get("x-ratelimit-remaining")));
     },
     async listTree(sha) {
       const data = obj(await get(`/git/trees/${encodeURIComponent(sha)}`, { recursive: "1" }));

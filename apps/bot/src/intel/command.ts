@@ -1,6 +1,5 @@
 // The read-only commands: `pr-summary`, `pr-dependencies`, `ci-diagnose` and
 // `graph`. None of them writes to GitHub.
-import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAuditLogger } from "../audit/audit.ts";
 import type { Env } from "../audit/redact.ts";
@@ -14,6 +13,7 @@ import { buildDependencies } from "./dependencies.ts";
 import { diagnoseCi } from "./diagnosis.ts";
 import { renderReport, type Report } from "./facts.ts";
 import { buildGraph, type Graph, readVerifiedFiles } from "./graph.ts";
+import { safeOutDir, writeReports } from "./out.ts";
 import { buildPrSummary } from "./summary.ts";
 
 export const INTEL_COMMANDS = ["pr-summary", "pr-dependencies", "ci-diagnose"] as const;
@@ -90,8 +90,9 @@ export async function runIntel(argv: readonly string[], deps: IntelDeps): Promis
   if (!token) return { code: 2, stdout: "", stderr: "GITHUB_TOKEN is not set\n" };
   if (!REPOSITORY.test(repository)) return { code: 2, stdout: "", stderr: "GITHUB_REPOSITORY is not owner/name\n" };
   const reader = (deps.reader ?? createRepositoryReader)({ token, repository });
-  const out = options.get("--out") ?? "bot-report";
   const checkout = deps.checkout ?? process.cwd();
+  const out = options.get("--out") ?? join(checkout, "apps", "bot", "bot-report");
+  if (!safeOutDir(out, checkout)) return { code: 2, stdout: "", stderr: "--out is inside the repository\n" };
 
   try {
     let json: unknown;
@@ -112,9 +113,7 @@ export async function runIntel(argv: readonly string[], deps: IntelDeps): Promis
       json = report;
       markdown = renderReport(report);
     }
-    mkdirSync(out, { recursive: true });
-    writeFileSync(join(out, "report.json"), `${JSON.stringify(json, null, 2)}\n`);
-    writeFileSync(join(out, "report.md"), markdown);
+    writeReports(out, { "report.json": `${JSON.stringify(json, null, 2)}\n`, "report.md": markdown });
     let stderr = "";
     createAuditLogger((line) => (stderr += `${line}\n`), { env })({
       action: `${name}.read`,

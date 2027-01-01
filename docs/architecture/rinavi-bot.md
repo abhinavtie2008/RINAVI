@@ -1,7 +1,7 @@
 # RINAVI Bot architecture
 
-Status: **foundation, Codacy dry run, owner-gated issue sync and read-only PR
-and CI analysis** (phases 0.1 to 0.3). Codacy reads and issue writes are
+Status: **foundation, Codacy dry run, owner-gated issue sync, read-only PR
+and CI analysis and security and docs reports** (phases 0.1 to 0.4). Codacy reads and issue writes are
 switched off, no GitHub App is registered and the Bot has written nothing to
 issues or pull requests. It never writes to Codacy. Everything marked *planned*
 below does not exist.
@@ -24,6 +24,7 @@ that citizens use.
 | `config` | The strict config loader |
 | `github` | Read-only repository reader, the gated issue writer and a mock |
 | `intel` | PR summary, dependencies, CI diagnosis and the file graph |
+| `signals` | Security alert view, Dependabot PR report and documentation audits |
 | `findings` | CI states, priority, fingerprint, report and fixture |
 | `evidence` | Links pinned to a full commit SHA |
 | `audit` | Redaction and the audit logger |
@@ -170,6 +171,52 @@ never replace the facts.
 base commit's code, no secrets and a read-only token. *RINAVI Bot CI diagnosis*
 runs after a `CI` run that did not succeed, from the default branch, so it
 starts only once it is on `main`.
+
+## Security, dependency and documentation reports
+
+The Bot is an **aggregator, not a scanner**. It adds no scan and replaces none;
+it changes no alert, dependency setting or security control.
+
+| Tool on `main` | State when written | What the Bot reads |
+| --- | --- | --- |
+| CodeQL | Runs as GitHub checks, with no workflow file here | Code scanning alerts and analyses |
+| Dependabot version updates | `.github/dependabot.yml` | Its pull requests |
+| Dependabot alerts | Not verified | Open alerts |
+| Codacy | Runs as a GitHub check | Issues, only if `codacy.enabled` and a token are set |
+| Dependency review, `pip-audit`, `npm audit` | CI steps | Only their check results, in a PR's checks |
+| Scorecard | Not configured (a workflow is proposed in PR #294) | Code scanning, once it uploads there |
+| zizmor | Not configured | Code scanning, once it uploads there |
+| Secret scanning | Not verified | Nothing, on purpose |
+
+The alert reads follow GitHub's documented response shapes and are tested with
+fixtures only; they have **not been run against this repository**.
+
+**`security-report`** groups alerts as critical, high, medium, low or unknown.
+Each keeps its source severity and state, an ID such as `codeql:12`, its age and
+its links. The grouping is for reading only: a code scanning rule with no
+security severity sorts `error` as high, `warning` as medium and `note` as low.
+Each scanner is listed as reported, partial, stale, not run, not configured, not
+read or unknown. While any is not reported, an empty group says **unknown**, and
+no report calls the repository secure or clean.
+
+**`dependency-report <pr>`** reads a Dependabot PR: ecosystem, group, packages
+with current and target versions, open alerts for those packages (matched by
+name, not version), advisory IDs its text mentions, and checks.
+
+**`docs-audit`** reports broken links (from `scripts/check_doc_links.py`),
+commit and branch references that no longer resolve, named paths that are
+missing, ADR number clashes, and for `--pr` a code change with no changelog or
+test file. Every finding is for a person to judge.
+
+**Compliance checks only flag.** They compare a few retention periods across
+`docs/compliance` and `docs/operations`, and unticked checklist items against
+"item N is signed off". They cite both lines and recommend owner review. They do
+not read legal meaning, and finding nothing is not proof of agreement. The Bot
+edits no document and changes no gate, and refuses to write a report anywhere in
+the repository except `apps/bot/bot-report/`.
+
+These commands run locally. There is no workflow for them: the alert reads would
+need new permissions, and this repository is public.
 
 ## GitHub App permission plan
 
