@@ -118,21 +118,23 @@ async function docsAudit(ctx: TeamContext): Promise<string> {
   return renderReport(report);
 }
 
-const HANDLERS: Partial<Record<CommandName, (ctx: TeamContext, args: string[]) => Promise<string>>> = {
-  help: async () => HELP,
-  status,
-  "next-task": async (ctx) => renderReport(await buildNextTasks(ctx)),
-  explain: (ctx, args) => explain(ctx, args[0]!),
-  "issue-triage": async (ctx) => renderReport(await buildTriage(ctx)),
-  "security-report": securityReport,
-  "codacy-sync": codacyDryRun,
-  "docs-audit": docsAudit,
-  "weekly-report": async (ctx) => renderReport(await buildTeamReport("weekly", ctx)),
-};
+type Handler = (ctx: TeamContext, args: string[]) => Promise<string>;
+
+const HANDLERS: ReadonlyMap<CommandName, Handler> = new Map<CommandName, Handler>([
+  ["help", async () => HELP],
+  ["status", status],
+  ["next-task", async (ctx) => renderReport(await buildNextTasks(ctx))],
+  ["explain", (ctx, args) => explain(ctx, args[0]!)],
+  ["issue-triage", async (ctx) => renderReport(await buildTriage(ctx))],
+  ["security-report", securityReport],
+  ["codacy-sync", codacyDryRun],
+  ["docs-audit", docsAudit],
+  ["weekly-report", async (ctx) => renderReport(await buildTeamReport("weekly", ctx))],
+]);
 
 /** The command has already been authorised. */
 export async function answer(command: BotCommand, ctx: TeamContext): Promise<string> {
-  const handler = HANDLERS[command.name];
+  const handler = HANDLERS.get(command.name);
   if (handler) return handler(ctx, command.args);
   // pr-summary, pr-dependencies and ci-diagnose.
   const result = await handleCommand(command, { ok: true, config: ctx.config }, ctx);
