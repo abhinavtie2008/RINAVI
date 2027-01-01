@@ -111,7 +111,7 @@ test("the checkout's commit is read from loose or packed refs", async () => {
   for (const files of [loose, packed]) {
     const result = await runCli(["docs-audit", "--out", out], CONFIG, { env: {}, checkout: repo(files) });
     assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stdout, new RegExp(HEAD));
+    assert.ok(result.stdout.includes(HEAD));
   }
 });
 

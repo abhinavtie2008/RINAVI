@@ -73,8 +73,10 @@ test("alerts are grouped by severity with source severity, state, age, link and 
   assert.match(text(report, "medium"), /codeql:2\b.*source severity: `warning`/s);
   assert.match(text(report, "critical"), /dependabot:5\b.*first seen 10 days ago/s);
   const evidence = section(report, "critical").facts[0]!.evidence.map((e) => e.url);
-  assert.ok(evidence.includes(`https://github.com/${REPO}/security/dependabot/5`));
-  assert.ok(evidence.includes("https://github.com/advisories/GHSA-aaaa-bbbb-cccc"));
+  assert.deepEqual(evidence, [
+    `https://github.com/${REPO}/security/dependabot/5`,
+    "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+  ]);
 });
 
 test("an alert listed twice appears once, and differing severities are both kept", async () => {

@@ -96,21 +96,58 @@ async function codacySignal(config: BotConfig, deps: SignalDeps, reader: AuditRe
   }
 }
 
-export async function runSignals(argv: readonly string[], config: BotConfig, deps: SignalDeps): Promise<CliResult> {
+interface Args {
+  target: string | undefined;
+  options: Map<string, string>;
+}
+
+/** Null for anything but the documented arguments. */
+function parseArgs(argv: readonly string[]): Args | null {
   const [name, ...rest] = argv;
-  const usage = { code: 1, stdout: "", stderr: SIGNAL_USAGE };
   const target = name === "dependency-report" ? rest.shift() : undefined;
-  if (name === "dependency-report" && !NUMBER.test(target ?? "")) return usage;
+  if (name === "dependency-report" && !NUMBER.test(target ?? "")) return null;
   const flags = name === "docs-audit" ? ["--out", "--link-report", "--pr", "--commit"] : ["--out"];
   const options = new Map<string, string>();
   for (let i = 0; i < rest.length; i += 2) {
     const [flag = "", value] = [rest[i], rest[i + 1]];
-    if (!flags.includes(flag) || value === undefined || options.has(flag)) return usage;
+    if (!flags.includes(flag) || value === undefined || options.has(flag)) return null;
     options.set(flag, value);
   }
   const pr = options.get("--pr");
-  const given = options.get("--commit");
-  if ((pr !== undefined && !NUMBER.test(pr)) || (given !== undefined && !isCommitSha(given))) return usage;
+  const commit = options.get("--commit");
+  if ((pr !== undefined && !NUMBER.test(pr)) || (commit !== undefined && !isCommitSha(commit))) return null;
+  return { target, options };
+}
+
+async function docsReport(
+  options: Args["options"],
+  checkout: string,
+  repository: string,
+  reader: (RepositoryReader & AuditReader) | undefined,
+): Promise<Report | null> {
+  const commitSha = options.get("--commit") ?? headOf(checkout);
+  if (!commitSha) return null;
+  const file = options.get("--link-report");
+  const pr = options.get("--pr");
+  const linkReport =
+    file !== undefined && statSync(file, { throwIfNoEntry: false })?.isFile() ? readFileSync(file, "utf8") : undefined;
+  return auditDocs({
+    root: checkout,
+    docs: readDocs(checkout),
+    repository,
+    commitSha,
+    ...(linkReport === undefined ? {} : { linkReport }),
+    ...(reader ? { reader } : {}),
+    ...(reader && pr ? { pull: { reader, number: Number(pr) } } : {}),
+  });
+}
+
+export async function runSignals(argv: readonly string[], config: BotConfig, deps: SignalDeps): Promise<CliResult> {
+  const name = argv[0];
+  const args = parseArgs(argv);
+  if (args === null) return { code: 1, stdout: "", stderr: SIGNAL_USAGE };
+  const { target, options } = args;
+  const pr = options.get("--pr");
 
   const env = deps.env ?? {};
   const token = env["GITHUB_TOKEN"];
@@ -140,20 +177,9 @@ export async function runSignals(argv: readonly string[], config: BotConfig, dep
     } else if (name === "dependency-report") {
       report = await buildDependencyReport(reader!, reader!, repository, Number(target));
     } else {
-      const commitSha = given ?? headOf(checkout);
-      if (!commitSha) return refuse("the checkout's commit is unknown: pass --commit");
-      const file = options.get("--link-report");
-      let linkReport: string | undefined;
-      if (file !== undefined && statSync(file, { throwIfNoEntry: false })?.isFile()) linkReport = readFileSync(file, "utf8");
-      report = await auditDocs({
-        root: checkout,
-        docs: readDocs(checkout),
-        repository,
-        commitSha,
-        ...(linkReport === undefined ? {} : { linkReport }),
-        ...(reader ? { reader } : {}),
-        ...(reader && pr ? { pull: { reader, number: Number(pr) } } : {}),
-      });
+      const audit = await docsReport(options, checkout, repository, reader);
+      if (audit === null) return refuse("the checkout's commit is unknown: pass --commit");
+      report = audit;
     }
     const markdown = renderReport(report);
     writeReports(out, { "report.json": `${JSON.stringify(report, null, 2)}\n`, "report.md": markdown });
