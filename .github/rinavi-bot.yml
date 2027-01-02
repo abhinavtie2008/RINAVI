@@ -22,13 +22,19 @@ sync:
   # What to do with an issue whose finding is gone: comment, or close.
   resolution: comment
 
-# None of these are built yet, so only false is accepted.
+# AI is not built, so only false is accepted.
 ai:
   enabled: false
+
+# Draft PRs that repair a narrow kind of fault. Off. To use it the owner must set
+# both flags to true, list a category and owners, and set sync.bot_login.
+# The one category so far is docs-broken-links.
 write_commands:
   enabled: false
 remediation:
   enabled: false
+  categories: []
+  owners: []
 
 # Nobody may command the Bot until a login is listed here.
 allowed_users: []

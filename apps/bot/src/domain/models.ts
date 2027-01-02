@@ -68,7 +68,8 @@ export type CommandName =
   | "weekly-report"
   | "pr-summary"
   | "pr-dependencies"
-  | "ci-diagnose";
+  | "ci-diagnose"
+  | "fix";
 
 export interface BotCommand {
   name: CommandName;
@@ -86,9 +87,3 @@ export interface AuditRecord {
   details: Record<string, AuditDetail>;
 }
 
-export interface RemediationProposal {
-  findingFingerprint: string;
-  summary: string;
-  paths: string[];
-  requiresHumanApproval: true;
-}

@@ -84,7 +84,7 @@ const str = (value: unknown): string => (typeof value === "string" ? value : "")
 const PER_PAGE = 100;
 const MAX_PAGES = 100;
 
-function classify(error: unknown): SinkError {
+export function classify(error: unknown): SinkError {
   const { status, message, response } = obj(error);
   const headers = obj(obj(response)["headers"]);
   const retryAfter = Number(headers["retry-after"]);

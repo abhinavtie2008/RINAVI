@@ -2,6 +2,7 @@
 // and a rejection carries no config, so a caller cannot act on a half-read one.
 import { readFileSync, statSync } from "node:fs";
 import { parseDocument } from "yaml";
+import { CATEGORIES } from "../remediation/policy.ts";
 
 export const BASELINE_PROTECTED_PATHS: readonly string[] = [
   ".github/**",
@@ -16,6 +17,13 @@ export const BASELINE_PROTECTED_PATHS: readonly string[] = [
   "LICENSE",
   "NOTICE",
   "**/.env*",
+  // Authentication, consent, personal data and security code, wherever it is.
+  ...[
+    "auth", "consent", "identity", "vault", "document", "profile", "personal",
+    "encrypt", "redact", "retention", "audit", "session", "wipe", "delet", "account", "invite", "restricted",
+  ].flatMap((word) => [`**/*${word}*`, `**/*${word}*/**`]),
+  // The web API client sends the credentials.
+  "apps/web/src/lib/api*",
 ];
 
 export interface SyncConfig {
@@ -41,10 +49,10 @@ export interface TeamConfig {
 export interface BotConfig {
   version: 1;
   ai: { enabled: false };
-  writeCommands: { enabled: false };
+  writeCommands: { enabled: boolean };
   /** Allows live, read-only Codacy requests. */
   codacy: { enabled: boolean };
-  remediation: { enabled: false };
+  remediation: { enabled: boolean; categories: string[]; owners: string[] };
   sync: SyncConfig;
   /** Who may use the read-only comment commands. */
   commands: { readAccess: "allowlist" | "disabled" };
@@ -181,6 +189,21 @@ function parseTeam(value: unknown, errors: string[]): TeamConfig {
   };
 }
 
+function parseRemediation(raw: Record<string, unknown>, botLogin: string, errors: string[]): BotConfig["remediation"] {
+  const section = isMapping(raw["remediation"]) ? raw["remediation"] : {};
+  const remediation = {
+    enabled: section["enabled"] === true,
+    categories: stringList(section["categories"], "remediation.categories", (c) => Object.hasOwn(CATEGORIES, c), errors),
+    owners: stringList(section["owners"], "remediation.owners", (u) => LOGIN.test(u), errors),
+  };
+  const writes = isMapping(raw["write_commands"]) && raw["write_commands"]["enabled"] === true;
+  if (writes !== remediation.enabled) errors.push("write_commands.enabled and remediation.enabled must match");
+  if (remediation.enabled && (!remediation.categories.length || !remediation.owners.length || botLogin === "")) {
+    errors.push("remediation.enabled needs categories, owners and sync.bot_login");
+  }
+  return remediation;
+}
+
 export function parseConfig(text: string): ConfigResult {
   let raw: unknown;
   try {
@@ -207,12 +230,13 @@ export function parseConfig(text: string): ConfigResult {
       errors.push(`${feature} must be a mapping`);
       continue;
     }
+    const keys = feature === "remediation" ? ["enabled", "categories", "owners"] : ["enabled"];
     for (const key of Object.keys(section)) {
-      if (key !== "enabled") errors.push(`unknown key: ${feature}.${key}`);
+      if (!keys.includes(key)) errors.push(`unknown key: ${feature}.${key}`);
     }
     const enabled = section["enabled"];
-    if (feature === "codacy") {
-      if (enabled !== undefined && typeof enabled !== "boolean") errors.push("codacy.enabled must be true or false");
+    if (feature !== "ai") {
+      if (enabled !== undefined && typeof enabled !== "boolean") errors.push(`${feature}.enabled must be true or false`);
     } else if (enabled !== undefined && enabled !== false) {
       errors.push(`${feature}.enabled must be false: it is not built yet`);
     }
@@ -223,6 +247,7 @@ export function parseConfig(text: string): ConfigResult {
   const sync = parseSync(raw["sync"], errors);
   const commands = parseCommands(raw["commands"], errors);
   const team = parseTeam(raw["team"], errors);
+  const remediation = parseRemediation(raw, sync.botLogin, errors);
   if (errors.length > 0) return { ok: false, errors };
 
   return {
@@ -230,9 +255,9 @@ export function parseConfig(text: string): ConfigResult {
     config: {
       version: 1,
       ai: { enabled: false },
-      writeCommands: { enabled: false },
+      writeCommands: { enabled: remediation.enabled },
       codacy: { enabled: isMapping(raw["codacy"]) && raw["codacy"]["enabled"] === true },
-      remediation: { enabled: false },
+      remediation,
       sync,
       commands,
       team,

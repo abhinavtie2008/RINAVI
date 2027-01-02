@@ -1,0 +1,88 @@
+# Opens a draft PR for a plan an owner has read. Manual, on main only, and off
+# until remediation.enabled is true and the App has been given the permissions.
+name: RINAVI Bot remediation
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Number of the source issue
+        required: true
+        type: string
+      plan_id:
+        description: Plan ID shown by /rinavi fix
+        required: true
+        type: string
+      override:
+        description: Open another PR although one is already open
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+# One at a time, so two runs cannot both find no PR.
+concurrency:
+  group: rinavi-bot-remediation
+  cancel-in-progress: false
+
+jobs:
+  open-draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The owner restricts this environment and keeps the App key in it.
+    environment: rinavi-bot-remediation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install
+        working-directory: apps/bot
+        run: npm ci --ignore-scripts
+      # Refuses a wrong actor, plan or duplicate before any App token exists.
+      - name: Check the request and write the patched files
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+          PLAN_ID: ${{ inputs.plan_id }}
+          OVERRIDE: ${{ inputs.override }}
+        run: |
+          args=(fix "$ISSUE" --check --plan-id "$PLAN_ID" --out "$RUNNER_TEMP/fix")
+          if [ "$OVERRIDE" = "true" ]; then args+=(--override); fi
+          npm --prefix apps/bot run --silent bot -- "${args[@]}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check links on a patched copy
+        run: |
+          mkdir "$RUNNER_TEMP/verify"
+          cp -R . "$RUNNER_TEMP/verify/"
+          cp -R "$RUNNER_TEMP/fix/patched/." "$RUNNER_TEMP/verify/"
+          python3 -I "$RUNNER_TEMP/verify/scripts/check_doc_links.py"
+      - name: Create a short-lived App token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RINAVI_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RINAVI_BOT_PRIVATE_KEY }}
+          # This repository only. Revoked when the job ends.
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open the draft PR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RINAVI_BOT_APP_TOKEN: ${{ steps.app.outputs.token }}
+          RINAVI_BOT_LOGIN: ${{ steps.app.outputs.app-slug }}[bot]
+          # This step runs only if the link check above passed.
+          RINAVI_CHECKS_PASSED: doc-links
+          ISSUE: ${{ inputs.issue }}
+          PLAN_ID: ${{ inputs.plan_id }}
+          OVERRIDE: ${{ inputs.override }}
+        run: |
+          args=(fix "$ISSUE" --apply --plan-id "$PLAN_ID")
+          if [ "$OVERRIDE" = "true" ]; then args+=(--override); fi
+          npm --prefix apps/bot run --silent bot -- "${args[@]}" >> "$GITHUB_STEP_SUMMARY"

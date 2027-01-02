@@ -5,6 +5,7 @@ import { runCodacySync } from "../codacy/command.ts";
 import type { BotCommand, CommandName } from "../domain/models.ts";
 import { checksSection } from "../intel/checks.ts";
 import { handleCommand } from "../intel/command.ts";
+import { buildFixPlan, describePlan } from "../remediation/plan.ts";
 import { link, renderReport, section } from "../intel/facts.ts";
 import { workflowTexts } from "../signals/command.ts";
 import { auditDocs, readDocs } from "../signals/docs.ts";
@@ -17,7 +18,7 @@ import { buildNextTasks, buildTriage } from "./tasks.ts";
 export const HELP = [
   "# RINAVI Bot commands",
   "",
-  "All commands only read. Put one on the first line of an issue or pull request comment.",
+  "Comment commands only read. Put one on the first line of an issue or pull request comment.",
   "",
   "- `/rinavi help`",
   "- `/rinavi status`",
@@ -28,6 +29,7 @@ export const HELP = [
   "- `/rinavi codacy-sync --dry-run`",
   "- `/rinavi docs-audit`",
   "- `/rinavi weekly-report`",
+  "- `/rinavi fix <issue-number>` (shows the plan; a PR is opened only by the manual workflow)",
   "- `/rinavi pr-summary <number>`, `/rinavi pr-dependencies <number>`, `/rinavi ci-diagnose <number>`",
   "",
 ].join("\n");
@@ -120,6 +122,9 @@ async function docsAudit(ctx: TeamContext): Promise<string> {
 
 type Handler = (ctx: TeamContext, args: string[]) => Promise<string>;
 
+/** Shows the plan only. Opening the PR is a separate, manual workflow. */
+const fix: Handler = async (ctx, args) => describePlan(await buildFixPlan(Number(args[0]), ctx));
+
 const HANDLERS: ReadonlyMap<CommandName, Handler> = new Map<CommandName, Handler>([
   ["help", async () => HELP],
   ["status", status],
@@ -129,6 +134,7 @@ const HANDLERS: ReadonlyMap<CommandName, Handler> = new Map<CommandName, Handler
   ["security-report", securityReport],
   ["codacy-sync", codacyDryRun],
   ["docs-audit", docsAudit],
+  ["fix", fix],
   ["weekly-report", async (ctx) => renderReport(await buildTeamReport("weekly", ctx))],
 ]);
 

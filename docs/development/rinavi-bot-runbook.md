@@ -35,8 +35,9 @@ The `bot` job is not one of the required checks on `main`.
 ## Change the config
 
 Edit [`.github/rinavi-bot.yml`](../../.github/rinavi-bot.yml) through a reviewed
-PR. Unknown keys and bad values reject the whole file. `ai`, `write_commands`
-and `remediation` accept only `false` until they are built. `codacy.enabled`
+PR. Unknown keys and bad values reject the whole file. `ai` accepts only `false`
+until it is built. `write_commands.enabled` must match `remediation.enabled`,
+which is `false`. `codacy.enabled`
 allows live, read-only Codacy requests and is `false`; `sync.enabled` allows
 issue writes and is `false`.
 
@@ -199,6 +200,38 @@ npm --prefix apps/bot run bot -- report weekly
 A local `report` without `--public`, and `ask '/rinavi security-report'`, read
 security alerts: treat the output like the security report above. Behind a proxy,
 set `NODE_USE_ENV_PROXY=1`.
+
+## Draft-PR fixes
+
+Nothing here is set up. It needs the `protect-main-review` ruleset active with
+the App **not** on its bypass list, because a Contents write token could
+otherwise merge.
+
+One-time setup, by the owner, in this order:
+
+1. Create the environment `rinavi-bot-remediation`, limit it to `main` and add a
+   required reviewer. Do this before adding the key.
+2. Approve Contents and Pull requests: write on the App.
+3. In that environment only, add the variable `RINAVI_BOT_CLIENT_ID` and the
+   secret `RINAVI_BOT_PRIVATE_KEY`.
+4. Create the label `rinavi-fix:doc-links`.
+5. In a reviewed PR set `write_commands.enabled` and `remediation.enabled` to
+   `true`, `remediation.categories` to `[docs-broken-links]`, and list logins in
+   both `remediation.owners` and `allowed_users`. Set `sync.bot_login` to the
+   App's login.
+
+To fix one issue: label an open issue that names the Markdown file, comment
+`/rinavi fix <number>`, read the plan and each new link target, then run the
+workflow from `main` with the issue number and plan ID.
+
+Limits:
+
+- The link check covers the whole repository, so an unrelated broken link on
+  `main` blocks the fix. Repair that one by hand first.
+- A failure after the branch is created can leave a `rinavi-bot/fix-…` branch
+  with no PR. Delete it by hand.
+- This workflow has never run. The environment, App token and GitHub re-run
+  behaviour are unverified.
 
 ## If it refuses to run
 

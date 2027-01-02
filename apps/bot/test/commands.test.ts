@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { authoriseCommand, parseCommand } from "../src/commands/commands.ts";
 import { parseConfig } from "../src/config/config.ts";
-import { isProtectedPath, evaluateProposal } from "../src/remediation/policy.ts";
+import { isProtectedPath } from "../src/remediation/policy.ts";
 
 const config = (users: string): ReturnType<typeof parseConfig> =>
   parseConfig(`version: 1\nallowed_users: ${users}\n`);
@@ -28,18 +28,6 @@ test("protected paths match case-insensitively and reject traversal", () => {
     assert.equal(isProtectedPath(path, patterns), true, path);
   }
   assert.equal(isProtectedPath("src/a.ts", patterns), false);
-});
-
-test("no remediation proposal is allowed in this phase", () => {
-  const result = config("[octo]");
-  assert.ok(result.ok);
-  const decision = evaluateProposal(
-    { findingFingerprint: "v1:x", summary: "s", paths: ["docs/compliance/a.md"], requiresHumanApproval: true },
-    result.config,
-  );
-  assert.equal(decision.allowed, false);
-  assert.match(decision.reasons.join(), /disabled/);
-  assert.match(decision.reasons.join(), /docs\/compliance\/a\.md/);
 });
 
 test("control characters cannot slip past a protected pattern", () => {

@@ -34,6 +34,7 @@ const GRAMMAR: ReadonlyMap<string, Argument> = new Map<CommandName, Argument>([
   ["pr-summary", number],
   ["pr-dependencies", number],
   ["ci-diagnose", number],
+  ["fix", number],
 ]);
 
 export function parseCommand(text: string, actor: string): BotCommand | null {
@@ -43,7 +44,7 @@ export function parseCommand(text: string, actor: string): BotCommand | null {
   return args === null ? null : { name: name as CommandName, actor, args };
 }
 
-/** Every command only reads. Who may ask is the configured policy. */
+/** A comment only ever reads, `fix` included. Who may ask is the configured policy. */
 export function authoriseCommand(command: BotCommand, config: ConfigResult): { allowed: boolean; reason: string } {
   if (!config.ok) return { allowed: false, reason: "config is invalid" };
   if (config.config.commands.readAccess === "disabled") return { allowed: false, reason: "commands are disabled" };

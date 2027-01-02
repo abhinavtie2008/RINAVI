@@ -30,7 +30,7 @@ that citizens use.
 | `audit` | Redaction and the audit logger |
 | `commands` | Command parsing and authorisation |
 | `ai` | A reasoning interface and a mock; off |
-| `remediation` | Protected paths; every proposal is refused |
+| `remediation` | Protected paths, the fix category registry, patch checks and the gated draft-PR flow |
 | `codacy` | Read-only Codacy client, finding source and dry-run report |
 | `sync` | Gate, plan and apply for Codacy issues |
 
@@ -228,9 +228,10 @@ reviewed change.
 | Now | none | Offline fixtures |
 | Issue sync (0.2B) | Issues: read and write; Metadata: read | The issue-sync job only |
 | Analysis with the App (planned) | adds Contents, Pull requests, Checks, Commit statuses, Actions: read | Reading. Today's workflows use the workflow token with these reads |
-| Phase 1.0 (planned) | adds Contents and Pull requests: write | Proposed fixes on a branch, as a draft PR |
+| Draft-PR fixes (1.0) | adds Contents and Pull requests: write | The remediation job only, after authorisation |
 
-**Contents and Pull requests write stay disabled until Phase 1.0.** The sync
+**Neither write permission is granted yet**, and `remediation.enabled` is
+`false`. The sync
 job's token is created at run time, limited to this repository, asks for
 Issues: write alone and is revoked when the job ends. The workflow's own token
 only reads. No personal access token is accepted.
@@ -239,23 +240,24 @@ Never requested: Administration, Secrets, Workflows, Environments, Deployments
 or organisation permissions. The App is installed on this repository only and
 is never added to a ruleset bypass list. A write permission for Contents or Pull
 requests can technically merge; the branch ruleset and the Bot having no merge
-operation are what prevent it, so Phase 1.0 needs that checked before it starts.
+operation are what prevent it. Check both before granting the App either one.
 
 ## Command authorisation
 
 Commands are `help`, `status`, `next-task`, `explain <number or path>`,
 `issue-triage`, `security-report`, `codacy-sync --dry-run`, `docs-audit`,
 `weekly-report`, `pr-summary <number>`, `pr-dependencies <number>` and
-`ci-diagnose <number or run id>`, each written `/rinavi …` alone on the first
+`ci-diagnose <number or run id>` and `fix <issue number>`, each written `/rinavi …` alone on the first
 line of a comment. The grammar is closed: anything else is refused without being
 repeated back, and comment text is never run or passed to a model.
 
 Parsing grants nothing. The actor must be listed in `allowed_users` (logins
 compare case-insensitively), `commands.read_access` must be `allowlist`, and an
 invalid config denies everyone. The list is empty, so every command is denied.
-The Bot asks GitHub nothing about who the actor is. Bots, the Bot itself and
-comments carrying its marker are ignored. No command writes anything: the only
-write path is still the owner-gated Codacy sync, which no comment can start.
+For these commands the Bot asks GitHub nothing about who the actor is. Bots, the Bot itself and
+comments carrying its marker are ignored. No comment command writes anything:
+`/rinavi fix` only shows a plan. The write paths are the owner-gated Codacy sync
+and the remediation workflow, and no comment can start either.
 
 `rinavi-bot-commands.yml` runs the default branch's code with read permissions
 only. The answer goes to the job summary; **no comment is posted**. An answered
@@ -297,6 +299,28 @@ A CI check is one of `success`, `failure`, `cancelled`, `skipped`, `blocked`,
 does not pass. GitHub's `neutral` is reported as `unknown`.
 
 Priority: critical `P0`, high `P1`, medium `P2`, low and info `P3`, unknown `P1`.
+
+## Draft-PR remediation
+
+Off by default. The registry in `apps/bot/src/remediation/policy.ts` holds one
+category, approved by the owner: `docs-broken-links`. It repairs a relative
+Markdown link only when exactly one file of the same name exists, uses no AI, and
+changes at most 3 files and 20 lines in `README.md` or `docs/`, outside
+compliance, operations, decision records, planning, evaluation and discovery.
+Adding a category needs code, review and a config change.
+
+1. `/rinavi fix <issue>` shows the category, finding, paths, evidence, required
+   checks and a plan ID. Nothing is written.
+2. An owner runs the `rinavi-bot-remediation` workflow from `main` with that ID.
+   It refuses an unlisted or bot actor, a re-run, a changed issue, file, policy
+   or `main` commit, and a second open PR for the same finding unless
+   overridden.
+3. The repository link check runs on a patched copy.
+4. Only then is a token minted, for this repository, with Contents and Pull
+   requests write. The Bot creates one `rinavi-bot/fix-…` branch and a **draft**
+   PR. It cannot mark it ready, review, merge, deploy or close the issue.
+
+Protected paths are checked in code before a plan and again before a write.
 
 ## Prohibited actions
 

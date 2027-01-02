@@ -86,7 +86,7 @@ export interface RepositoryReader {
   getJobLog(jobId: number): Promise<JobLog>;
   requiredChecks(branch: string): Promise<string[]>;
   compare(base: string, head: string): Promise<{ behindBy: number; aheadBy: number }>;
-  listTree(sha: string): Promise<Array<{ path: string; sha: string }>>;
+  listTree(sha: string): Promise<Array<{ path: string; sha: string; mode?: string }>>;
 }
 
 export interface CodeAlert {
@@ -148,6 +148,7 @@ export interface Issue {
   createdAt: string;
   updatedAt: string;
   closedAt: string | null;
+  isPullRequest?: boolean;
 }
 export interface ClosedPull {
   number: number;
@@ -198,6 +199,7 @@ const toIssue = (i: Json): Issue => ({
   createdAt: str(i["created_at"]),
   updatedAt: str(i["updated_at"]),
   closedAt: orNull(i["closed_at"]),
+  isPullRequest: i["pull_request"] !== undefined,
 });
 
 const API = "https://api.github.com";
@@ -604,7 +606,7 @@ export function createRepositoryReader(options: ReaderOptions): RepositoryReader
       return arr(data["tree"])
         .map(obj)
         .filter((e) => e["type"] === "blob")
-        .map((e) => ({ path: str(e["path"]), sha: str(e["sha"]) }));
+        .map((e) => ({ path: str(e["path"]), sha: str(e["sha"]), mode: str(e["mode"]) }));
     },
   };
 }

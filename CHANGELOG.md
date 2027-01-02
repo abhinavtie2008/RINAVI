@@ -27,6 +27,8 @@ they change something a user, an operator or a reviewer would notice
 - RINAVI Bot read-only `/rinavi` commands for listed maintainers, next-task and
   triage suggestions, and scheduled daily and weekly reports; no comment is
   posted and nothing is written.
+- RINAVI Bot owner-approved draft-PR repair of broken documentation links, off by
+  default; it cannot merge or mark a PR ready.
 
 ### Privacy and safety
 
