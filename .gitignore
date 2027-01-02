@@ -38,3 +38,6 @@ Thumbs.db
 .env.pilot
 infra/compose/.env.pilot
 infra/compose/secrets/
+apps/bot/dist/
+apps/bot/codacy-report/
+apps/bot/bot-report/

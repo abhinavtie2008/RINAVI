@@ -11,6 +11,25 @@ they change something a user, an operator or a reviewer would notice
 
 ## Unreleased
 
+### Tooling
+
+- RINAVI Bot foundation in `apps/bot`: strict fail-closed config, finding and
+  CI models, redacting audit logger, read-only mock adapter and an offline
+  fixture report. It has no live GitHub access and writes nothing.
+- `codacy-sync --dry-run` in RINAVI Bot reports default-branch Codacy findings
+  without importing them; live reads are off until switched on.
+- Owner-gated Codacy issue sync in RINAVI Bot, off by default; it needs a GitHub
+  App that is not registered.
+- RINAVI Bot read-only PR summary, dependency and CI diagnosis reports, kept as
+  workflow artifacts; nothing is posted or re-run.
+- RINAVI Bot local reports that gather existing security alerts, describe
+  Dependabot PRs and audit documentation; compliance differences are only flagged.
+- RINAVI Bot read-only `/rinavi` commands for listed maintainers, next-task and
+  triage suggestions, and scheduled daily and weekly reports; no comment is
+  posted and nothing is written.
+- RINAVI Bot owner-approved draft-PR repair of broken documentation links, off by
+  default; it cannot merge or mark a PR ready.
+
 ### Privacy and safety
 
 - New and refreshed drafts pre-fill from the profile only while profile storage

@@ -1,0 +1,41 @@
+# Read-only diagnosis of a CI run that did not succeed, kept as an artifact. It
+# posts nothing and re-runs nothing. workflow_run always uses the default
+# branch's copy of this file and of the Bot, never the triggering branch's.
+name: RINAVI Bot CI diagnosis
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+
+jobs:
+  diagnose:
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Diagnose
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          npm --prefix apps/bot ci --ignore-scripts
+          out="$RUNNER_TEMP/diagnosis"
+          npm --prefix apps/bot run --silent bot -- ci-diagnose "$RUN_ID" --out "$out"
+          cat "$out/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rinavi-ci-diagnosis
+          path: ${{ runner.temp }}/diagnosis
+          retention-days: 7

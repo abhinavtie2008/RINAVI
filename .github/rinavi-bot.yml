@@ -1,0 +1,60 @@
+# RINAVI Bot configuration. See docs/architecture/rinavi-bot.md.
+# Strict: an unknown key or a bad value rejects the whole file.
+version: 1
+
+# Live, read-only Codacy requests for the dry run. Off until the owner turns it on.
+codacy:
+  enabled: false
+
+# Creating and updating issues from an owner-approved dry run. Off.
+sync:
+  enabled: false
+  # The App's login, such as "name[bot]". Required before enabling.
+  bot_login: ""
+  # Logins allowed to start an apply. Required before enabling.
+  owners: []
+  batch_size: 25
+  large_import_threshold: 50
+  max_report_age_hours: 24
+  # The repository is public and SECURITY.md says not to open public issues for
+  # security findings, so Security findings are held back.
+  publish_security_findings: false
+  # What to do with an issue whose finding is gone: comment, or close.
+  resolution: comment
+
+# AI is not built, so only false is accepted.
+ai:
+  enabled: false
+
+# Draft PRs that repair a narrow kind of fault. Off. To use it the owner must set
+# both flags to true, list a category and owners, and set sync.bot_login.
+# The one category so far is docs-broken-links.
+write_commands:
+  enabled: false
+remediation:
+  enabled: false
+  categories: []
+  owners: []
+
+# Nobody may command the Bot until a login is listed here.
+allowed_users: []
+
+# Who may use the read-only comment commands: allowlist (the logins above) or
+# disabled. No comment command writes anything.
+commands:
+  read_access: allowlist
+
+# How next-task and issue-triage order work. Suggestions only.
+team:
+  priority_labels: [P0, P1, P2, P3]
+  # Path prefix to logins, added to CODEOWNERS when naming owners.
+  areas: {}
+  stale_days: 30
+
+# Added to the built-in list, which this file cannot shrink.
+protected_paths:
+  - ".github/**"
+  - "docs/compliance/**"
+  - "docs/architecture/decisions/**"
+  - "docs/operations/**"
+  - "backend/**"

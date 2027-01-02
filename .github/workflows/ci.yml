@@ -154,6 +154,39 @@ jobs:
         working-directory: apps/web
         run: npm run build
 
+  # RINAVI Bot (apps/bot): a separate package with its own lockfile. It needs no
+  # token or secret, and inherits the read-only workflow permissions above.
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install
+        working-directory: apps/bot
+        run: npm ci
+      - name: Security audit
+        working-directory: apps/bot
+        run: npm audit --omit=dev
+      - name: Lint
+        working-directory: apps/bot
+        run: npm run lint
+      - name: Types
+        working-directory: apps/bot
+        run: npm run typecheck
+      - name: Tests
+        working-directory: apps/bot
+        run: npm test
+      - name: Build
+        working-directory: apps/bot
+        run: npm run build
+      - name: Offline fixture report
+        run: npm --prefix apps/bot run bot -- status --fixture
+
   # Builds the demo images and validates the compose file, so an image
   # regression shows up on the PR instead of at a demo. Deliberately not the
   # full smoke: it takes minutes and stays a local, pre-demo step.
